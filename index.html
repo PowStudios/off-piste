@@ -4718,7 +4718,8 @@ const _hm = new THREE.Matrix4(), _hm2 = new THREE.Matrix4(), _hs = hv(), _hp = h
 function hkPt(v, out) { return out.set(-v.x * HK.S, v.y * HK.S, -v.z * HK.S); }
 
 function hkUpdate() {
-  if (!HK.ready) return;
+  // until the skinned rider has loaded, show nobody rather than the old rider (falls back to it only if loading fails)
+  if (!HK.ready) { if (!HK.failed) R.rider.visible = false; return; }
   const use = HK.on && !BOARD; window.__hkGrab = use;
   const fp = CAM.fp && state !== 'title';
   // hide or restore the old rider (rideVis/setFPVis put things back on their own, so do it every frame)
@@ -4910,17 +4911,19 @@ function hkInit(g) {
   HK.fit = -1; hkSyncLook(); hkTag();
   console.log('[rider] rider ready, scale', HK.S.toFixed(3), l);
 }
+// copies of the rider (multiplayer riders, ghost run, shop preview) clone the old rig: keep its hidden meshes visible in the copy
+{ const oc = R.rider.clone; R.rider.clone = function (rec) { const g = oc.call(this, rec); g.visible = true; g.traverse((o) => { if (o.userData && o.userData.hkHid) { o.visible = true; delete o.userData.hkHid; } }); return g; }; }
+// very slow connection: after 25 s give up waiting and show the old rider so you're never invisible
+setTimeout(() => { if (!HK.ready) HK.failed = true; }, 25000);
 (function () {
   const tag = document.createElement('div'); tag.id = 'hkTag';
   tag.style.cssText = 'position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:99;font:600 12px/1.4 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:5px 10px;border-radius:6px;pointer-events:none;white-space:nowrap';
   tag.textContent = 'Loading Pow rider...'; /* no on-screen label */
   window.addEventListener('keydown', (e) => {
     if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
-    if (e.code === 'KeyN' && HK.ready) hkSetFit(HK.fit + 1);
-    if (e.code === 'KeyB' && HK.ready) { HK.on = !HK.on; hkTag(); }
   });
-  new THREE.GLTFLoader().load('rider.glb?v=6cfea05e', (g) => { try { hkInit(g); } catch (e) { console.warn('[rider] init failed', e); tag.textContent = 'Pow rider failed: ' + e.message; } },
-    undefined, (e) => { console.warn('[rider] load failed', e); tag.textContent = 'Pow rider failed to load'; });
+  new THREE.GLTFLoader().load('rider.glb?v=6cfea05e', (g) => { try { hkInit(g); } catch (e) { console.warn('[rider] init failed', e); HK.failed = true; tag.textContent = 'Pow rider failed: ' + e.message; } },
+    undefined, (e) => { console.warn('[rider] load failed', e); HK.failed = true; tag.textContent = 'Pow rider failed to load'; });
 })();
 
 /* ---------- Main loop ---------- */
