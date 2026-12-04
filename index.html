@@ -5574,7 +5574,10 @@ function acctRender() {
   } else if (ACCT.mode === 'signup') {
     box.append(el('p', 'note', 'Make an account so your progress saves and follows you to any device. Everything you have now comes with you.'));
     const u = field('Username', 'text', 'acU', 'username', 16), e = field('Email (only used to reset your password)', 'email', 'acE', 'email', 254), p = field('Password', 'password', 'acP', 'new-password');
-    btn(ACCT.busy ? 'Making it…' : 'Make account', () => run(async () => { const r = await acctCall('/signup', { user: u.value.trim(), email: e.value.trim(), pass: p.value, save: acctSnap() });
+    const ag = el('label', 'acctAgree'), cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = 'acAgree'; cb.checked = !!ACCT.agree; cb.addEventListener('change', () => { ACCT.agree = cb.checked; });
+    ag.append(cb, el('span', null, "I’m 13 or older and agree to the ")); const lk = (t, h) => { const a = el('a', null, t); a.href = h; a.target = '_blank'; a.rel = 'noopener'; return a; };
+    ag.lastChild.append(lk('Terms', 'terms.html'), ' and ', lk('Privacy Policy', 'privacy.html')); box.append(ag);
+    btn(ACCT.busy ? 'Making it…' : 'Make account', () => run(async () => { if (!ACCT.agree) throw new Error("Tick the box to say you’re 13+ and agree to the terms."); const r = await acctCall('/signup', { user: u.value.trim(), email: e.value.trim(), pass: p.value, save: acctSnap() });
       ACCT.tok = r.token; ACCT.user = r.user; ACCT.ver = r.ver | 0; ACCT.last = JSON.stringify(r.save || {}); acctStore(); acctChip(); ACCT.mode = 'in'; ACCT.msg = 'Account made. Your progress is saved.'; }));
     link('Already have an account? Log in', 'login');
   } else if (ACCT.mode === 'forgot') {
@@ -5601,7 +5604,7 @@ function acctRender() {
 }
 setTimeout(acctBoot, 400);
 // ===== moving house: when NEW_HOME is set, the old github.io page says where the game lives now and carries your save there =====
-const NEW_HOME = '';   // e.g. 'https://skiing.uk/' once the domain is live
+const NEW_HOME = 'https://funski.uk/';
 function moveB64(s) { return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 function moveUnB64(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return decodeURIComponent(escape(atob(s))); }
 (function () {
@@ -5635,6 +5638,17 @@ function moveUnB64(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.le
   d.querySelector('a.alt').href = NEW_HOME;
   d.querySelector('a.go').addEventListener('click', (e) => { e.preventDefault(); let s = {}; try { s = acctSnap(); } catch (er) {} location.href = NEW_HOME + '#import=' + moveB64(JSON.stringify(s)); });
   document.body.appendChild(d);
+})();
+// terms + privacy links at the bottom of Settings, and the tick-box style on sign up
+(function () {
+  const st = document.createElement('style');
+  st.textContent = '.acctAgree{display:flex;gap:10px;align-items:flex-start;margin:6px 0 12px;font:14px/1.35 system-ui,sans-serif;color:#cfd3de;cursor:pointer}.acctAgree input{width:20px;height:20px;flex:none;margin:0;accent-color:var(--lb,#ffd21f)}.acctAgree a,.legalLinks a{color:var(--lb,#ffd21f)}' +
+    '.legalLinks{margin:18px 0 4px;font:13px system-ui,sans-serif;color:#9aa0b0;text-align:center}.legalLinks a{margin:0 8px}';
+  document.head.appendChild(st);
+  const s = document.getElementById('sheetSettings'); if (!s) return;
+  const d = document.createElement('p'); d.className = 'legalLinks';
+  d.innerHTML = '<a href="terms.html" target="_blank" rel="noopener">Terms</a>·<a href="privacy.html" target="_blank" rel="noopener">Privacy</a>·<a href="mailto:hello@funski.uk">hello@funski.uk</a>';
+  s.appendChild(d);
 })();
 
 // ===================== RESORT: run your own ski hill =====================

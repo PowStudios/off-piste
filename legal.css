@@ -1,0 +1,17 @@
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800&family=Barlow:wght@400;600&display=swap');
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#0d1020;color:#e6e8ef;font:16px/1.6 Barlow,system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 22px 80px}
+h1,h2{font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-style:italic;text-transform:uppercase;letter-spacing:.01em;line-height:1.05}
+h1{font-size:54px;margin:18px 0 4px;color:#fff}
+h1::after{content:'';display:block;width:64px;height:5px;margin-top:10px;background:#ffd21f;transform:skewX(-14deg)}
+h2{font-size:28px;margin:38px 0 8px;color:#ffd21f}
+h3{font-size:17px;margin:22px 0 4px;color:#fff}
+.upd{color:#9aa1b4;margin:0 0 26px}
+a{color:#ffd21f}
+.back{display:inline-block;text-decoration:none;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:800;text-transform:uppercase;color:#9aa1b4}
+.back:hover{color:#fff}
+ul{padding-left:22px}
+li{margin:4px 0}
+b{color:#fff}
