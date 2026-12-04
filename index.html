@@ -5545,9 +5545,11 @@ function acctSheet() {
 }
 function acctOpen() { acctSheet(); if (ACCT.user && ACCT.mode !== 'reset') ACCT.mode = 'in'; else if (ACCT.mode === 'in') ACCT.mode = 'login'; ACCT.err = ''; acctRender(); openSheet('sheetAcct'); }
 function acctRender() {
-  const box = $('acctBody'); if (!box) return; box.textContent = '';
+  const box = $('acctBody'); if (!box) return;
+  // keep whatever was typed when the form redraws (errors, busy state, switching log in / sign up)
+  const kept = {}; box.querySelectorAll('input').forEach((i) => { kept[i.id] = i.value; }); box.textContent = '';
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
-  const field = (label, type, id, ac, max) => { const l = el('label', 'mpfield'); l.append(el('span', null, label)); const i = document.createElement('input'); i.type = type; i.id = id; i.autocomplete = ac; i.maxLength = max || 128; i.spellcheck = false; l.append(i); box.append(l); return i; };
+  const field = (label, type, id, ac, max) => { const l = el('label', 'mpfield'); l.append(el('span', null, label)); const i = document.createElement('input'); i.type = type; i.id = id; i.autocomplete = ac; i.maxLength = max || 128; i.spellcheck = false; if (kept[id] != null) i.value = kept[id]; l.append(i); box.append(l); return i; };
   const btn = (txt, fn, cls) => { const b = el('button', cls || 'go'); b.type = 'button'; b.innerHTML = txt + '<span aria-hidden="true">›</span>'; b.disabled = ACCT.busy; b.addEventListener('click', fn); box.append(b); return b; };
   const link = (txt, mode) => { const a = el('button', 'acctLink', txt); a.type = 'button'; a.addEventListener('click', () => { ACCT.mode = mode; ACCT.err = ''; ACCT.msg = ''; acctRender(); }); box.append(a); };
   const run = async (fn) => { if (ACCT.busy) return; ACCT.busy = true; ACCT.err = ''; acctRender(); try { await fn(); } catch (e) { ACCT.err = e.message; } ACCT.busy = false; acctRender(); };
@@ -5578,7 +5580,8 @@ function acctRender() {
       else { ACCT.ver = r.ver | 0; ACCT.last = ''; await acctPush(); ACCT.mode = 'in'; } }));
     link('New here? Make an account', 'signup'); link('Forgot your password?', 'forgot');
   }
-  if (ACCT.err) box.append(el('p', 'acctErr', ACCT.err)); else if (ACCT.msg) box.append(el('p', 'acctMsg', ACCT.msg));
+  if (ACCT.err) { box.append(el('p', 'acctErr', ACCT.err));   // put the cursor back where the problem is
+    const f = /password/i.test(ACCT.err) ? 'acP' : /email/i.test(ACCT.err) ? 'acE' : /username|taken/i.test(ACCT.err) ? 'acU' : null, fi = f && box.querySelector('#' + f); if (fi) setTimeout(() => fi.focus(), 0); } else if (ACCT.msg) box.append(el('p', 'acctMsg', ACCT.msg));
   box.querySelectorAll('input').forEach((i) => i.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') { const b = box.querySelector('button.go'); if (b) b.click(); } }));
 }
 setTimeout(acctBoot, 400);
