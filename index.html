@@ -5358,6 +5358,11 @@ function renderCoats() { const box = $('lk'); if (!box) return;
   bk.addEventListener('click', () => { LKV.slot = null; renderCoats(); $('sheetFit').scrollTop = 0; }); bar.appendChild(bk); box.appendChild(bar);
   inf = lkInfo(box, LKV.focus || all.find((e) => e.sel()) || null); box.insertBefore(inf, bar);
 }
+// Back (or Esc) inside a locker category goes back to the locker, not out of it
+function lkBackHome(ev) { const sh = $('sheetFit'); if (!sh || sh.hidden || !LKV.slot) return;
+  ev.preventDefault(); ev.stopImmediatePropagation(); LKV.slot = null; LKV.focus = null; renderCoats(); sh.scrollTop = 0; }
+document.addEventListener('click', (ev) => { if (ev.target.closest && ev.target.closest('#sheetFit .back')) lkBackHome(ev); }, true);
+window.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') lkBackHome(ev); }, true);
 const sprayC = [1, 1, 1];
 function sprayTint() { const c = TRT.c; if (!c) return undefined; sprayC[0] = 1 - (1 - c[0]) * 0.7; sprayC[1] = 1 - (1 - c[1]) * 0.7; sprayC[2] = 1 - (1 - c[2]) * 0.7; return sprayC; }
 // ===== powder depth: the deeper the snow on a map, the deeper your legs sink (less when you're flying), packed on features =====
