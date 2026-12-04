@@ -2451,7 +2451,7 @@ function takeoff(){
   if(LEVEL==='pipe' && Math.abs(P.x)>PIPE_F+PIPE_R*0.55){ const sg=Math.sign(P.x), vo=P.vx*sg;
     if(vo>0.5){ P.vy=Math.max(vo*1.22, 2); P.vx=-sg*0.7; P.pipeAir=true; } }
   P.tuckLock = TUCKLOCK && IN.y>0.3;   // still holding tuck as you leave the snow: that isn't a frontflip until you let go and push again
-  P.popReady = P.charge>0; P.errAt=null; P.eS=0; P.eF=0; P.tLand=9; P.tLandRaw=9; P.flipGoal=null; P.flipN=null; P.flipFinD=0; P.spinRateV=P.flipRateV=0; P.railOut=false; trailPush(false);
+  P.popReady = P.charge>0; P.errAt=null; P.eS=0; P.eF=0; P.tLand=9; P.tLandRaw=9; P.flipGoal=null; P.flipN=null; P.flipFinD=0; P.spinGoal=null; P.spinRateV=P.flipRateV=0; P.railOut=false; trailPush(false);
 }
 function doPop(){ TUT.popped=1; const v=P.charge/0.4; P.vy+=popStrength(); P.charge=0; RS.popT=1; sfxPop(v); burst(P.x,P.y,P.z,8+v*22,0.5+v*0.3); }
 function scoreTrick(half,flips,flipSign,grabT,airT,sw,perfect){
@@ -2740,7 +2740,12 @@ function airStep(dt){
   if(P.tuckLock && IN.y<0.3) P.tuckLock=false;
   const yIn=P.tuckLock?0:IN.y;
   const ix=Math.abs(IN.x)>0.1, iy=Math.abs(yIn)>0.15;
-  P.spinRate+=(-IN.x*5.6-P.spinRate)*Math.min(1,(ix?5.2:2.4)*dt);
+  { const dI=-Math.sign(IN.x); let sT=-IN.x*5.6;
+    if(ix && P.airT>0.05 && P.tLand<5){ const cur=dI*(P.takeStance+P.spin), tl=Math.max(P.tLand,0.2);
+      if(P.spinGoal==null || P.spinDir!==dI || cur>P.spinGoal+0.25){ let k=Math.floor(cur/Math.PI+0.05)+1, n=0; while(n++<12 && ((k+1)*Math.PI-cur)/tl<=6.2) k++; P.spinGoal=k*Math.PI; P.spinDir=dI; }
+      sT=dI*clamp((P.spinGoal-cur)/tl,4.2,8.5)*Math.min(1,Math.abs(IN.x)/0.6); }
+    else P.spinGoal=null;
+    P.spinRate+=(sT-P.spinRate)*Math.min(1,(ix?6:2.4)*dt); }
   // flip pacing: holding forward/back aims for the next whole flip that fits in the air you have;
   // if there isn't room for one, it holds you level instead of over/under-rotating you into the snow
   let fT=-yIn*6.0;
@@ -2772,13 +2777,13 @@ function airStep(dt){
       if(prev>0) for(let s=ds;s<=4;s+=ds){ const d=P.y+P.vy*s-0.5*G*s*s-physH(P.x+P.vx*s,P.z+P.vz*s); if(d<=0){ tL=s-ds+ds*prev/(prev-d); break; } prev=d; } }
     else { const g0=physH(P.x,P.z), hA=Math.max(0,P.y-g0), gr=(physH(P.x+P.vx*0.1,P.z+P.vz*0.1)-g0)/0.1, rv=P.vy-gr;
       tL=(rv+Math.sqrt(Math.max(0,rv*rv+2*G*hA)))/G; }
-    const tot=P.takeStance+P.spin, eS=Math.round(tot/Math.PI)*Math.PI-tot, eF=Math.round(P.flip/TAU)*TAU-P.flip;
+    const tot=P.takeStance+P.spin, eS=(()=>{ let g=Math.round(tot/Math.PI)*Math.PI; const r=P.spinRate; if(Math.abs(r)>2.2){ const nx=(r>0?Math.ceil(tot/Math.PI-0.03):Math.floor(tot/Math.PI+0.03))*Math.PI; if(Math.abs(nx-tot)/Math.max(tL,0.15)<=8.5) g=nx; } return g-tot; })(), eF=Math.round(P.flip/TAU)*TAU-P.flip;
     P.tLand = P.tLand>=8 ? tL : P.tLand+(tL-P.tLand)*Math.min(1,dt*10); P.eS=eS; P.eF=eF; const tLr=tL;
     if(tLr<0.25 && P.errAt==null) P.errAt=Math.abs(eS)+Math.abs(eF);
     // light touch: only in the last ~0.3 s, only when you let go of the stick, and only for small misses
-    if(ASSIST && tL<0.6 && Math.abs(eF)<2.0){
+    if(ASSIST && tL<0.75 && Math.abs(eF)<2.0){
       const late=tL<0.2, k=Math.min(1,dt*(late?11:6)), tt=Math.max(tL,0.12);
-      if(!ix || tL<0.12) P.spinRate+=(clamp(eS/tt,-6.5,6.5)-P.spinRate)*k;
+      if(!ix || tL<0.12) P.spinRate+=(clamp(eS/tt,-8.5,8.5)-P.spinRate)*k;
       if((!iy && !P.flipFinD) || tL<0.12) P.flipRate+=(clamp(eF/tt,-6.5,6.5)-P.flipRate)*k;
     }
   }
