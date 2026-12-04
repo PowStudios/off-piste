@@ -4333,6 +4333,51 @@ $('phSave').addEventListener('click',photoSave);
 $('phRider').addEventListener('click',()=>{ PHO.hide=!PHO.hide; $('phRider').textContent=PHO.hide?'Show rider':'Hide rider'; });
 
 
+// motion blur on the rider only, in the air: a faint smear along fast spins and flips (a ~1/25 s shutter).
+// The world renders as normal, then 5 copies of the rider swung back along its spin go into a half-res buffer that is laid
+// over the frame at low opacity, then the sharp rider is drawn on top again so only the trail shows.
+const MB = { L: 5, K: 8, ok: true, pm: new THREE.Matrix4(), cm: new THREE.Matrix4(), has: false, a: 0, rt: null, sz: new THREE.Vector2(),
+  q0: new THREE.Quaternion(), q1: new THREE.Quaternion(), dq: new THREE.Quaternion(), qi: new THREE.Quaternion(), qI: new THREE.Quaternion(),
+  c: new THREE.Vector3(), G: new THREE.Matrix4(), T: new THREE.Matrix4(), M: new THREE.Matrix4(), lights: null, save: [] };
+MB.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+MB.quad.frustumCulled = false; MB.qs = new THREE.Scene(); MB.qs.add(MB.quad); MB.qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+function mbObjs() { const o = [R.rider]; if (typeof HK !== 'undefined' && HK.root && HK.root.visible) o.push(HK.root); return o; }
+function mbRender(rdt) {
+  R.body.updateWorldMatrix(true, false); MB.cm.copy(R.body.matrixWorld);
+  let rate = 0;
+  if (MB.has && rdt > 0) { MB.cm.decompose(MB.c, MB.q1, MB.sz3 || (MB.sz3 = new THREE.Vector3())); MB.pm.decompose(MB.T.v || (MB.T.v = new THREE.Vector3()), MB.q0, MB.sz3);
+    MB.dq.copy(MB.q0).multiply(MB.qi.copy(MB.q1).invert()); rate = 2 * Math.acos(Math.min(1, Math.abs(MB.dq.w))) / rdt; }
+  MB.pm.copy(MB.cm); MB.has = true;
+  const on = MB.ok && state === 'play' && P.air && !(P.crash > 0) && !reduceMotion && !(CAM.fp) && R.rider.visible && GFX.level !== 'low' && rate > 3;
+  MB.a += ((on ? Math.min(1, (rate - 3) / 6) : 0) - MB.a) * Math.min(1, 14 * rdt);
+  if (MB.a < 0.03 || !on) { renderer.render(scene, camera); return; }
+  renderer.render(scene, camera);
+  try {
+    if (!MB.lights) { MB.lights = []; scene.traverse((o) => { if (o.isLight) { o.layers.enable(MB.L); MB.lights.push(o); } }); }
+    const objs = mbObjs(); for (const o of objs) o.traverse((n) => n.layers.enable(MB.L));
+    renderer.getDrawingBufferSize(MB.sz); const w = Math.max(2, MB.sz.x >> 1), h = Math.max(2, MB.sz.y >> 1);
+    if (!MB.rt) MB.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }); else if (MB.rt.width !== w || MB.rt.height !== h) MB.rt.setSize(w, h);
+    const mask = camera.layers.mask, bg = scene.background, sh = renderer.shadowMap.autoUpdate, ac = renderer.autoClear, cc = new THREE.Color(), ca = renderer.getClearAlpha(); renderer.getClearColor(cc);
+    renderer.shadowMap.autoUpdate = false; scene.background = null; camera.layers.set(MB.L);
+    // shutter: how far back the smear reaches, as a rotation about the body (rate * ~0.04 s, capped)
+    const ang = Math.min(0.32, rate * 0.024), full = 2 * Math.acos(Math.min(1, Math.abs(MB.dq.w))), f = full > 1e-4 ? ang / full : 0;
+    MB.c.setFromMatrixPosition(MB.cm);
+    MB.save.length = 0; for (const o of objs) MB.save.push(o.matrix.clone());
+    renderer.setRenderTarget(MB.rt); renderer.setClearColor(0x000000, 0); renderer.clear();
+    renderer.autoClear = false;
+    for (let k = 1; k <= MB.K; k++) {
+      MB.qi.copy(MB.qI).slerp(MB.dq, f * k / MB.K);
+      MB.G.makeTranslation(MB.c.x, MB.c.y, MB.c.z).multiply(MB.T.makeRotationFromQuaternion(MB.qi)).multiply(MB.M.makeTranslation(-MB.c.x, -MB.c.y, -MB.c.z));
+      objs.forEach((o, i) => { o.matrix.multiplyMatrices(MB.G, MB.save[i]); o.matrix.decompose(o.position, o.quaternion, o.scale); o.updateMatrixWorld(true); });
+      renderer.render(scene, camera);
+    }
+    objs.forEach((o, i) => { o.matrix.copy(MB.save[i]); o.matrix.decompose(o.position, o.quaternion, o.scale); o.updateMatrixWorld(true); });
+    renderer.setRenderTarget(null);
+    MB.quad.material.map = MB.rt.texture; MB.quad.material.opacity = 0.34 * MB.a; renderer.render(MB.qs, MB.qc);
+    renderer.render(scene, camera);        // the sharp rider back on top, so the smear only shows as a trail
+    camera.layers.mask = mask; scene.background = bg; renderer.shadowMap.autoUpdate = sh; renderer.autoClear = ac; renderer.setClearColor(cc, ca);
+  } catch (e) { MB.ok = false; console.warn('motion blur off', e); camera.layers.set(0); renderer.autoClear = true; renderer.setRenderTarget(null); }
+}
 // grabs the way real skiers do them: skis stay near parallel (a little tip splay at most), no legs-through-legs X
 for (const k in GRABDEF) { const g = GRABDEF[k]; g.cross = clamp(g.cross, -0.14, 0.14); g.roll = clamp(g.roll, -0.35, 0.35); if (g.twMax) g.twMax = 1.2; }
 // camera angle / height settings (Settings sheet)
@@ -4897,7 +4942,7 @@ function frame(now){
   updateRider(paused?0:rdt,now); if(state==='photo') photoCam(rdt); else updateCamera(paused?0:rdt,now); updateStreaks(paused?0:rdt); treeViewCheck(); updateEnvironment();
   netTick(rdt,now); gfxWatch(Math.max(rdt,0.001));
   if(SHOP_READY) accSync();
-  renderer.render(scene,camera);
+  mbRender(rdt);
 }
 /* ---------- Live multiplayer ----------
    Everyone who has this page open is in one live room. Each rider sends their position and full body pose
