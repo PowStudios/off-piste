@@ -1523,6 +1523,7 @@ const lamp = new THREE.PointLight(0xffd9b0, 0, 16, 2); scene.add(lamp); // headl
 const LEVELS={
   back:  {name:'Backcountry', sign:'blue',   desc:'The original. Endless powder, pillows, trees, kickers and rails.'},
   alpine:{name:'High Alpine', sign:'blue',   desc:'A huge open bowl: rolling powder, wind lips, snowy pine pockets and a chairlift humming overhead.'},
+  basin:{name:'Powder Basin', sign:'black', desc:'A huge natural mountain, wide open and deep. Ridges and gullies, cliff bands with lines round them, pillow fields and tree islands. No kickers, no rails, just the hill.'},
   spines:{name:'The Spines', sign:'double', desc:'An Alaska spine wall. Ride the knife-edge ridges or drop into the flutes, with cornice drops on the way down.'},
   creek: {name:'Pillow Creek', sign:'black', desc:'A twisting frozen creek gully. Bank off the walls, stomp the pillow stacks and the frozen waterfalls.'},
   cattrack:{name:'Cat Track', sign:'blue', desc:'Groomer roads cut across the hill. Every road is a gap: pop off the bank, clear the road, land on the fill.'},
@@ -1635,7 +1636,7 @@ function center(z){
   if(LEVEL==='everest') return evC(z);
   if(LEVEL==='pipe'||LEVEL==='mega') return 0;
   if(LEVEL==='creek') return 26*Math.sin(z*0.008)+9*(Math.sin(z*0.022+0.7)-Math.sin(0.7));
-  const a = LEVEL==='park' ? 0.5 : LEVEL==='alpine' ? 1.4 : 1;
+  const a = LEVEL==='park' ? 0.5 : LEVEL==='alpine'||LEVEL==='basin' ? 1.4 : 1;
   return a*(22*Math.sin(z*0.0055) + 9*Math.sin(z*0.016+1.3)); }
 /* Mega ramp: the hill repeats every MEGA_C metres: a steep in-run, a giant kicker at its foot, a long steep landing, then a flat runout. */
 const MEGA_C=330, MEGA_LIP=118;
@@ -1662,7 +1663,7 @@ function baseH(x,z){
   h += lvShape(x,z);
   if(LEVEL==='alpine'){ const dx=x-center(z);   // big soft rollers across the fall line, side hits, and a broad dish toward the middle
     const rl=Math.max(0,Math.sin(z*0.06+0.8*Math.sin(x*0.03))); h += 1.9*rl*rl*(0.6+0.4*Math.sin(x*0.05+z*0.01)) + 1.2*Math.sin(x*0.035-z*0.02+0.4)*Math.sin(z*0.025+1.1) + 0.006*dx*dx*Math.exp(-dx*dx/2400); }
-  { const e = Math.abs(x-center(z)) - (LEVEL==='park'||LEVEL==='mega' ? 26 : 20);   // no walls: the sides roll up gently into shoulders, then far ridges
+  { const e = Math.abs(x-center(z)) - (LEVEL==='park'||LEVEL==='mega' ? 26 : LEVEL==='basin' ? 58 : 20);   // no walls: the sides roll up gently into shoulders, then far ridges
     if(e>0){ const s=Math.min(1,e/35), r=e*e/(e+14);
       h += r*0.13 + s*s*(5.5*Math.sin(x*0.021+z*0.013+1.1)*Math.sin(z*0.017-x*0.009) + 3*Math.sin(x*0.047-z*0.031+2.3) + 1.4*Math.sin(x*0.09+z*0.07+0.5)) + (e>90 ? Math.min(55,(e-90)*0.2)*(0.75+0.25*Math.sin(z*0.004+x*0.003)) : 0); } }
   return h;
@@ -2044,21 +2045,22 @@ function genChunk(z0,z1){
       else if(LEVEL==='everest'){ nextFeatureZ -= GENMOD.feat*wrand(230,330); }
       else if(LEVEL==='steep'){ spawnKicker(nextFeatureZ); nextFeatureZ -= GENMOD.feat*wrand(55,85); }
       else if(LEVEL==='spines'){ if(r<0.3) spawnKicker(nextFeatureZ); nextFeatureZ -= GENMOD.feat*wrand(170,240); }
+      else if(LEVEL==='basin'){ nextFeatureZ -= GENMOD.feat*wrand(150,220); }
       else if(LEVEL==='creek'){ if(r<0.55) spawnRail(nextFeatureZ,r<0.2,0); nextFeatureZ -= GENMOD.feat*wrand(90,140); }
       else if(LEVEL==='cattrack'){ if(r<0.35) spawnKicker(nextFeatureZ); nextFeatureZ -= GENMOD.feat*wrand(140,200); }
       else { if(r<0.45) spawnRail(nextFeatureZ); else spawnKicker(nextFeatureZ); nextFeatureZ -= GENMOD.feat*wrand(70,115); } }
     while(LEVEL!=='everest' && nextGateZ > z1 && !pastEnd(nextGateZ)){ spawnGate(nextGateZ); nextGateZ -= 160; }
   }
-  const nP = LEVEL==='creek' ? 2+Math.floor(WR()*3) : LEVEL==='spines'||LEVEL==='cattrack' ? 0 : LEVEL==='park'||LEVEL==='mega'||LEVEL==='pipe'||LEVEL==='everest' ? 0 : LEVEL==='glades' ? 1+Math.floor(WR()*3) : WR()<0.75 ? (WR()<0.45?2:1) : 0;
+  const nP = LEVEL==='basin' ? 4+Math.floor(WR()*4) : LEVEL==='creek' ? 2+Math.floor(WR()*3) : LEVEL==='spines'||LEVEL==='cattrack' ? 0 : LEVEL==='park'||LEVEL==='mega'||LEVEL==='pipe'||LEVEL==='everest' ? 0 : LEVEL==='glades' ? 1+Math.floor(WR()*3) : WR()<0.75 ? (WR()<0.45?2:1) : 0;
   for(let i=0;i<nP;i++){
-    const z=wrand(z1,z0), x=center(z)+wrand(-16,16)*(LEVEL==='creek'?0.42:1);
+    const z=wrand(z1,z0), x=center(z)+wrand(-16,16)*(LEVEL==='creek'?0.42:LEVEL==='basin'?3.2:1);
     if(z>-45 || inClear(x,z)) continue;
     const R=wrand(3.5,6.5), p={type:'pillow',x,z,R,R2:R*R,H:wrand(0.8,1.9),key:Math.floor(z/16)};
     if(!buckets.has(p.key)) buckets.set(p.key,[]); buckets.get(p.key).push(p); objs.push(p);
   }
-  const nT = LEVEL==='everest' ? 0 : Math.round((LEVEL==='glades' ? 46 : LEVEL==='alpine' ? 34 : LEVEL==='creek' ? 44 : LEVEL==='spines' ? 6 : 26)*GENMOD.trees*0.6), open = LEVEL==='park'||LEVEL==='mega' ? 27 : LEVEL==='alpine' ? 24 : LEVEL==='creek' ? 12 : LEVEL==='cattrack' ? 18 : LEVEL==='pipe' ? 19 : 13, keep = LEVEL==='glades' ? 0.62 : 0.16;
+  const nT = LEVEL==='everest' ? 0 : Math.round((LEVEL==='glades' ? 46 : LEVEL==='alpine' ? 34 : LEVEL==='basin' ? 90 : LEVEL==='creek' ? 44 : LEVEL==='spines' ? 6 : 26)*GENMOD.trees*0.6), open = LEVEL==='park'||LEVEL==='mega' ? 27 : LEVEL==='alpine' ? 24 : LEVEL==='creek' ? 12 : LEVEL==='cattrack' ? 18 : LEVEL==='pipe' ? 19 : 13, keep = LEVEL==='glades' ? 0.62 : 0.16;
   for(let i=0;i<nT;i++){
-    const z=wrand(z1,z0), dx=wrand(-58,58)*(LEVEL==='alpine'||LEVEL==='back'?1.3:1);
+    const z=wrand(z1,z0), dx=wrand(-58,58)*(LEVEL==='basin'?1.9:LEVEL==='alpine'||LEVEL==='back'?1.3:1);
     if(Math.abs(dx)<open && (LEVEL==='park'||LEVEL==='mega'||LEVEL==='pipe'||WR()>keep)) continue;
     if(z>-50 && Math.abs(dx)<16) continue;
     const x=center(z)+dx; if(inClear(x,z) || lvNoTree(x,z) || !freeT.length || pastEnd(z)&&z>COURSE_END-50&&Math.abs(dx)<24) continue;
@@ -3109,7 +3111,7 @@ function collide(){
     if(d2 < (o.r+0.35)*(o.r+0.35) && P.y-o.y < o.h){ const top=P.y-o.y>o.h*0.55; if(top){ P.vx*=0.55; P.vz*=0.55; P.vy=Math.max(P.vy*0.3,2.2); burst(P.x,P.y+0.6,P.z,120,1.4); } else { P.vx*=0.25; P.vz*=0.25; } crash(o.type==='tree'?'Tree hug':o.type==='serac'?'Hit a serac':'Rock check'); return; }
   }
 }
-function bounds(){ const c=center(P.z); if(P.x>c+74){P.x=c+74; P.vx=Math.min(P.vx,0);} if(P.x<c-74){P.x=c-74; P.vx=Math.max(P.vx,0);} }
+function bounds(){ const c=center(P.z), w=LEVEL==='basin'?108:74; if(P.x>c+w){P.x=c+w; P.vx=Math.min(P.vx,0);} if(P.x<c-w){P.x=c-w; P.vx=Math.max(P.vx,0);} }
 function passGates(){
   for(let i=0;i<objs.length;i++){ const o=objs[i]; if(o.type!=='gate'||o.passed) continue;
     if(P.z<o.z && P.z>o.z-30){ o.passed=true; CP.x=o.x; CP.z=o.z-3; modeGate(o); restart(hudEls.toast,'show'); sfxGate(); } }
@@ -5014,7 +5016,7 @@ function partyBeams() {
   }, 250);
 })();
 // ===== new maps: The Spines, Pillow Creek, Cat Track (each changes the shape of the hill, not just the trees) =====
-function lvTint(l) { return l === 'creek' || l === 'cattrack' || l === 'spines'; }
+function lvTint(l) { return l === 'creek' || l === 'cattrack' || l === 'spines' || l === 'basin'; }
 // Cat Track: groomer roads cut diagonally across the slope every 100 m. q runs 0..100 downhill between roads.
 function ctQ(x, z) { const dx = x - center(z); return (((-z + 0.28 * dx + 7 * Math.sin(x * 0.02)) % 100) + 100) % 100; }
 // cut-bank lip (t -6..0) -> 2 m drop onto a flat 8 m road (t 0..8) -> steep fill slope you land on (t 8..20)
@@ -5039,11 +5041,22 @@ function lvShape(x, z) {
     return g - 2.2 * (s / P) + 0.35 * Math.max(0, 1 - s / 3) ** 2 + z * 0.04;
   }
   if (LEVEL === 'cattrack') return ctG(ctQ(x, z));
+  if (LEVEL === 'basin') {
+    // a big natural mountain: broad ridges and gullies running down the fall line, wind-blown rollers,
+    // and rock bands every ~200 m that drop 3-6 m, with gaps in each band so there's always a way round
+    const rg = 4.2 * Math.sin(dx * 0.045 + 1.2 * Math.sin(z * 0.006)) * (0.6 + 0.4 * Math.sin(z * 0.009 + 0.7)) + 1.8 * Math.sin(dx * 0.11 - z * 0.013 + 2.1);
+    const rl = 2.4 * Math.sin(z * 0.021 + 0.6 * Math.sin(x * 0.02)) + 1.1 * Math.sin(z * 0.047 - x * 0.031);
+    const P = 210, zz = z + 7 * Math.sin(x * 0.05) + 3 * Math.sin(x * 0.13), k = Math.floor(zz / P), s = ((zz % P) + P) % P;
+    const band = clamp((Math.sin(x * 0.045 + k * 2.3) + 0.6 * Math.sin(x * 0.017 - k * 1.1) - 0.15) * 2.2, 0, 1);
+    const H = band * (3 + 2.5 * (0.5 + 0.5 * Math.sin(k * 1.7 + x * 0.02)));
+    return z * 0.05 + rg + rl - H * (s / P) + band * 0.7 * Math.max(0, 1 - s / 5) ** 2;
+  }
   return 0;
 }
 function lvNoTree(x, z) {
   if (LEVEL === 'cattrack') { const t = ctQ(x, z) - 20; return t > -8 && t < 23; }
   if (LEVEL === 'creek') return Math.abs(x - center(z)) < 11;
+  if (LEVEL === 'basin') return Math.sin(x * 0.031 + z * 0.017) + 0.8 * Math.sin(x * 0.013 - z * 0.027 + 1.3) < 0.55;
   return false;
 }
 function lvColor(x, z, ny, i, A) {
@@ -5377,7 +5390,7 @@ window.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') lkBackHome
 const sprayC = [1, 1, 1];
 function sprayTint() { const c = TRT.c; if (!c) return undefined; sprayC[0] = 1 - (1 - c[0]) * 0.7; sprayC[1] = 1 - (1 - c[1]) * 0.7; sprayC[2] = 1 - (1 - c[2]) * 0.7; return sprayC; }
 // ===== powder depth: the deeper the snow on a map, the deeper your legs sink (less when you're flying), packed on features =====
-const POW_D = { resort: 0.05, back: 0.24, glades: 0.34, alpine: 0.28, spines: 0.2, creek: 0.26, cattrack: 0.12, everest: 0.14, steep: 0.16, park: 0.03, mega: 0.03, pipe: 0.03 };
+const POW_D = { resort: 0.05, back: 0.24, glades: 0.34, alpine: 0.28, basin: 0.4, spines: 0.2, creek: 0.26, cattrack: 0.12, everest: 0.14, steep: 0.16, park: 0.03, mega: 0.03, pipe: 0.03 };
 function powSink() {
   const sp = Math.hypot(P.vx, P.vz); let d = (POW_D[LEVEL] != null ? POW_D[LEVEL] : 0.15) * (1 - 0.4 * Math.min(1, sp / 24));
   if (BOARD) d *= 0.8;
@@ -6484,6 +6497,128 @@ function rzEndRun() {
   state = 'resort'; LEVEL = 'resort'; RZ.on = true; $('rz').hidden = false; RZ.stats = rzStats(RZ.cur); rzWorld(); rzMode('view'); rzHud(); if (n) rzToast('+' + fmt(n) + ' coins from that run');
   const C = RZ.cam; C.tfx = C.fx = P.x; C.tfz = C.fz = P.z; C.tdist = C.dist = 90;
 }
+
+// ===== Admin (account based): only accounts the server lists as admin (Rauley) get this. Every player action
+// (coins, ban, delete, resort reset) goes through the account server, which checks the admin's token itself, so
+// showing this panel to someone else would do nothing for them. The ride toggles only change your own game. =====
+const admToast = (m) => { if (typeof netToast === 'function') netToast(m); };
+const ADM = { on: false, boost: 1, noCrash: false, slow: false, users: null, q: '', pick: null, info: null, busy: false, msg: '' };
+// the account server tells everyone about coins the admin gave or took (and wiped resorts) when their game checks in
+async function acctPing() {
+  if (!ACCT.tok) return;
+  let r; try { r = await acctCall('/ping', { token: ACCT.tok }); } catch (e) { if (e.status === 401) acctSignedOut(); return; }
+  if (r.admin !== ADM.on) { ADM.on = !!r.admin; admBtn(); }
+  if (r.coins) {
+    STORE.coins = Math.max(0, (STORE.coins | 0) + (r.coins | 0)); coinSave(); coinSync();
+    if (typeof netToast === 'function') admToast((r.coins > 0 ? '+' : '') + fmt(r.coins) + ' coins from the admin');
+    acctPush();
+  }
+  if (r.wipeResort) { try { localStorage.removeItem('op-resort'); } catch (e) {} if (typeof RZ !== 'undefined' && RZ) RZ.d = null; }
+}
+setTimeout(acctPing, 2500); setInterval(acctPing, 60000);
+
+// ---- ride toggles (your own game only)
+{ const _step = step; step = function (dt) { _step(dt);
+    if (!ADM.on) return;
+    if (ADM.boost > 1 && state === 'play' && !P.air && !P.grind && !(P.crash > 0)) { const sp = Math.hypot(P.vx, P.vz); if (sp > 1) { const add = (ADM.boost - 1) * 7 * dt; P.vx += P.vx / sp * add; P.vz += P.vz / sp * add; } }
+    if (ADM.slow) slowT = Math.max(slowT, 0.1); }; }
+{ const _crash = crash; crash = function (msg) { if (ADM.on && ADM.noCrash && state === 'play') { P.vy = Math.max(P.vy, 0); P.air = false; return; } return _crash(msg); }; }
+function admMoon() { if (state !== 'play' || P.air || P.grind) { admToast('Drop in first'); return; } P.vy = 24; P.y += 0.05; takeoff(); }
+
+// ---- button next to your account name
+function admBtn() {
+  let b = document.getElementById('admBtn2'); const chip = document.getElementById('acctChip');
+  if (!ADM.on || !chip) { if (b) b.hidden = true; return; }
+  if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'admBtn2'; b.className = 'acctChip admChip'; b.textContent = '★ Admin'; b.addEventListener('click', admOpen); chip.before(b); }
+  b.hidden = false;
+}
+setInterval(admBtn, 2000);
+function admSheet() {
+  let s = document.getElementById('sheetAdm'); if (s) return s;
+  s = document.createElement('section'); s.className = 'sheet'; s.id = 'sheetAdm'; s.hidden = true; s.setAttribute('aria-label', 'Admin');
+  s.innerHTML = '<header><button class="back">‹ Back</button><h2>★ Admin</h2></header><div class="adm" id="admBody"></div>';
+  s.querySelector('.back').addEventListener('click', () => closeSheet());
+  document.querySelector('.sheet').after(s); return s;
+}
+function admOpen() { admSheet(); admRender(); openSheet('sheetAdm'); if (!ADM.users) admLoadUsers(); }
+async function admCall(path, body) { return acctCall('/admin/' + path, Object.assign({ token: ACCT.tok }, body || {})); }
+async function admLoadUsers() {
+  try { let all = [], cur = null; do { const r = await admCall('users', cur ? { cursor: cur } : {}); all = all.concat(r.users); cur = r.cursor; } while (cur && all.length < 20000); ADM.users = all.sort(); }
+  catch (e) { ADM.msg = e.message; ADM.users = []; }
+  admRender();
+}
+async function admPick(name) { ADM.pick = name; ADM.info = null; admRender(); try { ADM.info = await admCall('user', { user: name }); } catch (e) { ADM.msg = e.message; } admRender(); }
+async function admDo(fn, done) { if (ADM.busy) return; ADM.busy = true; ADM.msg = ''; admRender(); try { await fn(); if (done) ADM.msg = done; } catch (e) { ADM.msg = e.message; } ADM.busy = false; if (ADM.pick) await admPick(ADM.pick); else admRender(); }
+
+function admRender() {
+  const box = document.getElementById('admBody'); if (!box) return;
+  const keepQ = box.querySelector('#admQ'), hadFocus = keepQ && document.activeElement === keepQ, keepAmt = box.querySelector('#admAmt'); const amtVal = keepAmt ? keepAmt.value : '';
+  box.textContent = '';
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const h = (t) => box.append(el('h3', 'admH', t));
+  const row = () => { const r = el('div', 'admRow'); box.append(r); return r; };
+  const btn = (r, txt, fn, on, danger) => { const b = el('button', 'admB' + (on ? ' on' : '') + (danger ? ' bad' : ''), txt); b.type = 'button'; b.disabled = ADM.busy; b.addEventListener('click', fn); r.append(b); return b; };
+
+  h('Ride (just you)');
+  let r = row();
+  btn(r, ADM.noCrash ? 'No crash: on' : 'No crash: off', () => { ADM.noCrash = !ADM.noCrash; admRender(); }, ADM.noCrash);
+  btn(r, ADM.slow ? 'Slow-mo: on' : 'Slow-mo: off', () => { ADM.slow = !ADM.slow; admRender(); }, ADM.slow);
+  btn(r, 'Moon jump', () => { closeSheet(); setTimeout(admMoon, 50); });
+  r = row(); for (const v of [1, 1.5, 2, 3]) btn(r, v === 1 ? 'Speed x1' : 'Speed x' + v, () => { ADM.boost = v; admRender(); }, ADM.boost === v);
+  if (typeof LEVELS !== 'undefined' && typeof setLevel === 'function') { r = row(); for (const id of Object.keys(LEVELS)) btn(r, LEVELS[id].name || id, () => { setLevel(id); admRender(); }, LEVEL === id); }
+
+  h('Online in your room');
+  if (typeof NET === 'undefined' || !NET.room) box.append(el('p', 'admNote', 'Join or start a room to see who\'s riding with you.'));
+  else { const names = [...NET.peers.values()].map((p) => (typeof nameFor === 'function' ? nameFor(p) : p.name) || 'Rider'); box.append(el('p', 'admNote', names.length ? names.length + ' with you in ' + NET.code + ': ' + names.join(', ') : 'Nobody else in ' + NET.code + ' yet.')); }
+
+  h('Players' + (ADM.users ? ' (' + ADM.users.length + ' accounts)' : ''));
+  const sr = row(); const q = document.createElement('input'); q.id = 'admQ'; q.className = 'admIn'; q.placeholder = 'Search usernames'; q.value = ADM.q; q.spellcheck = false;
+  q.addEventListener('input', () => { ADM.q = q.value; admRender(); }); q.addEventListener('keydown', (e) => e.stopPropagation()); sr.append(q);
+  btn(sr, 'Refresh', () => { ADM.users = null; admRender(); admLoadUsers(); });
+  if (hadFocus) setTimeout(() => { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }, 0);
+  if (!ADM.users) box.append(el('p', 'admNote', 'Loading accounts…'));
+  else {
+    const f = ADM.q.trim().toLowerCase(), list = ADM.users.filter((u) => !f || u.includes(f)).slice(0, 60), lr = el('div', 'admList'); box.append(lr);
+    if (!list.length) lr.append(el('p', 'admNote', 'No matches.'));
+    for (const u of list) { const b = el('button', 'admU' + (u === ADM.pick ? ' on' : ''), u); b.type = 'button'; b.addEventListener('click', () => admPick(u)); lr.append(b); }
+  }
+
+  if (ADM.pick) {
+    const i = ADM.info, card = el('div', 'admCard'); box.append(card);
+    if (!i) card.append(el('p', 'admNote', 'Loading ' + ADM.pick + '…'));
+    else {
+      const d = (t) => t ? new Date(t).toLocaleDateString() : 'never';
+      card.append(el('b', 'admName', (i.admin ? '★ ' : '') + i.user + (i.banned ? '  (banned)' : '')));
+      card.append(el('p', 'admNote', fmt(i.coins) + ' coins' + (i.pending ? ' (' + (i.pending > 0 ? '+' : '') + fmt(i.pending) + ' waiting for them to come online)' : '') + ' · ' + i.items + ' items · joined ' + d(i.created) + ' · last save ' + d(i.saved) + (i.resort ? ' · resort: ' + i.resort : '')));
+      let cr = el('div', 'admRow'); card.append(cr);
+      for (const v of [1000, 10000, 100000]) btn(cr, '+' + fmt(v), () => admDo(() => admCall('coins', { user: i.user, delta: v }), 'Gave ' + i.user + ' ' + fmt(v) + ' coins'));
+      btn(cr, '−1,000', () => admDo(() => admCall('coins', { user: i.user, delta: -1000 }), 'Took 1,000 coins from ' + i.user));
+      cr = el('div', 'admRow'); card.append(cr);
+      const amt = document.createElement('input'); amt.id = 'admAmt'; amt.className = 'admIn'; amt.type = 'number'; amt.placeholder = 'Amount'; amt.value = amtVal; amt.addEventListener('keydown', (e) => e.stopPropagation()); cr.append(amt);
+      btn(cr, 'Give', () => { const v = Math.round(+amt.value); if (v > 0) admDo(() => admCall('coins', { user: i.user, delta: v }), 'Gave ' + i.user + ' ' + fmt(v) + ' coins'); });
+      btn(cr, 'Take', () => { const v = Math.round(+amt.value); if (v > 0) admDo(() => admCall('coins', { user: i.user, delta: -v }), 'Took ' + fmt(v) + ' coins from ' + i.user); });
+      if (!i.admin) {
+        cr = el('div', 'admRow'); card.append(cr);
+        btn(cr, i.banned ? 'Unban' : 'Ban', () => { if (!i.banned && !confirm('Ban ' + i.user + '? They get signed out and can\'t log in.')) return; admDo(() => admCall('ban', { user: i.user, on: !i.banned }), (i.banned ? 'Unbanned ' : 'Banned ') + i.user); }, false, !i.banned);
+        btn(cr, 'Reset resort', () => { if (!confirm('Wipe ' + i.user + '\'s resort? This can\'t be undone.')) return; admDo(() => admCall('resort-reset', { user: i.user }), 'Reset ' + i.user + '\'s resort'); });
+        btn(cr, 'Delete account', () => { const t = prompt('This deletes ' + i.user + ' for good. Type their username to confirm:'); if (!t || t.toLowerCase() !== i.user.toLowerCase()) return;
+          admDo(async () => { await admCall('delete', { user: i.user }); ADM.users = (ADM.users || []).filter((u) => u !== i.user.toLowerCase()); ADM.pick = null; ADM.info = null; }, 'Deleted ' + i.user); }, false, true);
+      }
+    }
+  }
+  if (ADM.msg) box.append(el('p', 'admMsg', ADM.msg));
+}
+{ const st = document.createElement('style'); st.textContent =
+  '.admChip{background:var(--acc,#ffd21f)!important;color:#101322!important}' +
+  '.adm{padding:4px 0 40px}.admH{margin:18px 0 8px;font:800 italic 15px "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#9aa0b0}' +
+  '.admRow{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}.admB,.admU{background:rgba(255,255,255,.07);color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:6px;padding:8px 11px;font:600 14px system-ui,sans-serif;cursor:pointer}' +
+  '.admB.on,.admU.on{background:var(--acc,#ffd21f);color:#101322;border-color:transparent}.admB.bad{border-color:#ff5d6c;color:#ff8f99}.admB:disabled{opacity:.5}' +
+  '.admB:focus-visible,.admU:focus-visible,.admIn:focus-visible{outline:2px solid var(--acc,#ffd21f);outline-offset:2px}' +
+  '.admIn{flex:1;min-width:120px;background:#0d1020;color:#fff;border:1px solid rgba(255,255,255,.16);border-radius:6px;padding:8px 10px;font:500 14px system-ui,sans-serif}' +
+  '.admList{display:flex;flex-wrap:wrap;gap:6px;max-height:190px;overflow:auto;padding:2px}.admNote{font:14px/1.4 system-ui,sans-serif;color:#cfd3de;margin:4px 0}' +
+  '.admCard{margin-top:12px;padding:12px;border-radius:8px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}.admName{display:block;font:800 italic 22px "Barlow Condensed",sans-serif;text-transform:uppercase}' +
+  '.admMsg{margin-top:10px;font:600 14px system-ui,sans-serif;color:var(--acc,#ffd21f)}';
+  document.head.appendChild(st); }
 
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
