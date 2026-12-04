@@ -1596,7 +1596,7 @@ function genChunk(z0,z1){
     const R=wrand(3.5,6.5), p={type:'pillow',x,z,R,R2:R*R,H:wrand(0.8,1.9),key:Math.floor(z/16)};
     if(!buckets.has(p.key)) buckets.set(p.key,[]); buckets.get(p.key).push(p); objs.push(p);
   }
-  const nT = LEVEL==='everest' ? 0 : Math.round((LEVEL==='glades' ? 46 : LEVEL==='alpine' ? 34 : 26)*GENMOD.trees), open = LEVEL==='park'||LEVEL==='mega' ? 27 : LEVEL==='alpine' ? 24 : LEVEL==='pipe' ? 19 : 13, keep = LEVEL==='glades' ? 0.62 : 0.16;
+  const nT = LEVEL==='everest' ? 0 : Math.round((LEVEL==='glades' ? 46 : LEVEL==='alpine' ? 34 : LEVEL==='creek' ? 44 : LEVEL==='spines' ? 6 : 26)*GENMOD.trees), open = LEVEL==='park'||LEVEL==='mega' ? 27 : LEVEL==='alpine' ? 24 : LEVEL==='creek' ? 12 : LEVEL==='cattrack' ? 18 : LEVEL==='pipe' ? 19 : 13, keep = LEVEL==='glades' ? 0.62 : 0.16;
   for(let i=0;i<nT;i++){
     const z=wrand(z1,z0), dx=wrand(-58,58)*(LEVEL==='alpine'||LEVEL==='back'?1.3:1);
     if(Math.abs(dx)<open && (LEVEL==='park'||LEVEL==='mega'||LEVEL==='pipe'||WR()>keep)) continue;
@@ -2918,7 +2918,8 @@ function updateCamera(dt,now){
   const fy=P.y+0.62+1.05+(CAM.hOff||0);                          // focus: about the rider's neck
   // follow with a little lag, but never let the lag grow past ~1.5 m (scaled down smoothly, never snapped)
   { let ex=camFocus.x-P.x, ey=camFocus.y-fy, ez=camFocus.z-P.z; CAM.lagCap=(CAM.lagCap||1.5)+((P.air&&P.airT>0.2?3.4:1.5)-(CAM.lagCap||1.5))*Math.min(1,dt*(P.air?1.6:2.2));
-    const kx=Math.exp(-(P.air?5:25)*dt), ky=Math.exp(-(P.air?3.5:7)*dt); ex*=kx; ez*=kx; ey*=ky;
+    CAM.kxS=(CAM.kxS||25)+((P.air?5:25)-(CAM.kxS||25))*Math.min(1,dt*(P.air?6:2.5)); CAM.kyS=(CAM.kyS||7)+((P.air?3.5:7)-(CAM.kyS||7))*Math.min(1,dt*(P.air?6:2.5));
+    const kx=Math.exp(-CAM.kxS*dt), ky=Math.exp(-CAM.kyS*dt); ex*=kx; ez*=kx; ey*=ky;
     const m=Math.hypot(ex,ey,ez); if(m>CAM.lagCap){ const f=CAM.lagCap/m; ex*=f; ey*=f; ez*=f; } camFocus.set(P.x+ex,fy+ey,P.z+ez); }
   // pitch is measured from the slope, not the horizon: on a steep pitch the camera rides up with the hill behind you
   const hx=Math.sin(CAM.yaw), hz=Math.cos(CAM.yaw), g0=physH(P.x,P.z), up=(physH(P.x+hx*3,P.z+hz*3)-g0)/3;
