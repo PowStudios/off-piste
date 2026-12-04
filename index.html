@@ -5325,7 +5325,8 @@ function renderCoats() { const box = $('lk'); if (!box) return;
   for (const [title, list] of groups) {
     if (title) { const h = document.createElement('div'); h.className = 'lkSub'; h.textContent = title + (title === 'Hood' && COATS[GEAR.coat | 0].top === 'puffer' ? ' · the Puffer has no hood' : ''); box.appendChild(h); }
     const g = document.createElement('div'); g.className = 'lkGrid pick';
-    for (const e of list) { all.push(e); const c = document.createElement('button'); c.type = 'button'; c.className = 'lkCard r-' + e.rar + (e.ok ? '' : ' locked'); c.setAttribute('aria-pressed', String(e.sel())); c.style.setProperty('--i', Math.min(32, ++n));
+    for (const e of list) { if (!e.ok) continue;   // only what you own
+      all.push(e); const c = document.createElement('button'); c.type = 'button'; c.className = 'lkCard r-' + e.rar + (e.ok ? '' : ' locked'); c.setAttribute('aria-pressed', String(e.sel())); c.style.setProperty('--i', Math.min(32, ++n));
       const art = document.createElement('span'); art.className = 'art';
       if (e.pvItem) lkPv(art, e.pvItem, e.pv); else if ((sl.id === 'coat' || sl.id === 'pants') && e.pvApply) { lkPv(art, { kind: 'lkskin', name: sl.id + ':' + e.name, pvApply: e.pvApply }, sl.pv); art.style.background = ''; const dot = document.createElement('i'); dot.className = 'lkDot'; e.art(dot); art.appendChild(dot); }
       else if (e.art) e.art(art);
