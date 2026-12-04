@@ -4836,7 +4836,7 @@ $('phRider').addEventListener('click',()=>{ PHO.hide=!PHO.hide; $('phRider').tex
 (function () {
   const T = document.getElementById('title'); if (!T) return;
   const menu = T.querySelector('.menu'); if (!menu) return;
-  const TABS = [['play', 'Play', null], ['locker', 'Locker', 'sheetFit'], ['gear', 'Gear', 'sheetRider'], ['challenges', 'Challenges', 'sheetChallenges'], ['shop', 'Shop', 'shop'], ['settings', 'Settings', 'sheetSettings']];
+  const TABS = [['play', 'Play', null], ['locker', 'Locker', 'sheetFit'], ['gear', 'Gear', 'sheetRider'], ['challenges', 'Challenges', 'sheetChallenges'], ['shop', 'Shop', 'shop'], ['settings', 'Settings', 'sheetSettings'], ['resort', 'Resort', 'resort']];
   const bar = document.createElement('header'); bar.className = 'lbBar';
   bar.innerHTML = '<div class="lbLogo">Off <span>Piste</span></div><nav class="lbTabs" aria-label="Lobby"><kbd class="lbKey">Q</kbd>' +
     TABS.map((t) => '<button type="button" class="lbTab" data-tab="' + t[0] + '">' + t[1] + '</button>').join('') +
@@ -6498,6 +6498,69 @@ function rzEndRun() {
   const C = RZ.cam; C.tfx = C.fx = P.x; C.tfz = C.fz = P.z; C.tdist = C.dist = 90;
 }
 
+// ===== global Top 10 (best run score, signed-in accounts) + game switches the admin sets on the account server =====
+// The board updates server side whenever a save syncs, so there's nothing to submit here. /top is public.
+const TOP = { rows: null, resort: false, at: 0, err: '' };
+async function topLoad(force) {
+  if (!force && Date.now() - TOP.at < 90000) return;
+  TOP.at = Date.now();
+  try { const r = await acctCall('/top', {}); TOP.rows = Array.isArray(r.top) ? r.top.slice(0, 10) : []; TOP.resort = !!r.resort; TOP.err = ''; }
+  catch (e) { TOP.err = e.status === 404 ? 'The leaderboard isn’t switched on yet' : e.message; if (!TOP.rows) TOP.rows = []; }
+  topResortTab(); topRender();
+}
+// the Resort tab only shows when the admin has switched resorts on
+function topResortTab() {
+  const b = document.querySelector('.lbTab[data-tab=resort]'); if (b) b.hidden = !TOP.resort;
+}
+function topSheet() {
+  let s = document.getElementById('sheetTop'); if (s) return s;
+  s = document.createElement('section'); s.className = 'sheet'; s.id = 'sheetTop'; s.hidden = true; s.setAttribute('aria-label', 'Top 10');
+  s.innerHTML = '<header><button class="back">‹ Back</button><h2>Top 10</h2></header><p class="topSub">Best run score of every account. Sign in and your best counts.</p><ol class="topList" id="topList"></ol><p class="topNote" id="topNote"></p>';
+  s.querySelector('.back').addEventListener('click', () => closeSheet());
+  document.querySelector('.sheet').after(s); return s;
+}
+function topRender() {
+  const ol = document.getElementById('topList'); if (!ol) return;
+  ol.textContent = '';
+  const me = (ACCT.user || '').toLowerCase();
+  if (!TOP.rows) { const li = document.createElement('li'); li.className = 'topEmpty'; li.textContent = 'Loading…'; ol.append(li); }
+  else if (!TOP.rows.length) { const li = document.createElement('li'); li.className = 'topEmpty'; li.textContent = TOP.err || 'Nobody on the board yet. Sign in and set a score.'; ol.append(li); }
+  else TOP.rows.forEach((r, i) => {
+    const li = document.createElement('li'); li.className = 'topRow' + (i < 3 ? ' p' + (i + 1) : '') + (String(r.u).toLowerCase() === me ? ' me' : '');
+    const n = document.createElement('span'); n.className = 'topN'; n.textContent = i + 1;
+    const u = document.createElement('span'); u.className = 'topU'; u.textContent = String(r.u || 'Rider').slice(0, 16);
+    const sc = document.createElement('b'); sc.className = 'topS'; sc.textContent = fmt(r.s | 0);
+    li.append(n, u, sc); ol.append(li);
+  });
+  const note = document.getElementById('topNote');
+  if (note) note.textContent = ACCT.tok ? (TOP.rows && TOP.rows.length >= 10 ? 'Beat ' + fmt(TOP.rows[9].s | 0) + ' to get on the board.' : '') : 'You’re not signed in, so your runs don’t count yet.';
+}
+function topOpen() { topSheet(); topRender(); openSheet('sheetTop'); topLoad(true); }
+// add a Top 10 tab to the lobby bar, just before Settings
+(function () {
+  const bar = document.querySelector('.lbTabs'); if (!bar) return;
+  const set = bar.querySelector('[data-tab=settings]');
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'lbTab'; b.dataset.tab = 'top'; b.textContent = 'Top 10';
+  b.addEventListener('click', (e) => { e.stopPropagation(); topOpen(); bar.querySelectorAll('.lbTab').forEach((x) => x.setAttribute('aria-current', x === b ? 'page' : 'false')); });
+  if (set) set.before(b); else bar.append(b);
+  topResortTab();
+})();
+setTimeout(() => topLoad(true), 1500);
+setInterval(() => { const T = document.getElementById('title'); if (T && !T.hidden) topLoad(); }, 30000);
+{ const st = document.createElement('style'); st.textContent =
+  '.lbTab[hidden]{display:none!important}' +
+  '.topSub,.topNote{font:14px/1.4 system-ui,sans-serif;color:#cfd3de;margin:2px 0 12px}' +
+  '.topList{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}' +
+  '.topRow{display:grid;grid-template-columns:38px 1fr auto;align-items:center;gap:10px;padding:9px 14px;background:rgba(255,255,255,.05);border-left:3px solid transparent;transform:skewX(-6deg)}' +
+  '.topRow>*{transform:skewX(6deg)}' +
+  '.topRow.p1{border-left-color:var(--acc,#ffd21f)}.topRow.p2{border-left-color:#c9d1e0}.topRow.p3{border-left-color:#c98a52}' +
+  '.topRow.me{background:rgba(255,210,31,.14)}' +
+  '.topN{font:800 italic 22px "Barlow Condensed",sans-serif;color:#9aa0b0}.topRow.p1 .topN{color:var(--acc,#ffd21f)}' +
+  '.topU{font:700 16px system-ui,sans-serif;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+  '.topS{font:800 italic 22px "Barlow Condensed",sans-serif;color:#fff;font-variant-numeric:tabular-nums}' +
+  '.topEmpty{font:14px system-ui,sans-serif;color:#cfd3de;padding:10px 0}';
+  document.head.appendChild(st); }
+
 // ===== Admin (account based): only accounts the server lists as admin (Rauley) get this. Every player action
 // (coins, ban, delete, resort reset) goes through the account server, which checks the admin's token itself, so
 // showing this panel to someone else would do nothing for them. The ride toggles only change your own game. =====
@@ -6567,6 +6630,11 @@ function admRender() {
   r = row(); for (const v of [1, 1.5, 2, 3]) btn(r, v === 1 ? 'Speed x1' : 'Speed x' + v, () => { ADM.boost = v; admRender(); }, ADM.boost === v);
   if (typeof LEVELS !== 'undefined' && typeof setLevel === 'function') { r = row(); for (const id of Object.keys(LEVELS)) btn(r, LEVELS[id].name || id, () => { setLevel(id); admRender(); }, LEVEL === id); }
 
+  h('Game (everyone)');
+  r = row();
+  btn(r, TOP.resort ? 'Resort tab: on' : 'Resort tab: off', () => admDo(async () => { const x = await admCall('config', { resort: !TOP.resort }); TOP.resort = !!x.cfg.resort; topResortTab(); }, 'Resort tab is now ' + (TOP.resort ? 'off' : 'on') + ' for everyone (players see it within a minute or two)'), TOP.resort);
+  btn(r, 'Top 10', () => topOpen());
+
   h('Online in your room');
   if (typeof NET === 'undefined' || !NET.room) box.append(el('p', 'admNote', 'Join or start a room to see who\'s riding with you.'));
   else { const names = [...NET.peers.values()].map((p) => (typeof nameFor === 'function' ? nameFor(p) : p.name) || 'Rider'); box.append(el('p', 'admNote', names.length ? names.length + ' with you in ' + NET.code + ': ' + names.join(', ') : 'Nobody else in ' + NET.code + ' yet.')); }
@@ -6589,7 +6657,7 @@ function admRender() {
     else {
       const d = (t) => t ? new Date(t).toLocaleDateString() : 'never';
       card.append(el('b', 'admName', (i.admin ? '★ ' : '') + i.user + (i.banned ? '  (banned)' : '')));
-      card.append(el('p', 'admNote', fmt(i.coins) + ' coins' + (i.pending ? ' (' + (i.pending > 0 ? '+' : '') + fmt(i.pending) + ' waiting for them to come online)' : '') + ' · ' + i.items + ' items · joined ' + d(i.created) + ' · last save ' + d(i.saved) + (i.resort ? ' · resort: ' + i.resort : '')));
+      card.append(el('p', 'admNote', fmt(i.coins) + ' coins' + (i.pending ? ' (' + (i.pending > 0 ? '+' : '') + fmt(i.pending) + ' waiting for them to come online)' : '') + ' · ' + i.items + ' items · joined ' + d(i.created) + ' · last save ' + d(i.saved) + (i.resort ? ' · resort: ' + i.resort : '') + ' · best run ' + fmt(i.best || 0) + (i.lbOff ? ' (hidden from Top 10)' : '')));
       let cr = el('div', 'admRow'); card.append(cr);
       for (const v of [1000, 10000, 100000]) btn(cr, '+' + fmt(v), () => admDo(() => admCall('coins', { user: i.user, delta: v }), 'Gave ' + i.user + ' ' + fmt(v) + ' coins'));
       btn(cr, '−1,000', () => admDo(() => admCall('coins', { user: i.user, delta: -1000 }), 'Took 1,000 coins from ' + i.user));
@@ -6600,6 +6668,7 @@ function admRender() {
       if (!i.admin) {
         cr = el('div', 'admRow'); card.append(cr);
         btn(cr, i.banned ? 'Unban' : 'Ban', () => { if (!i.banned && !confirm('Ban ' + i.user + '? They get signed out and can\'t log in.')) return; admDo(() => admCall('ban', { user: i.user, on: !i.banned }), (i.banned ? 'Unbanned ' : 'Banned ') + i.user); }, false, !i.banned);
+        btn(cr, i.lbOff ? 'Show on Top 10' : 'Hide from Top 10', () => admDo(() => admCall('lb', { user: i.user, off: !i.lbOff }), (i.lbOff ? 'Put ' + i.user + ' back on' : 'Took ' + i.user + ' off') + ' the Top 10'));
         btn(cr, 'Reset resort', () => { if (!confirm('Wipe ' + i.user + '\'s resort? This can\'t be undone.')) return; admDo(() => admCall('resort-reset', { user: i.user }), 'Reset ' + i.user + '\'s resort'); });
         btn(cr, 'Delete account', () => { const t = prompt('This deletes ' + i.user + ' for good. Type their username to confirm:'); if (!t || t.toLowerCase() !== i.user.toLowerCase()) return;
           admDo(async () => { await admCall('delete', { user: i.user }); ADM.users = (ADM.users || []).filter((u) => u !== i.user.toLowerCase()); ADM.pick = null; ADM.info = null; }, 'Deleted ' + i.user); }, false, true);
