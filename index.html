@@ -6561,6 +6561,113 @@ setInterval(() => { const T = document.getElementById('title'); if (T && !T.hidd
   '.topEmpty{font:14px system-ui,sans-serif;color:#cfd3de;padding:10px 0}';
   document.head.appendChild(st); }
 
+// ===== Season pass (free, no paid tier): every run earns XP, every tier unlocks coins or gear.
+// Saved under an op-daily-* key so the account server already syncs it (no server change needed).
+const PASS_KEY = 'op-daily-pass1', PASS_XP = 600, PASS_END = new Date('2027-01-31T23:59:59Z');
+const PASS_TIERS = [
+  ['coins', 150], ['coins', 200], ['trail', 'Powder'], ['coins', 250], ['hat', 'Pom Topper'],
+  ['coins', 300], ['skis', 'Carbon'], ['coins', 300], ['back', 'Daypack'], ['coins', 350],
+  ['tag', 'Chrome'], ['coins', 400], ['trail', 'Ice'], ['coins', 400], ['hat', 'Helmet Cam'],
+  ['coins', 450], ['skis', 'Aurora'], ['coins', 500], ['back', 'Shovel Pack'], ['coins', 500],
+  ['trail', 'Red Smoke'], ['coins', 550], ['hat', 'Mohawk'], ['coins', 600], ['skis', 'Ice Chrome'],
+  ['coins', 650], ['back', 'Mini Board'], ['tag', 'Neon'], ['coins', 1000], ['hat', 'Crown'],
+];
+const PASS = { xp: 0, got: [] };
+try { const d = JSON.parse(localStorage.getItem(PASS_KEY) || 'null'); if (d) { PASS.xp = Math.max(0, d.xp | 0); PASS.got = Array.isArray(d.got) ? d.got.filter((n) => Number.isInteger(n)) : []; } } catch (e) {}
+const passSave = () => { try { localStorage.setItem(PASS_KEY, JSON.stringify({ xp: PASS.xp, got: PASS.got })); } catch (e) {} };
+const passTier = () => Math.min(PASS_TIERS.length, Math.floor(PASS.xp / PASS_XP));   // tiers unlocked
+const passOpenN = () => { let n = 0; for (let i = 0; i < passTier(); i++) if (!PASS.got.includes(i)) n++; return n; };
+function passItem(kind, name) {
+  const list = kind === 'skis' ? SKI_COLS : (ACC_KINDS[kind] || []);
+  return list.find((x) => x.name === name) || null;
+}
+const passLabel = (t) => t[0] === 'coins' ? fmt(t[1]) + ' coins' : t[1] + ' · ' + (KIND_LABEL[t[0]] || t[0]);
+function passClaim(i) {
+  if (i >= passTier() || PASS.got.includes(i)) return;
+  const t = PASS_TIERS[i]; let msg;
+  if (t[0] === 'coins') { STORE.coins += t[1]; msg = '+' + fmt(t[1]) + ' coins'; }
+  else {
+    const it = passItem(t[0], t[1]);
+    if (!it || STORE.owned.has(t[0] + ':' + t[1])) { const c = (it && it.cost) || 300; STORE.coins += c; msg = 'Already had ' + t[1] + ', so +' + fmt(c) + ' coins'; }
+    else { STORE.owned.add(t[0] + ':' + t[1]); it._ok = true; msg = 'Unlocked ' + t[1] + '! Wear it in the Locker'; }
+  }
+  PASS.got.push(i); passSave(); coinSave(); coinSync(); try { sfxBank(); } catch (e) {}
+  if (typeof acctPush === 'function') acctPush();
+  if (typeof netToast === 'function') netToast(msg);
+  passRender(); passDot();
+}
+// XP from each finished run: a base, plus score and time riding
+const passGain = () => Math.min(900, 50 + Math.floor((stats.score || 0) / 20) + Math.floor((elapsed || 0) * 2));
+{ const _endRun = endRun; endRun = function () {
+    const live = Date.now() < PASS_END && RUNMODE !== 'resort', before = passTier(); let gain = 0;
+    if (live) { gain = passGain(); PASS.xp += gain; passSave(); }
+    _endRun();
+    if (!live) return;
+    let el = document.getElementById('passGain'); const cg = document.getElementById('coinGain');
+    if (!el && cg) { el = document.createElement('p'); el.id = 'passGain'; el.className = 'passGain'; cg.after(el); }
+    if (el) { const t = passTier(); el.hidden = false;
+      el.textContent = '+' + fmt(gain) + ' pass XP · ' + (t >= PASS_TIERS.length ? 'Pass complete!' : 'Tier ' + t + ' (' + (PASS.xp % PASS_XP) + '/' + PASS_XP + ')') + (t > before ? ' · Tier up! Claim it in Pass' : ''); }
+    passDot();
+  }; }
+function passSheet() {
+  let s = document.getElementById('sheetPass'); if (s) return s;
+  s = document.createElement('section'); s.className = 'sheet'; s.id = 'sheetPass'; s.hidden = true; s.setAttribute('aria-label', 'Season pass');
+  s.innerHTML = '<header><button class="back">‹ Back</button><h2>Season 1 Pass</h2></header><div id="passBody"></div>';
+  s.querySelector('.back').addEventListener('click', () => closeSheet());
+  document.querySelector('.sheet').after(s); return s;
+}
+function passRender() {
+  const box = document.getElementById('passBody'); if (!box) return;
+  const t = passTier(), done = t >= PASS_TIERS.length, days = Math.max(0, Math.ceil((PASS_END - Date.now()) / 86400000));
+  box.textContent = '';
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const top = el('div', 'passTop');
+  top.append(el('p', 'passSub', 'Powder Season · free for everyone · ' + (days ? days + ' days left' : 'season over')));
+  top.append(el('b', 'passTierBig', done ? 'Pass complete' : 'Tier ' + t + ' / ' + PASS_TIERS.length));
+  const bar = el('div', 'passBar'); const fill = el('i'); fill.style.width = (done ? 100 : (PASS.xp % PASS_XP) / PASS_XP * 100) + '%'; bar.append(fill); top.append(bar);
+  top.append(el('p', 'passSub', done ? fmt(PASS.xp) + ' XP earned' : (PASS_XP - PASS.xp % PASS_XP) + ' XP to tier ' + (t + 1) + '. Every run earns XP, bigger scores earn more.'));
+  const open = passOpenN();
+  if (open) { const all = el('button', 'passAll', 'Claim all (' + open + ')'); all.type = 'button'; all.addEventListener('click', () => { for (let i = 0; i < t; i++) if (!PASS.got.includes(i)) passClaim(i); }); top.append(all); }
+  box.append(top);
+  const grid = el('div', 'passGrid'); box.append(grid);
+  PASS_TIERS.forEach((tr, i) => {
+    const got = PASS.got.includes(i), can = i < t && !got;
+    const c = el(can ? 'button' : 'div', 'passCard' + (got ? ' got' : can ? ' can' : ' lock') + (tr[0] !== 'coins' ? ' item' : ''));
+    if (can) { c.type = 'button'; c.addEventListener('click', () => passClaim(i)); }
+    c.append(el('span', 'passN', String(i + 1)));
+    c.append(el('span', 'passR', tr[0] === 'coins' ? fmt(tr[1]) : tr[1]));
+    c.append(el('span', 'passK', tr[0] === 'coins' ? 'coins' : (KIND_LABEL[tr[0]] || tr[0])));
+    c.append(el('span', 'passS', got ? '✓ Claimed' : can ? 'Claim' : '🔒'));
+    c.setAttribute('aria-label', 'Tier ' + (i + 1) + ': ' + passLabel(tr) + (got ? ', claimed' : can ? ', ready to claim' : ', locked'));
+    grid.append(c);
+  });
+}
+function passDot() { const b = document.querySelector('.lbTab[data-tab=pass]'); if (b) b.classList.toggle('passHas', passOpenN() > 0); }
+function passOpen() { passSheet(); passRender(); openSheet('sheetPass'); }
+(function () {
+  const bar = document.querySelector('.lbTabs'); if (!bar) return;
+  const set = bar.querySelector('[data-tab=settings]');
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'lbTab'; b.dataset.tab = 'pass'; b.textContent = 'Pass';
+  b.addEventListener('click', (e) => { e.stopPropagation(); passOpen(); bar.querySelectorAll('.lbTab').forEach((x) => x.setAttribute('aria-current', x === b ? 'page' : 'false')); });
+  if (set) set.before(b); else bar.append(b);
+  passDot();
+})();
+{ const st = document.createElement('style'); st.textContent =
+  '.lbTab.passHas::before{content:"";position:absolute;top:2px;right:2px;width:8px;height:8px;border-radius:50%;background:#ff4d5e}.lbTab[data-tab=pass]{position:relative}' +
+  '.passGain{margin:4px 0 0;font:700 15px system-ui,sans-serif;color:var(--acc,#ffd21f)}' +
+  '.passTop{margin-bottom:14px}.passSub{font:14px/1.4 system-ui,sans-serif;color:#cfd3de;margin:2px 0 8px}' +
+  '.passTierBig{display:block;font:800 italic 30px "Barlow Condensed",sans-serif;text-transform:uppercase;color:#fff}' +
+  '.passBar{height:12px;background:rgba(255,255,255,.1);transform:skewX(-14deg);overflow:hidden;margin:6px 0}.passBar i{display:block;height:100%;background:var(--acc,#ffd21f)}' +
+  '.passAll{margin-top:4px;background:var(--acc,#ffd21f);color:#101322;border:0;padding:10px 18px;font:800 italic 18px "Barlow Condensed",sans-serif;text-transform:uppercase;transform:skewX(-8deg);cursor:pointer}' +
+  '.passGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px;padding-bottom:30px}' +
+  '.passCard{display:flex;flex-direction:column;gap:2px;padding:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);text-align:left;color:#fff;font:inherit;min-height:96px}' +
+  '.passCard.item{background:rgba(120,170,255,.1);border-color:rgba(140,185,255,.3)}' +
+  '.passCard.can{border-color:var(--acc,#ffd21f);box-shadow:0 0 0 1px var(--acc,#ffd21f) inset;cursor:pointer}.passCard.can:hover,.passCard.can:focus-visible{background:rgba(255,210,31,.16);outline:none}' +
+  '.passCard.lock{opacity:.55}.passCard.got{opacity:.7}' +
+  '.passN{font:800 italic 14px "Barlow Condensed",sans-serif;color:#9aa0b0}.passR{font:800 italic 20px/1.05 "Barlow Condensed",sans-serif;text-transform:uppercase}' +
+  '.passK{font:12px system-ui,sans-serif;color:#aeb4c2}.passS{margin-top:auto;font:700 12px system-ui,sans-serif;color:#cfd3de}.passCard.can .passS{color:var(--acc,#ffd21f)}';
+  document.head.appendChild(st); }
+
 // ===== Admin (account based): only accounts the server lists as admin (Rauley) get this. Every player action
 // (coins, ban, delete, resort reset) goes through the account server, which checks the admin's token itself, so
 // showing this panel to someone else would do nothing for them. The ride toggles only change your own game. =====
