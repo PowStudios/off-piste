@@ -5154,7 +5154,8 @@ function floodTick() {
   const dk = LIGHT === 'night' ? 1 : LIGHT === 'sunset' ? 0.5 : LIGHT === 'overcast' ? 0.3 : 0.16, wx = WEATHER === 'blizzard' || WEATHER === 'fog' ? 1.3 : 1;
   FLOOD.coneM.opacity = Math.min(1, (0.05 + dk * 0.22) * wx); FLOOD.poolM.opacity = 0.12 + dk * 0.55; FLOOD.haloM.opacity = 0.35 + dk * 0.65;
   const near = FLOOD.list.filter(f => f.top).sort((a, b) => Math.abs(a.top.z - P.z + 15) - Math.abs(b.top.z - P.z + 15));
-  for (let i = 0; i < FLOOD.lights.length; i++) { const L = FLOOD.lights[i], f = near[i]; L.intensity = f ? dk * dk * 2.2 : 0; if (f) L.position.copy(f.top); }
+  const loG = typeof GFX !== 'undefined' && GFX.level === 'low';
+  for (let i = 0; i < FLOOD.lights.length; i++) { const L = FLOOD.lights[i], f = near[i]; if (L.visible === loG) L.visible = !loG; L.intensity = f ? dk * dk * 2.2 : 0; if (f) L.position.copy(f.top); }
 }
 // ===== shared avalanche: everyone in the room on the same mountain rides from one avalanche (the one that started first) =====
 function avMates() {
@@ -6105,7 +6106,7 @@ resetWorld();
 let last=performance.now(), recycleT=0;
 function frame(now){
   requestAnimationFrame(frame);
-  const rdt=Math.min(0.05,(now-last)/1000); last=now;
+  const rdt0=Math.min(0.05,Math.max(0,(now-last)/1000)); last=now; window.__frs=window.__frs>0?window.__frs+(rdt0-window.__frs)*0.2:rdt0; const rdt=window.__frs;
   pollPad(); readInput();
   if(state==='play'){
     if(slowT>0){ slowT-=rdt; timeScale+=(0.35-timeScale)*Math.min(1,14*rdt); } else timeScale+=(1-timeScale)*Math.min(1,5*rdt);
