@@ -4834,7 +4834,7 @@ $('phRider').addEventListener('click',()=>{ PHO.hide=!PHO.hide; $('phRider').tex
 (function () {
   const T = document.getElementById('title'); if (!T) return;
   const menu = T.querySelector('.menu'); if (!menu) return;
-  const TABS = [['play', 'Play', null], ['locker', 'Locker', 'sheetFit'], ['gear', 'Gear', 'sheetRider'], ['challenges', 'Challenges', 'sheetChallenges'], ['shop', 'Shop', 'shop'], ['settings', 'Settings', 'sheetSettings'], ['resort', 'Resort', 'resort']];
+  const TABS = [['play', 'Play', null], ['locker', 'Locker', 'sheetFit'], ['gear', 'Gear', 'sheetRider'], ['challenges', 'Challenges', 'sheetChallenges'], ['shop', 'Shop', 'shop'], ['settings', 'Settings', 'sheetSettings']];
   const bar = document.createElement('header'); bar.className = 'lbBar';
   bar.innerHTML = '<div class="lbLogo">Off <span>Piste</span></div><nav class="lbTabs" aria-label="Lobby"><kbd class="lbKey">Q</kbd>' +
     TABS.map((t) => '<button type="button" class="lbTab" data-tab="' + t[0] + '">' + t[1] + '</button>').join('') +
