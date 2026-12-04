@@ -638,6 +638,145 @@ body.touch .speedo{width:128px;height:128px}
 body.touch .speedo b{font-size:24px;bottom:16px}
 body.touch .speedo span{bottom:6px;font-size:8px}
 body.touch .speedo .num{display:none}
+/* ===== Lobby: tab bar on top, rider centre stage, chunky Drop in bottom right ===== */
+:root{--lb:#ffd21f;--lbInk:#101322;--lbGlass:rgba(12,18,44,.72);--lbLine:rgba(255,255,255,.14);--lbFont:'Barlow Condensed','Arial Narrow',sans-serif}
+#title{display:block;padding:0;background:none;overflow:hidden}
+#title[hidden]{display:none}
+#title>.menu{display:none!important}
+.lbBar{position:absolute;left:0;right:0;top:0;height:66px;display:flex;align-items:center;gap:26px;padding:0 26px;z-index:5;
+  background:linear-gradient(180deg,rgba(9,13,34,.9),rgba(9,13,34,.55) 70%,rgba(9,13,34,0))}
+.lbLogo{font:italic 800 30px/1 var(--lbFont);text-transform:uppercase;letter-spacing:.01em;color:#fff;white-space:nowrap}
+.lbLogo span{color:var(--lb)}
+.lbTabs{display:flex;align-items:center;gap:2px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
+.lbTabs::-webkit-scrollbar{display:none}
+.lbTab{position:relative;padding:10px 15px 12px;border:0;background:none;cursor:pointer;white-space:nowrap;
+  font:italic 800 23px/1 var(--lbFont);text-transform:uppercase;letter-spacing:.02em;color:rgba(255,255,255,.55);transition:color .12s}
+.lbTab:hover,.lbTab:focus-visible{color:#fff;outline:none}
+.lbTab[aria-current=page]{color:#fff}
+.lbTab[aria-current=page]::after{content:'';position:absolute;left:12px;right:12px;bottom:2px;height:4px;background:var(--lb);transform:skewX(-14deg)}
+.lbKey{font:700 13px/1 var(--lbFont);color:rgba(255,255,255,.7);border:1.5px solid rgba(255,255,255,.35);border-radius:4px;padding:3px 6px;margin:0 8px}
+.lbCoins{display:flex;align-items:center;gap:8px;padding:7px 14px 7px 10px;background:rgba(0,0,0,.35);border-radius:3px;font:italic 800 20px/1 var(--lbFont);color:#fff;white-space:nowrap}
+.lbCoins i{width:16px;height:16px;border-radius:50%;background:var(--lb);box-shadow:inset 0 -3px 0 #c99a00}
+.lbPlay{position:absolute;right:28px;bottom:28px;width:min(340px,calc(100% - 56px));display:grid;gap:10px;z-index:4}
+#title .lbPlay .go{display:flex;align-items:center;justify-content:space-between;width:100%;height:84px;padding:0 26px 0 30px;border:0;border-radius:0;
+  clip-path:polygon(14px 0,100% 0,calc(100% - 14px) 100%,0 100%);background:var(--lb);color:var(--lbInk);box-shadow:none;filter:none;transform:none;
+  font:italic 800 44px/1 var(--lbFont);text-transform:uppercase;letter-spacing:.01em;transition:background .12s,transform .12s}
+#title .lbPlay .go::before,#title .lbPlay .go::after{display:none}
+#title .lbPlay .go span{font-size:46px;line-height:.7;transition:transform .15s}
+#title .lbPlay .go:hover{background:#ffe152;transform:translateY(-2px)}
+#title .lbPlay .go:hover span{transform:translateX(5px)}
+#title .lbPlay .go:active{transform:translateY(1px);background:#f2c300}
+#title .lbPlay .mtn{display:grid;grid-template-columns:42px 1fr 42px;gap:6px;margin:0}
+#title .lbPlay .mtnArrow,#title .lbPlay .mtnCur{border:0;border-radius:0;background:var(--lbGlass);color:#fff;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:none;cursor:pointer}
+#title .lbPlay .mtnArrow{font:800 26px/1 var(--lbFont)}
+#title .lbPlay .mtnArrow:hover{background:rgba(255,210,31,.9);color:var(--lbInk)}
+#title .lbPlay .mtnCur{display:grid;gap:3px;padding:10px 14px;text-align:left}
+#title .lbPlay .mtnCur:hover{box-shadow:inset 0 0 0 2px var(--lb)}
+#title .lbPlay .mtnCur small{font:700 12px/1 var(--body);letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.6)}
+#title .lbPlay .mtnCur b{font:italic 800 26px/1 var(--lbFont);text-transform:uppercase;color:#fff}
+#title .lbPlay .mtnDots{display:flex;gap:4px}
+#title .lbPlay .mtnDots span{width:14px;height:3px;border-radius:0;background:rgba(255,255,255,.25);transform:none}
+#title .lbPlay .mtnDots span.on{background:var(--lb)}
+.lbSide{position:absolute;left:26px;bottom:28px;display:grid;gap:6px;width:250px;z-index:4}
+#title .lbSide .mi{display:grid;gap:2px;padding:9px 14px 10px;width:100%;border:0;border-left:4px solid transparent;border-radius:0;background:var(--lbGlass);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  text-align:left;cursor:pointer;color:#fff;clip-path:none;box-shadow:none;transition:border-color .12s,background .12s}
+#title .lbSide .mi::before,#title .lbSide .mi::after{display:none}
+#title .lbSide .mi span{font:700 12px/1 var(--body);letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.6)}
+#title .lbSide .mi em{font:italic 800 22px/1.05 var(--lbFont);text-transform:uppercase;color:#fff;max-width:100%}
+#title .lbSide .mi[data-sheet=sheetHelp] span{font-size:0}#title .lbSide .mi[data-sheet=sheetHelp] span::before{content:'Help';font-size:12px}#title .lbSide .mi[data-sheet=sheetHelp] em::before{content:'How to play'}
+#title .lbSide .mi:hover,#title .lbSide .mi:focus-visible{border-left-color:var(--lb);background:rgba(12,18,44,.86);padding-left:14px;outline:none}
+#title .lbSide .best{margin:4px 0 0;padding:0 2px;display:flex;align-items:baseline;gap:10px;font:700 12px var(--body);letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.7);background:none;border:0}
+#title .lbSide .best b{font:italic 800 24px/1 var(--lbFont);color:var(--lb);letter-spacing:0}
+#title.lbPanel .lbPlay,#title.lbPanel .lbSide{opacity:0;pointer-events:none;transform:translateY(12px)}
+.lbPlay,.lbSide{transition:opacity .18s,transform .18s}
+body.lobby .sheet{left:auto;right:24px;top:84px;bottom:24px;width:min(440px,calc(100% - 48px));border:0;border-radius:0;clip-path:none;padding:22px 24px!important;
+  background:rgba(10,15,38,.8)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+body.lobby .sheet::before,body.lobby .sheet::after{display:none}
+body.lobby .sheet h2{font:italic 800 44px/.9 var(--lbFont);text-transform:uppercase;color:#fff;text-shadow:none;background:none;-webkit-text-fill-color:#fff}
+body.lobby .sheet .back{font:italic 800 18px/1 var(--lbFont);text-transform:uppercase;color:rgba(255,255,255,.65)}
+body.lobby .sheet .go{border-radius:0;background:var(--lb);color:var(--lbInk);clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);font-family:var(--lbFont);font-style:italic;text-transform:uppercase}
+body.lobby .sheet .go::after{display:none}
+body.lobby .sheet h3{color:var(--lb);font-family:var(--lbFont);font-style:italic}
+@media (max-width:700px){
+  .lbBar{height:54px;gap:8px;padding:0 10px}
+  .lbLogo,.lbKey{display:none}
+  .lbTab{font-size:19px;padding:8px 10px 10px}
+  .lbCoins{font-size:16px;padding:5px 9px}
+  .lbPlay{left:12px;right:12px;bottom:14px;width:auto}
+  #title .lbPlay .go{height:66px;font-size:34px}
+  .lbSide{left:12px;right:12px;bottom:auto;top:62px;width:auto;grid-template-columns:1fr 1fr}
+  #title .lbSide .mi[data-sheet=sheetHelp],#title .lbSide .best{display:none}
+  body.lobby .sheet{left:0;right:0;top:54px;bottom:0;width:100%}
+}
+@media (hover:none){.lbKey{display:none}}
+@media (max-height:520px) and (min-width:701px){
+  .lbBar{height:48px;gap:12px;padding:0 14px}
+  .lbLogo,.lbKey{display:none}
+  .lbTab{font-size:18px;padding:7px 10px 9px}
+  .lbCoins{font-size:16px;padding:5px 9px}
+  .lbSide{left:14px;bottom:14px;width:190px;gap:5px}
+  #title .lbSide .mi{padding:6px 10px 7px}
+  #title .lbSide .mi em{font-size:17px}
+  #title .lbSide .mi[data-sheet=sheetHelp],#title .lbSide .best{display:none}
+  .lbPlay{right:14px;bottom:14px;width:250px;gap:6px}
+  #title .lbPlay .go{height:56px;font-size:32px}
+  #title .lbPlay .mtnCur{padding:6px 10px}
+  #title .lbPlay .mtnCur b{font-size:19px}
+  #title .lbPlay .mtnCur small{font-size:10px}
+  body.lobby .sheet{top:56px;bottom:10px;right:10px}
+}
+
+/* party box (lobby), friends' name tags in the lobby, squad list while riding */
+.lbParty{position:absolute;right:28px;top:84px;width:280px;display:grid;gap:8px;padding:14px 14px 12px;z-index:4;background:var(--lbGlass);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff}
+.lbpHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.lbpHead b{font:italic 800 24px/1 var(--lbFont);text-transform:uppercase}
+.lbpCode{border:0;padding:5px 8px;background:rgba(255,255,255,.1);color:var(--lb);font:800 15px/1 var(--lbFont);letter-spacing:.08em;cursor:pointer}
+.lbpCode:hover{background:rgba(255,210,31,.2)}
+.lbpName{display:grid;gap:4px}
+.lbpName span{font:700 11px/1 var(--body);letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.6)}
+.lbParty input{width:100%;box-sizing:border-box;padding:8px 10px;border:0;border-bottom:2px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:#fff;font:700 16px var(--body);outline:none;border-radius:0}
+.lbParty input:focus{border-bottom-color:var(--lb)}
+.lbpList{display:grid;gap:4px}
+.lbpRow{display:grid;grid-template-columns:10px 1fr auto;align-items:center;gap:9px;padding:6px 8px;background:rgba(255,255,255,.06)}
+.lbpRow i{width:10px;height:10px;background:var(--c);transform:skewX(-12deg)}
+.lbpRow b{font:italic 800 18px/1 var(--lbFont);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lbpRow small{font:600 12px var(--body);color:rgba(255,255,255,.65);white-space:nowrap}
+.lbpHint{margin:0;font:500 12px/1.35 var(--body);color:rgba(255,255,255,.7)}
+.lbpInvite{border:0;padding:11px 12px;background:var(--lb);color:var(--lbInk);font:italic 800 20px/1 var(--lbFont);text-transform:uppercase;cursor:pointer;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.lbpInvite:hover{background:#ffe152}
+.lbpJoin{display:grid;grid-template-columns:1fr auto;gap:6px}
+.lbpJoin input{text-transform:uppercase;letter-spacing:.1em}
+.lbpJoin button,.lbpLeave{border:0;padding:8px 14px;background:rgba(255,255,255,.12);color:#fff;font:italic 800 16px/1 var(--lbFont);text-transform:uppercase;cursor:pointer}
+.lbpJoin button:hover,.lbpLeave:hover{background:rgba(255,255,255,.22)}
+.lbpLeave{justify-self:start;padding:6px 10px;font-size:14px;color:rgba(255,255,255,.7);background:none}
+#title.lbPanel .lbParty{opacity:0;pointer-events:none}
+.lbParty{transition:opacity .18s}
+.lbMate{position:fixed;left:0;top:0;z-index:3;pointer-events:none;display:grid;justify-items:center;gap:2px;padding:5px 10px 6px;background:rgba(10,15,38,.78);border-bottom:3px solid var(--tc,#fff);color:#fff}
+.lbMate b{font:italic 800 18px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;white-space:nowrap}
+.lbMate small{font:600 11px/1 system-ui,sans-serif;opacity:.75;white-space:nowrap}
+body:not(.lobby) .lbMate{display:none}
+.sqList{position:fixed;left:14px;top:50%;transform:translateY(-50%);z-index:20;display:grid;gap:4px;width:210px;pointer-events:auto}
+.sqHead{margin:0 0 2px;font:italic 800 15px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.06em;color:rgba(255,255,255,.75);text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.sqList button{display:grid;grid-template-columns:8px 1fr;grid-template-rows:auto auto;column-gap:9px;align-items:center;text-align:left;padding:6px 10px 7px;border:0;border-left:3px solid var(--c);background:rgba(10,14,30,.62);color:#fff;cursor:default}
+.sqList button i{grid-row:span 2;width:8px;height:8px;border-radius:50%;background:var(--c)}
+.sqList button b{font:italic 800 17px/1.05 'Barlow Condensed',sans-serif;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sqList button span{font:600 12px/1.2 system-ui,sans-serif;color:rgba(255,255,255,.72);font-variant-numeric:tabular-nums}
+.sqList button.go2{cursor:pointer}
+.sqList button.go2:hover{background:rgba(10,14,30,.85)}
+.sqList button.go2 span{color:#ffd21f}
+.sqHint{margin:2px 0 0;font:600 11px/1.3 system-ui,sans-serif;color:rgba(255,255,255,.7);text-shadow:0 1px 3px rgba(0,0,0,.6)}
+@media (max-width:700px){
+  .lbParty{left:12px;right:12px;top:auto;bottom:178px;width:auto;padding:10px}
+  .lbParty .lbpName,.lbpHint{display:none}
+  .sqList{top:64px;transform:none;width:170px}
+  .sqHint{display:none}
+}
+@media (max-height:520px) and (min-width:701px){
+  .lbParty{top:56px;right:14px;width:250px;padding:9px 10px;gap:5px}
+  .lbParty .lbpName,.lbpHint{display:none}
+  .lbpInvite{padding:8px 10px;font-size:17px}
+  .sqList{top:58px;transform:none}
+}
 </style>
 </head>
 <body>
@@ -1084,6 +1223,9 @@ const lamp = new THREE.PointLight(0xffd9b0, 0, 16, 2); scene.add(lamp); // headl
 const LEVELS={
   back:  {name:'Backcountry', sign:'blue',   desc:'The original. Endless powder, pillows, trees, kickers and rails.'},
   alpine:{name:'High Alpine', sign:'blue',   desc:'A huge open bowl: rolling powder, wind lips, snowy pine pockets and a chairlift humming overhead.'},
+  spines:{name:'The Spines', sign:'double', desc:'An Alaska spine wall. Ride the knife-edge ridges or drop into the flutes, with cornice drops on the way down.'},
+  creek: {name:'Pillow Creek', sign:'black', desc:'A twisting frozen creek gully. Bank off the walls, stomp the pillow stacks and the frozen waterfalls.'},
+  cattrack:{name:'Cat Track', sign:'blue', desc:'Groomer roads cut across the hill. Every road is a gap: pop off the bank, clear the road, land on the fill.'},
   glades:{name:'Tree Glades', sign:'black',  desc:'Tight trees and deep pillows. Pick a line and hold it.'},
   mega:  {name:'Mega Ramp',   sign:'double', desc:'A huge drop-in, a giant kicker and a long steep landing. Over and over.'},
   steep: {name:'The Wall',    sign:'double', desc:'An extremely steep face, about 45 degrees, with kickers all the way down. Hang on.'}
@@ -1180,7 +1322,7 @@ function evFeatH(d,x){ let h=0;
     if(d>f.d && d<f.d+f.w){ const bx=Math.abs(x-center(-d)-f.ox)-f.og, e=Math.min(d-f.d,f.d+f.w-d,bx); if(e>0) h-=Math.min(1,e/0.7)*30; }  // the slot: 30 m deep, near-vertical walls, one snow bridge across
   }
   return h; }
-function evColor(x,z,ny,i,A){ const d=-z, o=i*3; A=A||tCol;
+function evColor(x,z,ny,i,A){ if(LEVEL!=='everest') return lvColor(x,z,ny,i,A||tCol); const d=-z, o=i*3; A=A||tCol;
   let rk=Math.max(evRock(x,z), clamp((0.5-ny)/0.18,0,1)); const ic=evIce(x,z)*(1-rk);
   let r=1,g=1,b=1;
   if(ic>0){ const v=0.9+0.1*Math.sin(x*0.7+z*0.5); r=1-ic*(1-0.62*v); g=1-ic*(1-0.84*v); b=1-ic*(1-1.0*v); }
@@ -1193,6 +1335,7 @@ function evInSlot(d,x){ for(const f of EVF) if(f.k!=='cliff' && d>f.d+0.3 && d<f
 function center(z){
   if(LEVEL==='everest') return evC(z);
   if(LEVEL==='pipe'||LEVEL==='mega') return 0;
+  if(LEVEL==='creek') return 26*Math.sin(z*0.008)+9*(Math.sin(z*0.022+0.7)-Math.sin(0.7));
   const a = LEVEL==='park' ? 0.5 : LEVEL==='alpine' ? 1.4 : 1;
   return a*(22*Math.sin(z*0.0055) + 9*Math.sin(z*0.016+1.3)); }
 /* Mega ramp: the hill repeats every MEGA_C metres: a steep in-run, a giant kicker at its foot, a long steep landing, then a flat runout. */
@@ -1216,6 +1359,7 @@ function baseH(x,z){
     const rk=evRock(x,z), rib=evSide(x,z); return -evDrop(-z) + evFeatH(-z,x) + evThinH(x,z) + rk*(2.0+1.3*evCrag(x,z)) + (rib>0?Math.min(9,rib*0.5)*(0.75+0.3*evCrag(x*0.6,z*0.6)):0) + evPoolDip(x,z) + 2.6*Math.sin((x-c)*0.045+z*0.006) + 1.3*Math.sin((x-c)*0.11-z*0.019) + 0.55*(1.1*Math.sin(x*0.09+z*0.045) + 0.7*Math.sin(z*0.12-x*0.06) + 0.32*Math.sin(x*0.21+z*0.17)); }
   const bump = LEVEL==='park'||LEVEL==='mega' ? 0.22 : LEVEL==='steep' ? 0.35 : 1;
   let h = (LEVEL==='mega' ? -megaDrop(-z) : LEVEL==='steep' ? z*STEEP : slopeH(z)) + bump*(1.1*Math.sin(x*0.09+z*0.045) + 0.7*Math.sin(z*0.12-x*0.06) + 0.32*Math.sin(x*0.21+z*0.17));
+  h += lvShape(x,z);
   if(LEVEL==='alpine'){ const dx=x-center(z);   // big soft rollers across the fall line, side hits, and a broad dish toward the middle
     const rl=Math.max(0,Math.sin(z*0.06+0.8*Math.sin(x*0.03))); h += 1.9*rl*rl*(0.6+0.4*Math.sin(x*0.05+z*0.01)) + 1.2*Math.sin(x*0.035-z*0.02+0.4)*Math.sin(z*0.025+1.1) + 0.006*dx*dx*Math.exp(-dx*dx/2400); }
   { const e = Math.abs(x-center(z)) - (LEVEL==='park'||LEVEL==='mega' ? 26 : 20);   // no walls: the sides roll up gently into shoulders, then far ridges
@@ -1343,7 +1487,7 @@ function updateTerrain(force){
   if(!force && ox===tOX && oz===tOZ) return;
   const dX=Math.round((ox-tOX)/cellX), dZ=Math.round((oz-tOZ)/cellZ), reuse=!force && isFinite(dX) && isFinite(dZ);
   tOX=ox; tOZ=oz; terrain.position.set(ox,0,oz);
-  const x0=ox-TW/2, z0=oz-TL/2, ev=LEVEL==='everest', cOK=ev && tCLev===LEVEL+WORLD_SEED; tCLev=ev?LEVEL+WORLD_SEED:'';
+  const x0=ox-TW/2, z0=oz-TL/2, ev=LEVEL==='everest'||lvTint(LEVEL), cOK=ev && tCLev===LEVEL+WORLD_SEED; tCLev=ev?LEVEL+WORLD_SEED:'';
   for(let iz=0;iz<TNZ;iz++){ const jz=iz+dZ, rowOK=reuse && jz>=0 && jz<TNZ, wz=z0+iz*cellZ;
     for(let ix=0;ix<TNX;ix++){ const jx=ix+dX, g=iz*TNX+ix;
       if(rowOK && jx>=0 && jx<TNX){ const h=jz*TNX+jx; tH2[g]=tH[h]; if(cOK){ tC2[g*3]=tC[h*3]; tC2[g*3+1]=tC[h*3+1]; tC2[g*3+2]=tC[h*3+2]; tFresh[g]=0; } else tFresh[g]=1; }
@@ -1586,12 +1730,15 @@ function genChunk(z0,z1){
       else if(LEVEL==='glades'){ spawnKicker(nextFeatureZ); nextFeatureZ -= GENMOD.feat*wrand(150,210); }
       else if(LEVEL==='everest'){ nextFeatureZ -= GENMOD.feat*wrand(230,330); }
       else if(LEVEL==='steep'){ spawnKicker(nextFeatureZ); nextFeatureZ -= GENMOD.feat*wrand(55,85); }
+      else if(LEVEL==='spines'){ if(r<0.3) spawnKicker(nextFeatureZ); nextFeatureZ -= GENMOD.feat*wrand(170,240); }
+      else if(LEVEL==='creek'){ if(r<0.55) spawnRail(nextFeatureZ,r<0.2,0); nextFeatureZ -= GENMOD.feat*wrand(90,140); }
+      else if(LEVEL==='cattrack'){ if(r<0.35) spawnKicker(nextFeatureZ); nextFeatureZ -= GENMOD.feat*wrand(140,200); }
       else { if(r<0.45) spawnRail(nextFeatureZ); else spawnKicker(nextFeatureZ); nextFeatureZ -= GENMOD.feat*wrand(70,115); } }
     while(LEVEL!=='everest' && nextGateZ > z1 && !pastEnd(nextGateZ)){ spawnGate(nextGateZ); nextGateZ -= 160; }
   }
-  const nP = LEVEL==='park'||LEVEL==='mega'||LEVEL==='pipe'||LEVEL==='everest' ? 0 : LEVEL==='glades' ? 1+Math.floor(WR()*3) : WR()<0.75 ? (WR()<0.45?2:1) : 0;
+  const nP = LEVEL==='creek' ? 2+Math.floor(WR()*3) : LEVEL==='spines'||LEVEL==='cattrack' ? 0 : LEVEL==='park'||LEVEL==='mega'||LEVEL==='pipe'||LEVEL==='everest' ? 0 : LEVEL==='glades' ? 1+Math.floor(WR()*3) : WR()<0.75 ? (WR()<0.45?2:1) : 0;
   for(let i=0;i<nP;i++){
-    const z=wrand(z1,z0), x=center(z)+wrand(-16,16);
+    const z=wrand(z1,z0), x=center(z)+wrand(-16,16)*(LEVEL==='creek'?0.42:1);
     if(z>-45 || inClear(x,z)) continue;
     const R=wrand(3.5,6.5), p={type:'pillow',x,z,R,R2:R*R,H:wrand(0.8,1.9),key:Math.floor(z/16)};
     if(!buckets.has(p.key)) buckets.set(p.key,[]); buckets.get(p.key).push(p); objs.push(p);
@@ -1601,7 +1748,7 @@ function genChunk(z0,z1){
     const z=wrand(z1,z0), dx=wrand(-58,58)*(LEVEL==='alpine'||LEVEL==='back'?1.3:1);
     if(Math.abs(dx)<open && (LEVEL==='park'||LEVEL==='mega'||LEVEL==='pipe'||WR()>keep)) continue;
     if(z>-50 && Math.abs(dx)<16) continue;
-    const x=center(z)+dx; if(inClear(x,z) || !freeT.length || pastEnd(z)&&z>COURSE_END-50&&Math.abs(dx)<24) continue;
+    const x=center(z)+dx; if(inClear(x,z) || lvNoTree(x,z) || !freeT.length || pastEnd(z)&&z>COURSE_END-50&&Math.abs(dx)<24) continue;
     const s=wrand(0.85,1.6)*(Math.abs(dx)>25?1.3:1);
     // stand each tree on the lowest snow under its trunk, so no side floats over a steep valley wall; the steepest walls get none
     const fr=0.55*s, gA=groundH(x+fr,z), gB=groundH(x-fr,z), gC=groundH(x,z+fr), gD=groundH(x,z-fr);
@@ -1609,7 +1756,7 @@ function genChunk(z0,z1){
     const slot=freeT.pop(), y=Math.min(gA,gB,gC,gD,groundH(x,z));
     setTree(slot,x,y,z,s); objs.push({type:'tree',x,z,y,r:0.45*s,h:7*s,slot});
   }
-  for(let i=0;i<Math.round((LEVEL==='back'||LEVEL==='glades'?2:LEVEL==='everest'?2:0)*GENMOD.rocks);i++){
+  for(let i=0;i<Math.round((LEVEL==='back'||LEVEL==='glades'?2:LEVEL==='creek'?4:LEVEL==='spines'?3:LEVEL==='everest'?2:0)*GENMOD.rocks);i++){
     const z=wrand(z1,z0), x=center(z)+wrand(-28,28)*(LEVEL==='everest'?1.5:1);
     if(z>(LEVEL==='everest'?-120:-50) || (LEVEL==='everest' && EVF.some(f=>-z>f.d-25 && -z<f.d+(f.w||0)+25)) || inClear(x,z) || !freeR.length) continue;
     const s=wrand(0.5,1.3)*(LEVEL==='everest'?wrand(1.2,2.4):1), slot=freeR.pop(), y=groundH(x,z);
@@ -2836,7 +2983,7 @@ function updateRider(dt,now){
     let slope;
     if(P.grind){ const r=P.grind.rail; slope=(r.y1-r.y0)/r.len; }
     else slope=(physH(P.x+fx*0.7,P.z+fz*0.7)-physH(P.x-fx*0.7,P.z-fz*0.7))/1.4;
-    const tgtTilt=P.air ? P.vtilt*0.97 : Math.atan(slope);
+    const tgtTilt=state==='title'&&LOBBY&&LOBBY.on ? 0 : P.air ? P.vtilt*0.97 : Math.atan(slope);
     P.vtilt+=(tgtTilt-P.vtilt)*Math.min(1,(P.air?2:14)*dt);
     { const w=5.2; P.visYawV=(P.visYawV||0)+(-w*w*P.visYaw-2*0.92*w*(P.visYawV||0))*dt; P.visYaw+=P.visYawV*dt; const wf=7.5; P.visFlipV=(P.visFlipV||0)+(-wf*wf*P.visFlip-2*0.95*wf*(P.visFlipV||0))*dt; P.visFlip+=P.visFlipV*dt; }
     const leanT = P.air ? clamp((P.spinRateV||0)/7,-1,1)*0.2*(1-Math.min(1,Math.abs(P.flipRateV||0)/4)) : P.grind ? 0 : -P.turn*0.75*Math.min(1,sp/10);   // in the air: tip a little off-axis into the spin
@@ -2875,7 +3022,7 @@ let camOff=-1, camSlope=0; const camFocus=new THREE.Vector3();
 let camOcc=0, camLow=0;
 function updateCamera(dt,now){
   // on the menu, frame the rider in the open space to the right of the menu panel
-  { const w=window.innerWidth, h=window.innerHeight, want=(state==='title' && w>700) ? Math.round(Math.min(400,w)/2)+(w|0)*1e4+(h|0)*1e9 : 0;
+  { const w=window.innerWidth, h=window.innerHeight, want=(state==='title' && w>700 && !(LOBBY&&LOBBY.on)) ? Math.round(Math.min(400,w)/2)+(w|0)*1e4+(h|0)*1e9 : 0;
     if(want!==camOff){ camOff=want; if(want) camera.setViewOffset(w,h,-Math.round(Math.min(400,w)/2),0,w,h); else camera.clearViewOffset(); } }
   const sp=Math.hypot(P.vx,P.vz);
   setFPVis(CAM.fp && state!=='title');
@@ -2891,6 +3038,7 @@ function updateCamera(dt,now){
     camLook.copy(camera.position).add(tmpV.set(0,0,-6).applyQuaternion(camera.quaternion));
     return;
   }
+  if(state==='title' && lobbyCam(dt,now)) return;
   if(state==='title' && sheetOpen && sheetOpen.id==='sheetFit'){
     const a=Math.PI+Math.sin(now*0.00035)*0.7, rr=2.5;
     tmpV.set(P.x+Math.sin(a)*rr, P.y+1.35, P.z+Math.cos(a)*rr);
@@ -4339,6 +4487,226 @@ $('phSave').addEventListener('click',photoSave);
 $('phRider').addEventListener('click',()=>{ PHO.hide=!PHO.hide; $('phRider').textContent=PHO.hide?'Show rider':'Hide rider'; });
 
 
+// lobby menu: tabs along the top, your rider in the middle, Drop in bottom right (Q / E or the tabs to switch)
+(function () {
+  const T = document.getElementById('title'); if (!T) return;
+  const menu = T.querySelector('.menu'); if (!menu) return;
+  const TABS = [['play', 'Play', null], ['locker', 'Locker', 'sheetFit'], ['gear', 'Gear', 'sheetRider'], ['challenges', 'Challenges', 'sheetChallenges'], ['shop', 'Shop', 'shop'], ['settings', 'Settings', 'sheetSettings']];
+  const bar = document.createElement('header'); bar.className = 'lbBar';
+  bar.innerHTML = '<div class="lbLogo">Off <span>Piste</span></div><nav class="lbTabs" aria-label="Lobby"><kbd class="lbKey">Q</kbd>' +
+    TABS.map((t) => '<button type="button" class="lbTab" data-tab="' + t[0] + '">' + t[1] + '</button>').join('') +
+    '<kbd class="lbKey">E</kbd></nav><div class="lbCoins"><i aria-hidden="true"></i><b class="coinSum">0 coins</b></div>';
+  T.prepend(bar);
+  const play = document.createElement('div'); play.className = 'lbPlay';
+  const side = document.createElement('div'); side.className = 'lbSide';
+  const pick = (q) => menu.querySelector(q);
+  [pick('#mtnPick'), pick('#startBtn')].forEach((e) => e && play.append(e));
+  [pick('[data-sheet=sheetModes]'), pick('[data-sheet=sheetPlay]'), pick('[data-sheet=sheetHelp]'), pick('.best')].forEach((e) => e && side.append(e));
+  T.append(side, play);
+  let cur = 'play';
+  const setActive = (id) => { cur = id; bar.querySelectorAll('.lbTab').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === id ? 'page' : 'false')); };
+  const go = (id) => {
+    const t = TABS.find((x) => x[0] === id); if (!t) return;
+    closeSheet(true);
+    if (t[2] === 'shop') { const b = document.getElementById('shopBtn'); if (b) b.click(); return; }
+    if (t[2]) openSheet(t[2]);
+    setActive(id);
+  };
+  bar.addEventListener('click', (e) => { const b = e.target.closest('.lbTab'); if (b) go(b.dataset.tab); });
+  window.addEventListener('keydown', (e) => {
+    if (T.hidden || e.repeat || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) return;
+    if (e.code !== 'KeyQ' && e.code !== 'KeyE') return;
+    const tabs = TABS.filter((t) => t[2] !== 'shop'), i = Math.max(0, tabs.findIndex((t) => t[0] === cur));
+    go(tabs[(i + (e.code === 'KeyE' ? 1 : tabs.length - 1)) % tabs.length][0]);
+  });
+  setInterval(() => {
+    const lob = !T.hidden; document.body.classList.toggle('lobby', lob);
+    if (!lob) return;
+    const t = sheetOpen && TABS.find((x) => x[2] === sheetOpen.id);
+    T.classList.toggle('lbPanel', !!sheetOpen);
+    const want = t ? t[0] : sheetOpen ? cur : 'play';
+    if (want !== cur || !bar.querySelector('[aria-current=page]')) setActive(want);
+  }, 120);
+  setActive('play');
+})();
+// ===== party: invite friends in one tap, they stand next to you in the lobby, the leader's Drop in takes everyone,
+// and in a run you can see where everyone is (light beams + squad list) and warp to a friend ahead of you =====
+const PARTY = { prev: new Map(), warpFor: null, warpAt: 0, beams: new Map(), sqKey: '', pnKey: '' };
+function partyLeader() { let L = { me: true, jt: NET.jt || Infinity, id: '~' }; for (const [id, r] of NET.peers) { if (!r.jt) continue; if (r.jt < L.jt || (r.jt === L.jt && id < L.id)) L = { me: false, jt: r.jt, id, r }; } return L; }
+function partyNew() { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 4; i++) c += A[Math.floor(Math.random() * A.length)]; joinRoom(c); return c; }
+function partyIn() { return !!(NET.room && !isPub(NET.code)); }
+async function partyShare(btn) {
+  if (!partyIn()) partyNew();
+  const link = inviteLink(NET.code); let how = '';
+  try { if (isTouch && navigator.share) { await navigator.share({ title: 'Off Piste', text: 'Ride with me on Off Piste', url: link }); how = 'Shared'; } } catch (e) {}
+  if (!how) try { await navigator.clipboard.writeText(link); how = 'Link copied'; } catch (e) {}
+  if (btn) { btn.textContent = how ? how + '!' : link; setTimeout(() => { btn.textContent = partyIn() ? 'Copy invite link' : '+ Invite friends'; }, 2600); }
+}
+function partyWarp(r) {
+  if (!r || state !== 'play') return false;
+  if (RUNMODE !== 'free') { netToast('Warping only works in free ride'); return false; }
+  if ((r.lv || 'back') !== LEVEL) { netToast(nameFor(r) + ' is on ' + (LEVELS[r.lv] ? LEVELS[r.lv].name : 'another mountain')); return false; }
+  if (!r.st || !r.sp || !r.g.visible) { netToast(nameFor(r) + ' is in the lobby'); return false; }
+  const tz = r.sp.z + 12, tx = r.sp.x;
+  if (tz > P.z - 8) { netToast(Math.abs(P.z - r.sp.z) < 30 ? 'You\'re already with ' + nameFor(r) : nameFor(r) + ' is behind you. They can warp to you'); return false; }
+  // build the hill all the way down in steps (same seed and order as everyone else), dropping what's behind as we go
+  let z = P.z, n = 0;
+  while (z > tz && n++ < 5000) { z = Math.max(tz, z - 120); P.z = z; P.x = center(z); CP.z = z; CP.x = P.x; generateUntil(z - 340); recycle(); }
+  P.x = tx; P.z = tz; P.y = physH(P.x, P.z) + 0.05;
+  Object.assign(P, { vx: 0, vy: -9 * SLOPE, vz: -11, heading: 0, turn: 0, air: false, airT: 0, crash: 0, spin: 0, flip: 0, spinRate: 0, flipRate: 0, grind: null, grab: 0, ghost: 1.6 });
+  CP.x = P.x; CP.z = P.z; updateTerrain(true); markPools();
+  netToast('Riding with ' + nameFor(r)); return true;
+}
+function partyBeams() {
+  if (typeof NET === 'undefined') return;
+  const B = PARTY.beams, on = state === 'play' || state === 'paused';
+  for (const [id, m] of B) if (!NET.peers.has(id)) { scene.remove(m); m.material.dispose(); B.delete(id); }
+  for (const [id, r] of NET.peers) {
+    let m = B.get(id);
+    if (!m) { m = new THREE.Mesh(PARTY.beamG || (PARTY.beamG = new THREE.CylinderGeometry(0.28, 0.28, 90, 10, 1, true).translate(0, 45, 0)),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide }));
+      m.frustumCulled = false; m.renderOrder = 5; scene.add(m); B.set(id, m); }
+    const vis = on && r.g.visible;
+    m.visible = vis; if (!vis) continue;
+    m.position.copy(r.g.position); m.material.color.set(peerColor(id));
+    const d = Math.hypot(r.g.position.x - camera.position.x, r.g.position.z - camera.position.z);
+    m.material.opacity = Math.min(1, Math.max(0, (d - 18) / 70)) * 0.55; const w = Math.max(1, d / 45); m.scale.set(w, 1, w);
+  }
+}
+(function () {
+  const T = document.getElementById('title');
+  // party box in the lobby (top right)
+  const pn = document.createElement('div'); pn.className = 'lbParty';
+  pn.innerHTML = '<div class="lbpHead"><b>Party</b><button type="button" class="lbpCode" title="Copy invite link"></button></div>' +
+    '<label class="lbpName"><span>Your name</span><input maxlength="16" placeholder="Rider" autocomplete="off" spellcheck="false"></label>' +
+    '<div class="lbpList"></div><button type="button" class="lbpInvite">+ Invite friends</button>' +
+    '<form class="lbpJoin" autocomplete="off"><input maxlength="6" placeholder="Friend\'s code" spellcheck="false"><button type="submit">Join</button></form>' +
+    '<button type="button" class="lbpLeave">Leave party</button>';
+  if (T) T.append(pn);
+  const $p = (q) => pn.querySelector(q), nameIn = $p('.lbpName input'), codeIn = $p('.lbpJoin input');
+  setTimeout(() => { const mn = document.getElementById('mpName'); if (mn) nameIn.value = mn.value; }, 0);
+  nameIn.addEventListener('input', () => { const mn = document.getElementById('mpName'); if (!mn) return; mn.value = nameIn.value; mn.dispatchEvent(new Event('input')); });
+  codeIn.addEventListener('input', () => { codeIn.value = cleanCode(codeIn.value); });
+  $p('.lbpJoin').addEventListener('submit', (e) => { e.preventDefault(); if (cleanCode(codeIn.value).length >= 3) { joinRoom(codeIn.value); codeIn.value = ''; codeIn.blur(); } });
+  $p('.lbpInvite').addEventListener('click', (e) => partyShare(e.currentTarget));
+  $p('.lbpCode').addEventListener('click', (e) => partyShare($p('.lbpInvite')));
+  $p('.lbpLeave').addEventListener('click', () => leaveRoom());
+  function renderParty() {
+    const inP = partyIn(), L = NET.room ? partyLeader() : null;
+    const rows = [{ me: true, name: myName(), lead: L && L.me, col: '#ffd21f', st: 'You' }];
+    if (NET.room) for (const [id, r] of NET.peers) rows.push({ name: nameFor(r), lead: L && L.id === id, col: '#' + new THREE.Color(peerColor(id)).getHexString(),
+      st: r.st ? 'Riding' + (r.lv && r.lv !== LEVEL && LEVELS[r.lv] ? ' · ' + LEVELS[r.lv].name : '') : 'In the lobby' });
+    const key = [inP, NET.code, ...rows.map((r) => r.name + r.lead + r.st + r.col)].join('|'); if (key === PARTY.pnKey) return; PARTY.pnKey = key;
+    pn.classList.toggle('on', !!NET.room);
+    $p('.lbpCode').hidden = !NET.room; $p('.lbpCode').textContent = NET.room ? (isPub(NET.code) ? 'Public · ' : 'Code ') + NET.code : '';
+    $p('.lbpHead b').textContent = inP ? 'Party · ' + (NET.peers.size + 1) : isPub(NET.code || '') ? 'Public room' : 'Party';
+    $p('.lbpInvite').textContent = inP ? 'Copy invite link' : '+ Invite friends';
+    $p('.lbpJoin').hidden = inP; $p('.lbpLeave').hidden = !NET.room;
+    $p('.lbpList').innerHTML = rows.map((r) => '<div class="lbpRow" style="--c:' + r.col + '"><i></i><b></b><small></small></div>').join('');
+    $p('.lbpList').querySelectorAll('.lbpRow').forEach((el, i) => { el.querySelector('b').textContent = rows[i].name + (rows[i].lead && rows.length > 1 ? '  ★' : ''); el.querySelector('small').textContent = rows[i].me ? (rows[i].lead && rows.length > 1 ? 'Leader' : 'You') : rows[i].st; });
+    const hint = rows.length > 1 ? (L && L.me ? 'You lead. When you drop in, your party drops in with you.' : 'The leader\'s Drop in takes the whole party.') : inP ? 'Waiting for friends. Send them the link.' : '';
+    let h = pn.querySelector('.lbpHint'); if (!h) { h = document.createElement('p'); h.className = 'lbpHint'; $p('.lbpList').after(h); } h.textContent = hint; h.hidden = !hint;
+  }
+  // squad list while riding (left side): where everyone is, click one to warp to them
+  const sq = document.createElement('div'); sq.className = 'sqList'; sq.hidden = true; document.body.appendChild(sq);
+  sq.addEventListener('click', (e) => { const b = e.target.closest('[data-peer]'); if (!b) return; partyWarp(NET.peers.get(b.dataset.peer)); b.blur(); });
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'KeyG' || state !== 'play' || e.repeat || /INPUT|TEXTAREA/.test(document.activeElement.tagName) || !NET.room) return;
+    let best = null; for (const r of NET.peers.values()) { if (!r.sp || !r.st || (r.lv || 'back') !== LEVEL) continue; const d = P.z - r.sp.z; if (d > 30 && (!best || d < best.d)) best = { r, d }; }
+    if (best) partyWarp(best.r); else netToast('Nobody ahead of you to warp to');
+  });
+  function renderSquad() {
+    const show = !!NET.room && NET.peers.size > 0 && (state === 'play' || state === 'paused');
+    sq.hidden = !show; if (!show) { PARTY.sqKey = ''; return; }
+    const rows = [];
+    for (const [id, r] of NET.peers) {
+      let st;
+      if ((r.lv || 'back') !== LEVEL) st = LEVELS[r.lv] ? LEVELS[r.lv].name : 'Other mountain';
+      else if (!r.st) st = 'In the lobby';
+      else if (!r.sp) st = '…';
+      else { const d = Math.round(P.z - r.sp.z); st = Math.abs(d) < 25 ? 'With you' : d > 0 ? '▼ ' + d + ' m ahead' : '▲ ' + (-d) + ' m behind'; }
+      rows.push([id, nameFor(r), st, '#' + new THREE.Color(peerColor(id)).getHexString(), st.indexOf('ahead') > 0 && RUNMODE === 'free']);
+    }
+    const key = rows.map((r) => r.join('~')).join('|'); if (key === PARTY.sqKey) return; PARTY.sqKey = key;
+    sq.innerHTML = '<p class="sqHead">Party' + (partyIn() ? ' · ' + NET.code : '') + '</p>' + rows.map((r) => '<button type="button" data-peer="' + r[0] + '" style="--c:' + r[3] + '"' + (r[4] ? ' class="go2"' : '') + '><i></i><b></b><span></span></button>').join('') +
+      (rows.some((r) => r[4]) ? '<p class="sqHint">Tap a friend ahead to warp to them' + (isTouch ? '' : ' · G') + '</p>' : '');
+    sq.querySelectorAll('[data-peer]').forEach((el, i) => { el.querySelector('b').textContent = rows[i][1]; el.querySelector('span').textContent = rows[i][2]; });
+  }
+  setInterval(() => {
+    if (typeof NET === 'undefined') return;
+    if (T && !T.hidden) renderParty();
+    renderSquad();
+    if (!NET.room) { PARTY.prev.clear(); return; }
+    // follow the leader: when they drop in (or you join while they're riding), you drop in and warp to them
+    const L = partyLeader();
+    if (!L.me) {
+      const riding = !!(L.r.st && L.r.lv === LEVEL), was = PARTY.prev.get(L.id); PARTY.prev.set(L.id, riding);
+      if (state === 'title' && riding && !isPub(NET.code) && (was === false || Date.now() - (NET.jt || 0) < 9000)) {
+        closeSheet(true); startRun(); netToast('Dropping in with ' + nameFor(L.r)); PARTY.warpFor = L.id; PARTY.warpAt = performance.now();
+      }
+    }
+    if (PARTY.warpFor && state === 'play' && performance.now() - PARTY.warpAt > 800) {
+      const r = NET.peers.get(PARTY.warpFor), late = performance.now() - PARTY.warpAt > 6000;
+      if (!r || late || (r.sp && r.g.visible)) { PARTY.warpFor = null; if (r && r.sp && r.g.visible && P.z - r.sp.z > 30) partyWarp(r); }
+    }
+    if (PARTY.warpFor && state !== 'play') PARTY.warpFor = null;
+  }, 250);
+})();
+// ===== new maps: The Spines, Pillow Creek, Cat Track (each changes the shape of the hill, not just the trees) =====
+function lvTint(l) { return l === 'creek' || l === 'cattrack' || l === 'spines'; }
+// Cat Track: groomer roads cut diagonally across the slope every 100 m. q runs 0..100 downhill between roads.
+function ctQ(x, z) { const dx = x - center(z); return (((-z + 0.28 * dx + 7 * Math.sin(x * 0.02)) % 100) + 100) % 100; }
+// cut-bank lip (t -6..0) -> 2 m drop onto a flat 8 m road (t 0..8) -> steep fill slope you land on (t 8..20)
+function ctG(q) { const t = q - 20; if (t < -6 || t > 20) return 0; if (t < 0) return 0.8 * ((t + 6) / 6) ** 2;
+  if (t < 8) return -0.85 + SLOPE * t; const u = (t - 8) / 12; return (-0.85 + SLOPE * 8) * (1 - u) * (1 - u); }
+function lvShape(x, z) {
+  if (!lvTint(LEVEL)) return 0;
+  const dx = x - center(z);
+  if (LEVEL === 'spines') {
+    // Alaska spine wall: knife-edged ridges running straight down the fall line with rounded flutes between them
+    const w = dx + 3 * Math.sin(z * 0.03) + 1.5 * Math.sin(z * 0.071 + x * 0.02), sp = 16, u = w / sp * Math.PI, k = Math.floor(w / sp + 0.5);
+    const crest = Math.pow(1 - Math.abs(Math.sin(u)), 1.4), amp = 4.4 * (0.6 + 0.4 * Math.sin(z * 0.013 + k * 1.7));
+    const edge = clamp(1 - (Math.abs(dx) - 30) / 14, 0, 1);
+    // cornice bands: a flatter run-in, a small lip, then a 2.6 m drop, wavy across the face
+    const P = 130, s = (((z + 4 * Math.sin(x * 0.08) + 2 * Math.sin(x * 0.19)) % P) + P) % P;
+    return z * 0.15 + amp * crest * edge - 2.6 * (s / P) + 0.55 * Math.max(0, 1 - s / 4) ** 2;
+  }
+  if (LEVEL === 'creek') {
+    // a frozen creek gully: rounded bed, steep banks topped with trees, frozen waterfall steps
+    const a = Math.abs(dx); let g = a < 14 ? 0.03 * a * a : 5.88 + 0.84 * Math.min(8, a - 14) + (a > 22 ? 0.12 * (a - 22) : 0);
+    const P = 150, s = (((z + 2 * Math.sin(x * 0.15)) % P) + P) % P;
+    return g - 2.2 * (s / P) + 0.35 * Math.max(0, 1 - s / 3) ** 2 + z * 0.04;
+  }
+  if (LEVEL === 'cattrack') return ctG(ctQ(x, z));
+  return 0;
+}
+function lvNoTree(x, z) {
+  if (LEVEL === 'cattrack') { const t = ctQ(x, z) - 20; return t > -8 && t < 23; }
+  if (LEVEL === 'creek') return Math.abs(x - center(z)) < 11;
+  return false;
+}
+function lvColor(x, z, ny, i, A) {
+  const o = i * 3, dx = x - center(z); let r = 1, g = 1, b = 1;
+  if (LEVEL === 'creek') { const a = Math.abs(dx + 0.6 * Math.sin(z * 0.2)); if (a < 2.4) { const k = clamp((2.4 - a) / 1.1, 0, 1), v = 0.92 + 0.08 * Math.sin(z * 0.9 + x * 0.5); r = 1 - k * (1 - 0.62 * v); g = 1 - k * (1 - 0.84 * v); b = 1 - k * (1 - 0.98 * v); } }
+  if (LEVEL === 'cattrack') { const t = ctQ(x, z) - 20; if (t > 0.4 && t < 7.6) { r = 0.9; g = 0.91; b = 0.95; } }
+  if (LEVEL === 'spines') { const k = clamp((0.8 - ny) / 0.3, 0, 1); r -= k * 0.13; g -= k * 0.07; }
+  const rk = clamp((0.45 - ny) / 0.12, 0, 1) * (0.55 + 0.45 * Math.sin(x * 1.7 + z * 1.1));
+  if (rk > 0) { r = r * (1 - rk) + 0.17 * rk; g = g * (1 - rk) + 0.17 * rk; b = b * (1 - rk) + 0.19 * rk; }
+  A[o] = r; A[o + 1] = g; A[o + 2] = b;
+}
+// orange marker poles along the downhill edge of each cat track
+const ctPoles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.035, 1.7, 6), new THREE.MeshStandardMaterial({ color: L(0xff5a1f), roughness: 0.55 }), 90);
+ctPoles.castShadow = true; ctPoles.frustumCulled = false; ctPoles.visible = false; scene.add(ctPoles);
+const ctD = new THREE.Object3D();
+function updateCt() {
+  const on = LEVEL === 'cattrack'; ctPoles.visible = on; if (!on) return;
+  const c = center(P.z), k0 = Math.floor((-P.z - 60) / 100); let n = 0;
+  for (let k = k0; k <= k0 + 3; k++) for (let j = -7; j <= 7 && n < 90; j++) {
+    const x = c + j * 9 + 2 * Math.sin(k * 3.1 + j), z = -(20 + 8.8 + 100 * k) + 0.28 * (x - c) + 7 * Math.sin(x * 0.02);
+    ctD.position.set(x, groundH(x, z) + 0.8, z); ctD.rotation.set(0.04 * Math.sin(j * 2.3 + k), 0, 0.05 * Math.sin(j * 1.7 + k * 2)); ctD.updateMatrix(); ctPoles.setMatrixAt(n++, ctD.matrix);
+  }
+  ctPoles.count = n; ctPoles.instanceMatrix.needsUpdate = true;
+}
 // motion blur on the rider only, in the air: a faint smear along fast spins and flips (a ~1/25 s shutter).
 // The world renders as normal, then 5 copies of the rider swung back along its spin go into a half-res buffer that is laid
 // over the frame at low opacity, then the sharp rider is drawn on top again so only the trail shows.
@@ -4349,6 +4717,8 @@ MB.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMater
 MB.quad.frustumCulled = false; MB.qs = new THREE.Scene(); MB.qs.add(MB.quad); MB.qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 function mbObjs() { const o = [R.rider]; if (typeof HK !== 'undefined' && HK.root && HK.root.visible) o.push(HK.root); return o; }
 function mbRender(rdt) {
+  partyBeams();
+  if (lobbyDraw(rdt)) return;
   R.body.updateWorldMatrix(true, false); MB.cm.copy(R.body.matrixWorld);
   let rate = 0;
   if (MB.has && rdt > 0) { MB.cm.decompose(MB.c, MB.q1, MB.sz3 || (MB.sz3 = new THREE.Vector3())); MB.pm.decompose(MB.T.v || (MB.T.v = new THREE.Vector3()), MB.q0, MB.sz3);
@@ -4904,6 +5274,7 @@ function hkSetFit(i) {
   hkTag();
 }
 function hkInit(g) {
+  try { HK.src = hkClone(g.scene); } catch (e) { console.warn('[lobby] clone failed', e); }   // untouched copy for the lobby bots
   HK.rider = new HKRider(g);
   HK.root = HK.rider.root; HK.root.matrixAutoUpdate = true; scene.add(HK.root);
   const l = HK.rider.len;
@@ -4927,6 +5298,199 @@ setTimeout(() => { if (!HK.ready) HK.failed = true; }, 25000);
     undefined, (e) => { console.warn('[rider] load failed', e); HK.failed = true; tag.textContent = 'Pow rider failed to load'; });
 })();
 
+// ================= lobby: you stand in a snowy clearing with your skis; bots send it over the trees behind you =================
+// Drawn as its own little scene while you're on the menu (borrows the sky, mirrors the lights so nothing recompiles).
+var LOBBY = { on: false, fail: false, scene: null, set: null, lights: [], bots: [], trees: false, pan: 0, snap: false };
+function hkClone(src) {
+  const c = src.clone(true), sa = [], ca = [], map = new Map();
+  src.traverse((o) => sa.push(o)); c.traverse((o) => ca.push(o));
+  for (let i = 0; i < sa.length; i++) map.set(sa[i], ca[i]);
+  for (let i = 0; i < ca.length; i++) {
+    const o = ca[i], s = sa[i];
+    if (o.isMesh) o.material = Array.isArray(s.material) ? s.material.map((m) => m.clone()) : s.material.clone();
+    if (o.isSkinnedMesh && s.skeleton) o.bind(new THREE.Skeleton(s.skeleton.bones.map((b) => map.get(b) || b), s.skeleton.boneInverses), s.bindMatrix);
+  }
+  return c;
+}
+// ground in lobby space: rider at the origin facing -z (towards the camera), a flat clearing, then a treed ridge rolling up behind
+function lobbyH(x, z) {
+  const r = Math.max(0, z - 10), k = Math.min(1, Math.max(0, (Math.hypot(x, z) - 6) / 14));
+  return r * 0.1 + 0.0016 * r * r + 0.03 * Math.max(0, Math.abs(x) - 16) * Math.min(1, Math.max(0, z + 10) / 20)
+    + k * (0.5 * Math.sin(x * 0.09 + 1.3) * Math.sin(z * 0.07) + 0.25 * Math.sin(x * 0.23 + z * 0.17));
+}
+function lobbyBuild() {
+  const S = new THREE.Scene(); LOBBY.scene = S;
+  scene.children.forEach((l) => {
+    if (!l.isLight) return;
+    const m = l.clone(); S.add(m); if (m.target) S.add(m.target); LOBBY.lights.push([l, m]);
+  });
+  LOBBY.set = new THREE.Group(); S.add(LOBBY.set);
+  const g = new THREE.PlaneGeometry(300, 300, 100, 100); g.rotateX(-Math.PI / 2);
+  const pa = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < pa.count; i++) { pa.setY(i, lobbyH(pa.getX(i), pa.getZ(i))); uv.setXY(i, uv.getX(i) * 75, uv.getY(i) * 75); }
+  g.computeVertexNormals();
+  const m = snowMat.clone(); m.vertexColors = false;
+  const gm = new THREE.Mesh(g, m); gm.receiveShadow = true; LOBBY.set.add(gm);
+}
+function lobbyTrees() {
+  if (LOBBY.trees || !ART.tree) return; LOBBY.trees = true;
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const list = [];
+  for (let i = 0; i < 120; i++) { const z = 15 + Math.pow(rnd(), 0.8) * 75, x = (rnd() * 2 - 1) * (40 + z * 0.6); list.push([x, z, (z < 34 ? 0.72 + rnd() * 0.4 : 0.9 + rnd() * 0.7) * (z > 45 ? 1.3 : 1)]); }
+  for (let i = 0; i < 16; i++) { const sd = i % 2 ? 1 : -1; list.push([sd * (8 + rnd() * 16), -3 + rnd() * 17, 0.85 + rnd() * 0.45]); }
+  const n = list.length, F = new THREE.InstancedMesh(foliage.geometry, foliage.material, n), T = new THREE.InstancedMesh(trunks.geometry, trunks.material, n), C = new THREE.InstancedMesh(caps.geometry, caps.material, n);
+  const d = new THREE.Object3D(); let nc = 0;
+  list.forEach(([x, z, s], i) => {
+    const sl = 0.8 + rnd() * 0.25; d.position.set(x, lobbyH(x, z) - 0.12, z); d.rotation.set(0, rnd() * 6.283, 0); d.scale.set(s * sl * 1.05, s, s * sl * 1.05); d.updateMatrix();
+    F.setMatrixAt(i, d.matrix); T.setMatrixAt(i, d.matrix); if (rnd() > 0.3) C.setMatrixAt(nc++, d.matrix);
+  });
+  C.count = nc;
+  for (const m of [F, T, C]) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; LOBBY.set.add(m); }
+}
+// bots: copies of the skinned rider in the other presets, flying across behind the trees
+const LB_TRICKS = [
+  { ax: [0, 1, 0], a: 4 * Math.PI, g: 1 }, { ax: [0, 1, 0], a: 3 * Math.PI, g: 1 }, { ax: [0, 1, 0], a: 6 * Math.PI, g: 0.6 },
+  { ax: [1, 0, 0], a: -2 * Math.PI, g: 0.8 }, { ax: [1, 0, 0], a: 2 * Math.PI, g: 0.5 },
+  { ax: [1, 1, 0], a: 4 * Math.PI, g: 1 }, { ax: [-1, 1, 0], a: 4 * Math.PI, g: 1 }, { ax: [0.6, 1, 0], a: 2 * Math.PI, g: 1 },
+];
+const _lq = new THREE.Quaternion(), _lq2 = new THREE.Quaternion(), _lv = new THREE.Vector3(), _lc = new THREE.Vector3(), _ll = new THREE.Vector3();
+function lobbyBot(i) {
+  const r = new HKRider({ scene: hkClone(HK.src) });
+  r.setOutfit(PRESETS[1 + (i % (PRESETS.length - 1))].fit);
+  r.root.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+  r.root.visible = false; LOBBY.set.add(r.root);
+  const p = { hip: hv(), hipYaw: 0, hipRoll: 0, hipPitch: 0, spine: 0, twist: 0, lean: 0, look: { x: 0, y: 0 },
+    feet: { L: { x: 0, y: 0, z: 0, q: hq() }, R: { x: 0, y: 0, z: 0, q: hq() } }, hands: { L: hv(), R: hv() }, poleDir: { L: hv(), R: hv() } };
+  return { r, p, wait: 0.4 + i * 1.2, t: 0, T: 1 };
+}
+function lobbyLaunch(b) {
+  const tr = LB_TRICKS[Math.floor(Math.random() * LB_TRICKS.length)];
+  b.dir = Math.random() < 0.5 ? 1 : -1; b.z = 19 + Math.random() * 12;
+  b.T = 2.1 + Math.random() * 0.5; b.H = 4 + Math.random() * 1.6; b.t = 0;
+  b.ax = new THREE.Vector3(tr.ax[0], tr.ax[1], tr.ax[2]).normalize(); b.a = tr.a * (Math.random() < 0.5 ? 1 : -1); b.g = Math.random() < tr.g;
+  b.hand = Math.random() < 0.5 ? 'L' : 'R'; b.foot = Math.random() < 0.6 ? b.hand : (b.hand === 'L' ? 'R' : 'L');
+  b.x0 = -b.dir * (30 + b.z * 0.3); b.x1 = -b.x0;
+  const g = lobbyH(0, b.z); b.y0 = g + 3.6; b.y1 = g + 1.6;
+}
+function lobbyPose(b, u) {
+  const sm = (a, c, x) => { const t = Math.min(1, Math.max(0, (x - a) / (c - a))); return t * t * (3 - 2 * t); };
+  const tuck = sm(0.04, 0.22, u) * (1 - sm(0.82, 0.98, u)), gr = b.g ? sm(0.2, 0.36, u) * (1 - sm(0.7, 0.86, u)) : 0;
+  const r = b.r, W = r.restW, p = b.p, Lf = HK_LIFT, hp = W.hips.p, sgL = Math.sign(W.handL.p.x - hp.x) || 1;
+  p.hip.set(hp.x, hp.y - Lf - 0.06 * tuck - 0.05 * gr, hp.z + 0.04 * tuck);
+  for (const s of ['L', 'R']) { const f = W['foot' + s].p, F = p.feet[s]; F.x = f.x; F.y = f.y - Lf + 0.36 * tuck + 0.08 * gr; F.z = f.z + 0.06 * tuck; F.q.identity(); }
+  for (const s of ['L', 'R']) {
+    const sg = s === 'L' ? sgL : -sgL, h = p.hands[s];
+    h.set(hp.x + sg * 0.34, hp.y - Lf + 0.34 - 0.1 * tuck, hp.z + 0.12 + 0.3 * tuck);
+    if (gr > 0 && s === b.hand) { const F = p.feet[b.foot]; _lv.set(F.x + (b.foot === s ? sg * 0.09 : 0), F.y + 0.07, F.z + 0.12); h.lerp(_lv, gr); }
+    p.poleDir[s].set(sg * 0.2, -0.5, -0.85).normalize();
+  }
+  p.spine = 0.25 + 0.3 * tuck + 0.6 * gr;
+  r.grip = 1; r.pose(p);
+}
+function lobbyBots(dt) {
+  for (const b of LOBBY.bots) {
+    const R0 = b.r.root;
+    if (b.wait > 0) { b.wait -= dt; R0.visible = false; if (b.wait <= 0) lobbyLaunch(b); continue; }
+    b.t += dt; const u = b.t / b.T;
+    if (u >= 1) { b.wait = 0.5 + Math.random() * 2.2; R0.visible = false; continue; }
+    R0.visible = true;
+    R0.position.set(b.x0 + (b.x1 - b.x0) * u, b.y0 + (b.y1 - b.y0) * u + 4 * b.H * u * (1 - u), b.z);
+    const e = u - Math.sin(u * 2 * Math.PI) / (2 * Math.PI) * 0.5;
+    R0.quaternion.setFromAxisAngle(_lv.set(0, 1, 0), b.dir * Math.PI / 2).multiply(_lq2.setFromAxisAngle(b.ax, b.a * e));
+    lobbyPose(b, u);
+  }
+}
+function lobbySwitch(on) {
+  if (on && !LOBBY.scene) lobbyBuild();
+  LOBBY.on = on; LOBBY.snap = false; if (!on) lobbyHideTags();
+  const dst = on ? LOBBY.scene : scene;
+  for (const o of [R.rider, HK.root, sky, mtn]) if (o) dst.add(o);
+}
+function lobbyFrame(dt) {
+  const S = LOBBY.scene;
+  LOBBY.set.position.set(P.x, P.y, P.z); LOBBY.set.updateMatrixWorld(true);
+  S.fog = scene.fog; S.background = scene.background;
+  for (const [l, m] of LOBBY.lights) {
+    m.color.copy(l.color); if (l.groundColor) m.groundColor.copy(l.groundColor); m.intensity = l.intensity; m.visible = l.visible; m.position.copy(l.position);
+    if (l.target) { m.target.position.copy(l.target.position); m.target.updateMatrixWorld(); } if (l.distance !== undefined) m.distance = l.distance;
+  }
+  if (HK.root && HK.root.parent !== S) S.add(HK.root);
+  lobbyTrees();
+  if (!LOBBY.bots.length && HK.ready && HK.src) { const n = GFX.level === 'low' ? 1 : isTouch ? 2 : 3; for (let i = 0; i < n; i++) LOBBY.bots.push(lobbyBot(i)); }
+  lobbyBots(Math.min(0.05, dt));
+  lobbyMates(now0());
+}
+function lobbyDraw(rdt) {
+  if (!LOBBY) return false;
+  const want = state === 'title' && !LOBBY.fail;
+  try {
+    if (want !== LOBBY.on) lobbySwitch(want);
+    if (!LOBBY.on) return false;
+    lobbyFrame(rdt || 0.016); renderer.render(LOBBY.scene, camera); return true;
+  } catch (e) { console.warn('[lobby]', e); LOBBY.fail = true; try { lobbySwitch(false); } catch (_) {} return false; }
+}
+// menu camera: straight on, your rider in the middle; slides you left when a panel is open on the right
+function lobbyCam(dt, now) {
+  if (!LOBBY || !LOBBY.on) return false;
+  const narrow = window.innerWidth < 700, panel = !!sheetOpen, fit = panel && sheetOpen.id === 'sheetFit';
+  LOBBY.pan += ((panel && !narrow ? (fit ? 0.8 : 1.05) : 0) - LOBBY.pan) * Math.min(1, 4 * dt);
+  const nm = LOBBY.mates ? LOBBY.mates.size : 0, sw = Math.sin(now * 0.00013) * 0.12 + (fit ? Math.sin(now * 0.0004) * 0.5 : 0), r = fit ? 3.3 : (narrow ? 5.6 : 4.6) + (nm ? (nm > 2 ? 2.6 : 1.4) * (narrow ? 1.5 : 1) : 0);
+  _lc.set(P.x + Math.sin(sw) * r - LOBBY.pan, P.y + (fit ? 1.15 : 0.95), P.z - Math.cos(sw) * r);
+  _ll.set(P.x - LOBBY.pan, P.y + (fit ? 1.0 : 1.3), P.z);
+  if (!LOBBY.snap) { LOBBY.snap = true; camera.position.copy(_lc); camLook.copy(_ll); }
+  camera.position.lerp(_lc, 1 - Math.exp(-3 * dt)); camLook.lerp(_ll, 1 - Math.exp(-4 * dt)); camera.lookAt(camLook);
+  const f = narrow ? 56 : fit ? 38 : 44; if (Math.abs(camera.fov - f) > 0.01) { camera.fov += (f - camera.fov) * Math.min(1, 4 * dt); camera.updateProjectionMatrix(); }
+  return true;
+}
+
+// party members stand next to you in the lobby, in their own fit, with their name over them
+function now0() { return performance.now(); }
+function lobbyFitFor(lk, g) {
+  const base = PRESETS.find((p) => p.name === 'All black').fit, c = {};
+  LOOK_KEYS.forEach((k, j) => { c[k] = hkHex(lk[j]); });
+  const sc = g && Number.isInteger(g[2]) && g[2] >= 0 ? g[2] : (SKI_COLS[(g && g[0]) | 0] || SKI_COLS[0]).c;
+  return { ...base, top: 'puffer', hood: 'down', head: 'helmet', gaiter: 'up', col: { ...base.col, Puffer: c.jacket, PufferTrim: c.accent, Shell: c.jacket, Hoodie: c.jacket, ShellLining: c.accent,
+    Pants: c.pants, Helmet: c.helmet, Beanie: c.helmet, Lens: c.lens, Glove: c.glove, Frame: c.accent, Strap: c.accent, Gaiter: c.jacket, SkiTop: hkHex(sc) }, pat: { Boot: [8, c.jacket] } };
+}
+const LB_SLOTS = [[1.75, 0.7], [-1.75, 0.7], [3.4, 1.5], [-3.4, 1.5]];
+function lobbyMates(now) {
+  if (!LOBBY.mates) LOBBY.mates = new Map();
+  const M = LOBBY.mates, want = [];
+  if (typeof NET !== 'undefined' && NET.room && HK.src) for (const [id, r] of NET.peers) if (want.length < LB_SLOTS.length) want.push([id, r]);
+  for (const [id, m] of M) if (!want.some((w) => w[0] === id)) { LOBBY.set.remove(m.r.root); m.r.root.traverse((o) => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach((x) => x.dispose()); }); m.tag.remove(); M.delete(id); }
+  want.forEach(([id, rr], i) => {
+    let m = M.get(id);
+    if (!m) {
+      const r = new HKRider({ scene: hkClone(HK.src) }); r.root.traverse((o) => { if (o.isMesh) o.frustumCulled = false; }); LOBBY.set.add(r.root);
+      const tag = document.createElement('div'); tag.className = 'lbMate'; tag.innerHTML = '<b></b><small></small>'; /* no on-screen label */
+      m = { r, tag, key: '', ph: Math.random() * 6, p: { hip: hv(), hipYaw: 0, hipRoll: 0, hipPitch: 0, spine: 0, twist: 0, lean: 0, look: { x: 0, y: 0 },
+        feet: { L: { x: 0, y: 0, z: 0, q: hq() }, R: { x: 0, y: 0, z: 0, q: hq() } }, hands: { L: hv(), R: hv() }, poleDir: { L: hv(), R: hv() } } };
+      M.set(id, m);
+    }
+    const pr = rr.pres || {}, lk = Array.isArray(pr.lk) && pr.lk.length >= 6 ? pr.lk : null, key = (lk ? lk.join(',') : 'x') + '|' + (pr.g ? pr.g.join(',') : '');
+    if (key !== m.key) { m.key = key; m.r.setOutfit(lk ? lobbyFitFor(lk, pr.g) : PRESETS[1 + (i % (PRESETS.length - 1))].fit); }
+    const [x, z] = LB_SLOTS[i], R0 = m.r.root;
+    R0.position.set(x, lobbyH(x, z), z); R0.quaternion.setFromAxisAngle(_lv.set(0, 1, 0), Math.PI + (x > 0 ? -0.25 : 0.25));
+    // standing: soft knees, a slow breath, hands on the poles at the sides
+    const W = m.r.restW, p = m.p, Lf = HK_LIFT, hp = W.hips.p, sgL = Math.sign(W.handL.p.x - hp.x) || 1, br = Math.sin(now * 0.002 + m.ph);
+    p.hip.set(hp.x, hp.y - Lf - 0.07 - 0.012 * br, hp.z - 0.02);
+    for (const s of ['L', 'R']) { const f = W['foot' + s].p, F = p.feet[s]; F.x = f.x * 1.15; F.y = f.y - Lf; F.z = f.z; F.q.identity(); }
+    for (const s of ['L', 'R']) { const sg = s === 'L' ? sgL : -sgL; p.hands[s].set(hp.x + sg * 0.3, hp.y - Lf + 0.05 + 0.01 * br, hp.z + 0.16); p.poleDir[s].set(sg * 0.12, -1, 0.18).normalize(); }
+    p.spine = 0.12; p.look.x = Math.sin(now * 0.0006 + m.ph) * 0.4; m.r.grip = 1; m.r.pose(p);
+    // name over their head
+    R0.getWorldPosition(_lc); _lc.y += 2.05; _lc.project(camera);
+    const vis = _lc.z < 1 && Math.abs(_lc.x) < 1.1 && Math.abs(_lc.y) < 1.1;
+    m.tag.hidden = !vis;
+    if (vis) {
+      m.tag.style.transform = 'translate(' + ((_lc.x * 0.5 + 0.5) * innerWidth).toFixed(1) + 'px,' + ((-_lc.y * 0.5 + 0.5) * innerHeight).toFixed(1) + 'px) translate(-50%,-100%)';
+      m.tag.querySelector('b').textContent = nameFor(rr);
+      m.tag.querySelector('small').textContent = rr.st ? 'Riding' + (rr.lv && LEVELS[rr.lv] ? ' · ' + LEVELS[rr.lv].name : '') : 'In the lobby';
+      m.tag.style.setProperty('--tc', '#' + new THREE.Color(peerColor(id)).getHexString());
+    }
+  });
+}
+function lobbyHideTags() { if (LOBBY.mates) for (const m of LOBBY.mates.values()) m.tag.hidden = true; }
+
 /* ---------- Main loop ---------- */
 resetWorld();
 let last=performance.now(), recycleT=0;
@@ -4940,7 +5504,7 @@ function frame(now){
     if(!hold) elapsed+=rdt; stats.top=Math.max(stats.top,Math.hypot(P.vx,P.vz)*3.6);
     passGates();
     generateUntil(P.z-340); recycleT+=rdt; if(recycleT>0.5){ recycleT=0; recycle(); cullTrees(); }
-    updateTerrain(false); updateFar(); updateLift(rdt); updateHud(); modeTick(rdt); tutTick(rdt);
+    updateTerrain(false); updateFar(); updateLift(rdt); updateCt(); updateHud(); modeTick(rdt); tutTick(rdt);
     if(AC){ const sp=Math.hypot(P.vx,P.vz), t=AC.currentTime;
       windG.gain.setTargetAtTime(Math.min(0.32,sp/110+(P.air?0.05:0)),t,0.1); windF.frequency.setTargetAtTime(250+sp*28,t,0.1);
       carveG.gain.setTargetAtTime(P.air||P.grind||P.crash>0?0:Math.min(0.22,(P.slip*0.04+Math.abs(P.turn)*sp*0.004+(P.brake||0)*0.2)),t,0.05);
@@ -5078,6 +5642,7 @@ const cleanName=v=>String(v||'').replace(/[^\p{L}\p{N} _.'-]/gu,'').trim().slice
 function ingest(p){
   const pres=p.presence||{}; let r=NET.peers.get(p.peer);
   if(!r){ r=makeRemote(p.peer); NET.peers.set(p.peer,r); }
+  r.pres=pres;
   if(validLook(pres.lk)){ const key=pres.lk.join(','); if(key!==r.lkKey){ r.lkKey=key; paintLook(r.mats,pres.lk); const c=new THREE.Color((c0=>0.2126*c0.r+0.7152*c0.g+0.0722*c0.b)(new THREE.Color(pres.lk[0]))>0.12?pres.lk[0]:pres.lk[1]); c.lerp(new THREE.Color(0xffffff),0.3); r.col=c.getHex(); } }
   else if(Number.isInteger(pres.o) && pres.o>=0 && pres.o<OUTFITS.length && pres.o!==r.outfit){ r.outfit=pres.o; paintOutfit(r.mats,pres.o); { const o=OUTFITS[pres.o], c=new THREE.Color((c0=>0.2126*c0.r+0.7152*c0.g+0.0722*c0.b)(new THREE.Color(o.jacket))>0.12?o.jacket:o.accent); c.lerp(new THREE.Color(0xffffff),0.3); r.col=c.getHex(); } }
   { const b=pres.b===1; if(b!==r.board){ r.board=b; rideVis(r.g,b); } }
@@ -5321,7 +5886,7 @@ function joinRoom(code){
   if(kickedFrom(code)){ NET.status='You were removed from room '+code+'. Try another room.'; renderNetList(); return; }
   if(NET.room){ NET.room.leave(); for(const k of [...NET.peers.keys()]) dropRemote(k); }
   NET.code=code; NET.jt=Date.now(); $('mpCode').value=code; $('mpCopy').hidden=false;
-  clearTimeout(NET.dropT); NET.dropT=setTimeout(()=>{ if(NET.code!==code) return; if(state==='title'||state==='results'){ closeSheet(); startRun(); } },1300);
+  clearTimeout(NET.dropT); NET.dropT=setTimeout(()=>{ if(NET.code!==code || !isPub(code)) return; if(state==='title'||state==='results'){ closeSheet(); startRun(); } },1300);
   try{ history.replaceState(null,'','#'+code); }catch(e){}
   const room=peerRoom(code); NET.room=room;
   room.onChat(m=>addChat(m));
