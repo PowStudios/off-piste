@@ -7075,7 +7075,8 @@ function hkDress(fit, lo) {
   const paint = (s, gs) => { if (!s || !(s.p || s.shift)) return null; const c2 = s.c2 === 'acc' ? acc : (s.c2 || acc);
     for (const g of gs) { fit.pat[g] = [s.p || 0, c2]; if (s.base) fit.col[g] = s.base; if (s.shift) fit.shift[g] = s.shift; } return c2; };
   paint(ps, ['Pants']);   // pants style: any pattern, colour shifting too
-  const c2 = paint(st, ['Puffer', 'Shell', 'Hoodie'].concat(st && st.head ? ['Beanie', 'Gaiter'] : []));
+  // the gaiter always wears the coat's style (pattern, colours, shift) so it never shows a stray colour
+  const c2 = paint(st, ['Puffer', 'Shell', 'Hoodie', 'Gaiter'].concat(st && st.head ? ['Beanie'] : []));
   if (c2 && st.base) fit.col.PufferTrim = st.trim || c2;
   fit.gaiter = 'up';   // no skin showing: the neck gaiter always covers the face
   fit.skiC2 = hkTrimOn(fit.col.Frame || '#121317', fit.col.SkiTop || '#ffffff');   // ski logo + pole baskets follow your trim colour
