@@ -2663,7 +2663,7 @@ function setZoom(z){
   CAM.zoom=Math.max(z,FP_IN+0.1); try{ localStorage.setItem('off-piste-zoom4',CAM.zoom.toFixed(2)); }catch(e){} syncDist(); }
 function behindYaw(){ return Math.atan2(-camDir.x,-camDir.z); }
 function resetCam(){ CAM.yaw=behindYaw(); CAM.pitch=PITCH0; CAM.held=0; if(CAM.fp) setFP(false); setZoom(ZOOM0); }
-window.addEventListener('wheel',e=>{ if(state!=='play'&&state!=='title') return; if(state==='title'&&e.target.closest('.screen')) return;
+window.addEventListener('wheel',e=>{ if(state!=='play'&&state!=='title') return; if(state==='title'&&(e.target!==canvas||e.target.closest('.screen,.sheet'))) return;
   e.preventDefault(); setZoom(CAM.fp?(e.deltaY>0?CAM.zoom+1:CAM.zoom):CAM.zoom*Math.exp(e.deltaY*0.0016)); },{passive:false});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('contextmenu',e=>{ if(state==='play') e.preventDefault(); });
@@ -3218,13 +3218,13 @@ function updateCamera(dt,now){
   { const sf=state==='play' && !reduceMotion ? clamp((sp-8)/26,0,1) : 0; CAM.dist+=(CAM.zoom*(1-0.18*sf)-CAM.dist)*Math.min(1,(sf>0?3:12)*dt); camLow+=(sf*0.07-camLow)*Math.min(1,3*dt); }
   const fy=camGy(dt)+0.62+1.05+(CAM.hOff||0);                          // focus: about the rider's neck
   // follow with a little lag, but never let the lag grow past ~1.5 m (scaled down smoothly, never snapped)
-  { let ex=camFocus.x-P.x, ey=camFocus.y-fy, ez=camFocus.z-P.z; CAM.lagCap=(CAM.lagCap||1.5)+((P.air&&P.airT>0.2?3.4:1.5)-(CAM.lagCap||1.5))*Math.min(1,dt*(P.air?1.6:2.2));
+  { if(CAM.fyP!=null && Math.abs(fy-CAM.fyP)<3) camFocus.y+=(fy-CAM.fyP)*(P.air?1:0.6); CAM.fyP=fy; let ex=camFocus.x-P.x, ey=camFocus.y-fy, ez=camFocus.z-P.z; CAM.lagCap=(CAM.lagCap||1.5)+((P.air&&P.airT>0.2?2.0:1.5)-(CAM.lagCap||1.5))*Math.min(1,dt*(P.air?1.6:2.2));
     CAM.kxS=(CAM.kxS||25)+((P.air?5:25)-(CAM.kxS||25))*Math.min(1,dt*(P.air?6:2.5)); CAM.kyS=(CAM.kyS||7)+((P.air?3.5:16)-(CAM.kyS||7))*Math.min(1,dt*(P.air?6:2.5));
     const kx=Math.exp(-CAM.kxS*dt), ky=Math.exp(-CAM.kyS*dt); ex*=kx; ez*=kx; ey*=ky;
     const m=Math.hypot(ex,ey,ez); if(m>CAM.lagCap){ const f=CAM.lagCap/m; ex*=f; ey*=f; ez*=f; } camFocus.set(P.x+ex,fy+ey,P.z+ez); }
   // pitch is measured from the slope, not the horizon: on a steep pitch the camera rides up with the hill behind you
   const hx=Math.sin(CAM.yaw), hz=Math.cos(CAM.yaw), g0=physH(P.x,P.z), up=((physH(P.x+hx*3,P.z+hz*3)+physH(P.x+hx*6,P.z+hz*6))*0.5-g0)/4.5;
-  camSlope+=(Math.atan(up)-camSlope)*Math.min(1,2.2*dt);
+  camSlope+=(Math.max(-0.08,Math.atan(up))-camSlope)*Math.min(1,2.2*dt);
   const pe=clamp(CAM.pitch-camLow+camSlope*(LEVEL==='everest'?0.6:LEVEL==='steep'?0.32:0.75),-0.4,1.45), cp=Math.cos(pe), ox=hx*cp, oy=Math.sin(pe), oz=hz*cp;
   // pull in if the slope or a ramp is between the camera and the rider, so it never looks through the snow
   // (found exactly, then eased: pull in fast, ease back out slowly, so it doesn't step or flicker on steep faces)
@@ -3238,10 +3238,10 @@ function updateCamera(dt,now){
   camLook.copy(camFocus); camLook.y+=0.22;
   { if(!CAM.aim) CAM.aim=new THREE.Vector3().copy(camLook);
     const air=P.air&&P.airT>0.12; if(air) CAM.loose=1; else CAM.loose=Math.max(0,(CAM.loose||0)-dt*1.4);
-    if(window.__looseCam===false) CAM.loose=0;
+    if(window.__looseCam!==true) CAM.loose=0;
     const rp=HQ.rp||(HQ.rp=new THREE.Vector3()), rc=HQ.rc||(HQ.rc=new THREE.Vector3()); rc.set(P.x,P.y+0.85,P.z);
     if(air && !CAM.wasAir){ CAM.side=Math.random()<0.5?-1:1; CAM.off=(CAM.off||new THREE.Vector3()).copy(CAM.aim).sub(rc); } CAM.wasAir=air;
-    if(air && CAM.loose){ camera.updateMatrixWorld(); const rt=rp.setFromMatrixColumn(camera.matrixWorld,0), s=Math.min(1,(P.airT-0.12)*1.2)*CAM.side*0.55;
+    if(air && CAM.loose){ camera.updateMatrixWorld(); const rt=rp.setFromMatrixColumn(camera.matrixWorld,0), s=0;
       tmpV.set(rt.x*s, clamp(-P.vy*0.07,-0.6,0.6), rt.z*s); CAM.off.lerp(tmpV,1-Math.exp(-1.6*dt)); CAM.aim.copy(rc).add(CAM.off); }
     else { if(!CAM.off) CAM.off=new THREE.Vector3().copy(camLook).sub(rc); const k=2.4+(1-CAM.loose)*(1-CAM.loose)*45;
       CAM.off.lerp(tmpV.copy(camLook).sub(rc),1-Math.exp(-k*dt)); CAM.aim.copy(rc).add(CAM.off); }
@@ -4463,7 +4463,7 @@ const SHOP={sel:null,q:[],qRun:false,timer:0,day:0};
 function shopDay(){ const d=new Date(); return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate(); }
 function shopRng(seed){ let a=seed>>>0; return ()=>{ a=(a+0x6D2B79F5)>>>0; let t=a; t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; }; }
 function shopAll(){ return [...OUTFITS,...SKI_COLS,...SHOP_EXTRA].filter(it=>it.cost); }
-function shopToday(){ const rnd=shopRng(shopDay()*7919+13), pool=shopAll();
+function shopToday(){ const rnd=shopRng(shopDay()*7919+13), pool=shopAll().filter(it=>it.kind!=='outfit');
   for(let i=pool.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]]; }
   const feat=pool.filter(it=>rarity(it)==='legendary'||rarity(it)==='epic').slice(0,2); const daily=pool.filter(it=>!feat.includes(it)).slice(0,6); return {feat,daily}; }
 function itemIdx(it){ return it.kind==='outfit'?OUTFITS.indexOf(it):it.kind==='skis'?SKI_COLS.indexOf(it):ACC_KINDS[it.kind].indexOf(it); }
@@ -4525,7 +4525,7 @@ function renderShop(){ const box=$('shopBody'); if(!box) return; box.textContent
   const T=shopToday(); sec('Featured','Today only',T.feat,'feat',true); sec('Daily','Today only',T.daily);
   const byR=l=>l.filter(it=>it.cost).sort((a,b)=>a.cost-b.cost);
   sec('Coat styles','Colour shifting · every pattern is free in your Locker',byR(STYLES)); sec('Headwear','',byR(HATS)); sec('Air trails','Shows when you\'re in the air',byR(TRAILS)); sec('Name tags','Other riders see it',byR(TAGS));
-  sec('Outfits','',byR(OUTFITS)); sec('Skis','',byR(SKI_COLS));
+  sec('Skis','',byR(SKI_COLS));
   shopClock(); }
 function shopClock(){ const el=$('shopTimer'); if(!el) return; const n=new Date(), m=new Date(n); m.setHours(24,0,0,0); let s=Math.max(0,Math.round((m-n)/1000));
   const h=Math.floor(s/3600), mi=Math.floor(s%3600/60), se=s%60; el.textContent='New items in '+h+'h '+String(mi).padStart(2,'0')+'m '+String(se).padStart(2,'0')+'s';
@@ -4938,10 +4938,10 @@ function mbRender(rdt) {
 for (const k in GRABDEF) { const g = GRABDEF[k]; g.cross = clamp(g.cross, -0.14, 0.14); g.roll = clamp(g.roll, -0.35, 0.35); if (g.twMax) g.twMax = 1.2; }
 // camera angle / height settings (Settings sheet)
 const HKCAM = { ang: [[0.14, 'Normal'], [0.32, 'High'], [0.5, 'Very high'], [0.0, 'Low']], ht: [[0, 'Normal'], [0.4, 'High'], [0.8, 'Very high'], [-0.3, 'Low']], a: 0, h: 0 };
-HKCAM.a = 3; HKCAM.h = 3; try { const a = localStorage.getItem('hk-camang2'), h = localStorage.getItem('hk-camht2'); if (a != null) HKCAM.a = +a || 0; if (h != null) HKCAM.h = +h || 0; } catch (e) {}
+HKCAM.a = 1; HKCAM.h = 3; try { const a = localStorage.getItem('hk-camang3'), h = localStorage.getItem('hk-camht2'); if (a != null) HKCAM.a = +a || 0; if (h != null) HKCAM.h = +h || 0; } catch (e) {}
 function hkCamSync() { const a = HKCAM.ang[HKCAM.a] || HKCAM.ang[0], h = HKCAM.ht[HKCAM.h] || HKCAM.ht[0]; CAM.pitch0 = a[0]; CAM.hOff = h[0];
   document.querySelectorAll('.camAngBtn').forEach((b) => b.textContent = a[1]); document.querySelectorAll('.camHtBtn').forEach((b) => b.textContent = h[1]); }
-document.querySelectorAll('.camAngBtn').forEach((b) => b.addEventListener('click', () => { HKCAM.a = (HKCAM.a + 1) % HKCAM.ang.length; try { localStorage.setItem('hk-camang2', HKCAM.a); } catch (e) {} hkCamSync(); }));
+document.querySelectorAll('.camAngBtn').forEach((b) => b.addEventListener('click', () => { HKCAM.a = (HKCAM.a + 1) % HKCAM.ang.length; try { localStorage.setItem('hk-camang3', HKCAM.a); } catch (e) {} hkCamSync(); }));
 document.querySelectorAll('.camHtBtn').forEach((b) => b.addEventListener('click', () => { HKCAM.h = (HKCAM.h + 1) % HKCAM.ht.length; try { localStorage.setItem('hk-camht2', HKCAM.h); } catch (e) {} hkCamSync(); }));
 hkCamSync();
 const HQ = { X: new THREE.Vector3(1, 0, 0), Y: new THREE.Vector3(0, 1, 0), Z: new THREE.Vector3(0, 0, 1),
@@ -5168,10 +5168,11 @@ function avMates() {
 // ===== camera height ignores bumps: it follows a wide average of the ground under you, plus your height over it (eased) =====
 function camGy(dt) {
   const sp = Math.hypot(P.vx, P.vz), dx = sp > 1 ? P.vx / sp : 0, dz = sp > 1 ? P.vz / sp : -1; let g = 0, n = 0;
-  for (const t of [-2.6, -1.3, 0, 1.3, 2.6]) for (const sd of [-1, 1]) { g += physH(P.x + dx * t - dz * sd, P.z + dz * t + dx * sd); n++; }
+  for (let t = -3; t <= 3.001; t += 0.5) { const w = 1.15 - Math.abs(t) / 3; for (const sd of [-1, 1]) { g += w * physH(P.x + dx * t - dz * sd, P.z + dz * t + dx * sd); n += w; } }
   g /= n; const want = P.y - g;
   if (CAM.cl == null || (state !== 'play' && state !== 'paused') || Math.abs(want - CAM.cl) > 4) CAM.cl = want;
-  CAM.cl += (want - CAM.cl) * Math.min(1, (P.air || P.grind ? 9 : 3) * Math.min(0.05, dt || 0.016));
+  CAM.clR = (CAM.clR || 3) + ((P.air ? 40 : P.grind ? 9 : 3) - (CAM.clR || 3)) * Math.min(1, (P.air ? 4 : 8) * Math.min(0.05, dt || 0.016));
+  CAM.cl += (want - CAM.cl) * Math.min(1, CAM.clR * Math.min(0.05, dt || 0.016));
   return g + CAM.cl;
 }
 // ===== riding switch (backwards) slowly pays a few points: +20 a second, shown under the score =====
@@ -5201,7 +5202,7 @@ const DEFAULT_FIT = {
 };
 
 const PRESETS = [
-  { name: 'Pirate drip', fit: DEFAULT_FIT },
+  { name: 'Park drip', fit: DEFAULT_FIT },
   { name: 'Classic puffer', fit: { ...DEFAULT_FIT, top: 'puffer', hood: 'down', pants: 'regular', head: 'helmet', gaiter: 'down',
     col: { ...DEFAULT_FIT.col, Puffer: '#2f9bd6', Pants: '#22252c', Helmet: '#121317', SkiTop: '#f4f1ea' }, pat: { Puffer: [8, '#121317'], Boot: [8, '#2f9bd6'] }, ski: 'Stripes', skiC2: '#2f9bd6' } },
   { name: 'All black', fit: { ...DEFAULT_FIT, top: 'puffer', hood: 'down', head: 'beanie', gaiter: 'up',
@@ -5222,8 +5223,7 @@ function drawPrint(name) {
   switch (name) {
     case 'Mountain': g.beginPath(); g.moveTo(30, 180); g.lineTo(100, 70); g.lineTo(135, 120); g.lineTo(160, 90); g.lineTo(226, 180); g.closePath(); g.fill();
       g.fillStyle = paper; g.beginPath(); g.moveTo(100, 70); g.lineTo(80, 102); g.lineTo(95, 96); g.lineTo(110, 108); g.lineTo(118, 98); g.closePath(); g.fill(); g.fillStyle = ink; txt('SEND IT', 225, 30); break;
-    case 'Tape': g.strokeRect(36, 60, 184, 112); g.strokeRect(70, 88, 116, 44); for (const x of [96, 160]) { g.beginPath(); g.arc(x, 110, 13, 0, 7); g.stroke(); }
-      g.beginPath(); g.moveTo(60, 172); g.lineTo(76, 150); g.lineTo(180, 150); g.lineTo(196, 172); g.stroke(); txt('PIRATE PISTE', 222, 25); break;
+    case 'Tape': break;   // plain: no chest print
     case 'Bolt': g.beginPath(); g.moveTo(150, 20); g.lineTo(70, 140); g.lineTo(122, 140); g.lineTo(100, 236); g.lineTo(190, 104); g.lineTo(136, 104); g.closePath(); g.fill(); break;
     case 'Smiley': g.beginPath(); g.arc(128, 120, 86, 0, 7); g.stroke(); g.beginPath(); g.arc(98, 100, 11, 0, 7); g.arc(158, 100, 11, 0, 7); g.fill();
       g.beginPath(); g.arc(128, 128, 50, 0.3, Math.PI - 0.3); g.stroke(); txt('HAVE A NICE RUN', 232, 22); break;
@@ -5420,7 +5420,7 @@ HKRider.prototype.setOutfit = function (fit) {
     Hoodie: !puffer, HoodiePocket: !puffer, HoodieCords: !puffer,
     HoodUp: hoodUp, HoodDown: !puffer && !hoodUp,
     Pants: fit.pants === 'regular', PantsBaggy: fit.pants !== 'regular',
-    GaiterUp: gaiter === 'up' && !hoodUp, GaiterDown: gaiter === 'down' || (gaiter === 'up' && hoodUp),
+    GaiterUp: gaiter === 'up', GaiterDown: gaiter === 'down',
     Helmet: fit.head === 'helmet', StrapHelmet: fit.head === 'helmet', Beanie: fit.head === 'beanie', StrapLow: fit.head !== 'helmet',
   };
   for (const k in this.parts) this.parts[k].visible = vis[k] !== undefined ? vis[k] : true;
@@ -5718,6 +5718,7 @@ function hkDress(fit, ci, si) {
     for (const g of on) { fit.pat[g] = [st.p || 0, c2]; if (st.base) fit.col[g] = st.base; if (st.shift) fit.shift[g] = st.shift; }
     if (st.base) fit.col.PufferTrim = st.trim || c2;
   }
+  fit.gaiter = 'up';   // no skin showing: the neck gaiter always covers the face
   return fit;
 }
 function hkSyncLook() {
