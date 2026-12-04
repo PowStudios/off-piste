@@ -6721,8 +6721,8 @@ function emFromPeer(r) {
   if (r._emSeq !== e[1]) { r._emSeq = e[1]; r._emT0 = emNow(); }
   return { id: e[0], t0: r._emT0 };
 }
-setTimeout(() => {
-  if (typeof HKRider === 'undefined') return;
+setTimeout(() => { try { emHook(); } catch (e) { console.warn('[emotes]', e); } }, 0);
+function emHook() {
   const _pose = HKRider.prototype.pose;
   HKRider.prototype.pose = function (p) {
     const e = this._em, on = e && emApply(this, p, e.id, emNow() - e.t0);
@@ -6732,11 +6732,13 @@ setTimeout(() => {
     else if (this._emPoles) { this._emPoles = false; if (!BOARD || this !== HK.rider) for (const pl of this.poles) pl.visible = true; }
   };
   if (typeof netExtra === 'function') { const _ne = netExtra; netExtra = function () { const o = _ne(); if (emActive()) o.em = [EM.cur, EM.seq]; return o; }; }
-}, 0);
+}
 // every frame: who is emoting (you, your lobby mates, riders on the hill)
-(function emLoop() {
-  requestAnimationFrame(emLoop);
-  if (typeof HK === 'undefined' || !HK.rider) return;
+// (never run at load: HK/NET are declared later in the script, so touching them early throws and stops everything)
+function emLoop() { requestAnimationFrame(emLoop); try { emTick(); } catch (e) {} }
+requestAnimationFrame(emLoop);
+function emTick() {
+  if (!HK.rider) return;
   if (EM.cur && state === 'play' && (P.air || P.crash > 0)) EM.cur = null;   // airborne or bailing cancels it
   HK.rider._em = emActive() ? { id: EM.cur, t0: EM.t0 } : null;
   if (typeof NET === 'undefined' || !NET.peers) return;
@@ -6744,9 +6746,8 @@ setTimeout(() => {
     const e = emFromPeer(r);
     if (r.hk && r.hk.rd) r.hk.rd._em = e;
     const m = typeof LOBBY !== 'undefined' && LOBBY && LOBBY.mates && LOBBY.mates.get(id); if (m) m.r._em = e;
-    if (e && r._emShown !== r._emSeq && emNow() - e.t0 < 0.2) { r._emShown = r._emSeq; }
   }
-})();
+}
 // ---- UI: Emotes button + picker, keys 1-8
 function emBubble(icon) {
   const b = document.createElement('div'); b.className = 'emPop'; b.textContent = icon; document.body.appendChild(b);
@@ -6770,7 +6771,7 @@ function emToggle() {
 (function () {
   const b = document.createElement('button'); b.type = 'button'; b.id = 'emBtn'; b.className = 'emBtn'; b.setAttribute('aria-label', 'Emotes (keys 1 to 8)'); b.textContent = '😀';
   b.addEventListener('click', (e) => { e.stopPropagation(); emToggle(); }); document.body.appendChild(b);
-  setInterval(() => { const on = state === 'title' || state === 'play'; b.hidden = !on; if (!on) emClose(); }, 250);
+  setInterval(() => { let on = false; try { on = state === 'title' || state === 'play'; } catch (e) {} b.hidden = !on; if (!on) emClose(); }, 250);
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) return;
     const m = /^Digit([1-8])$/.exec(e.code);
