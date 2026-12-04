@@ -4483,13 +4483,13 @@ function pvShot(it){ pvInit(); const key=pvKey(it); if(PV.cache.has(key)) return
   renderer.readRenderTargetPixels(PV.rt,0,0,PVW,PVH,PV.buf); renderer.setRenderTarget(ort); renderer.setClearColor(oc,oa); renderer.toneMappingExposure=ex;
   const x=PV.cv.getContext('2d'), img=x.createImageData(PVW,PVH); for(let y=0;y<PVH;y++) img.data.set(PV.buf.subarray((PVH-1-y)*PVW*4,(PVH-y)*PVW*4),y*PVW*4);
   x.clearRect(0,0,PVW,PVH); x.putImageData(img,0,0);
-  if(view==='trail'){ x.save(); x.globalCompositeOperation='destination-over'; const c=[1,1,1];
+  if(view==='trail') pvSpray(x,it); if(false){ x.save(); x.globalCompositeOperation='destination-over'; const c=[1,1,1];
     for(let i=0;i<70;i++){ const t=i/69, px=PVW*0.5-150*t+Math.sin(t*5)*10, py=PVH*0.72-120*t*t+80*t, r=(it.name==='Gold Dust'?3+4*Math.random():it.name==='Red Smoke'?18+14*t:9+10*t)*(1-t*0.35);
       if(it.name==='Rainbow'){ const cc=new THREE.Color().setHSL(t*0.9,0.95,0.6); c[0]=cc.r; c[1]=cc.g; c[2]=cc.b; } else trailColor(it,c);
       const gr=x.createRadialGradient(px,py,0,px,py,r); const rgb=c.map(v=>Math.round(Math.min(1,v)*255)).join(',');
       gr.addColorStop(0,'rgba('+rgb+','+(0.85*(1-t*0.6))+')'); gr.addColorStop(1,'rgba('+rgb+',0)'); x.fillStyle=gr; x.beginPath(); x.arc(px+(Math.random()-0.5)*8,py+(Math.random()-0.5)*8,r,0,Math.PI*2); x.fill(); }
     x.restore(); }
-  const url=PV.cv.toDataURL('image/png'); PV.cache.set(key,url); return url; }
+  const url=PV.cv.toDataURL('image/png'); if(!PV.noCache) PV.cache.set(key,url); PV.noCache=0; return url; }
 
 // the shop page
 const SHOP={sel:null,q:[],qRun:false,timer:0,day:0};
@@ -5216,6 +5216,25 @@ function swTick(dt) {
   if (on) { SWP.t += dt; if (SWP.t >= 1) { SWP.t -= 1; SWP.n += 20; stats.score += 20; SWP.el.textContent = 'Switch +' + fmt(SWP.n); SWP.el.hidden = false; SWP.el.classList.remove('pop'); void SWP.el.offsetWidth; SWP.el.classList.add('pop'); } SWP.hide = 1.2; }
   else { SWP.t = 0; if (SWP.hide > 0) { SWP.hide -= dt; if (SWP.hide <= 0) { SWP.el.hidden = true; SWP.n = 0; } } }
 }
+// ===== shop trail previews: a giant spray fanning off the skis instead of a thin line =====
+function pvSpray(x, it) {
+  const W = PVW, H = PVH, ox = W * 0.56, oy = H * 0.86, c = [1, 1, 1];
+  const col = (t) => { if (it.name === 'Rainbow') { const cc = new THREE.Color().setHSL((t * 0.9 + Math.random() * 0.08) % 1, 0.95, 0.6); return [cc.r, cc.g, cc.b]; }
+    if (it.pal) return it.pal[(Math.random() * it.pal.length) | 0]; trailColor(it, c); return c; };
+  const rgb = (v) => v.map((k) => Math.round(Math.min(1, Math.max(0, k)) * 255)).join(',');
+  x.save(); x.globalCompositeOperation = 'destination-over';
+  const N = 520, dust = it.name === 'Gold Dust' || it.zap;
+  for (let i = 0; i < N; i++) {
+    const t = Math.pow(Math.random(), 0.75), a = -2.25 + (Math.random() - 0.5) * (0.5 + t * 0.9);       // fans up and back, wider as it goes
+    const d = t * W * 0.95, px = ox + Math.cos(a) * d + (Math.random() - 0.5) * 18 * t, py = oy + Math.sin(a) * d * 0.8 + t * t * H * 0.18;
+    const r = dust ? 2 + Math.random() * 5 : (5 + t * 34) * (0.6 + Math.random() * 0.7), al = (dust ? 0.95 : 0.55) * (1 - t * 0.7);
+    const k = rgb(col(t)), g = x.createRadialGradient(px, py, 0, px, py, r);
+    g.addColorStop(0, 'rgba(' + k + ',' + al + ')'); g.addColorStop(1, 'rgba(' + k + ',0)'); x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, 6.2832); x.fill();
+  }
+  if (it.zap) { x.strokeStyle = 'rgba(' + rgb(col(0.5)) + ',.95)'; x.lineWidth = 3; for (let b = 0; b < 5; b++) { x.beginPath(); let px = ox, py = oy; x.moveTo(px, py);
+    for (let s = 0; s < 7; s++) { px -= W * 0.07 + Math.random() * 14; py -= H * 0.05 + (Math.random() - 0.5) * 30; x.lineTo(px, py); } x.stroke(); } }
+  x.restore();
+}
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
   '#3b5bdb', '#2f9bd6', '#5fd3c6', '#2f7a5a', '#5d7a3e', '#a7c957', '#e9d758', '#c8a27a', '#8a5a3c', '#5b3a2e'];
@@ -5447,18 +5466,18 @@ HKRider.prototype.hideCoveredSkin = function () {
 HKRider.prototype.setOutfit = function (fit) {
   const gaiter = fit.gaiter === true ? 'up' : (fit.gaiter || 'off');
   const puffer = fit.top === 'puffer', shell = fit.top === 'shell';
-  const hoodUp = fit.hood === 'up' && fit.head !== 'helmet';
+  const hoodUp = fit.hood === 'up' && fit.top !== 'puffer';
   const vis = {
     Puffer: puffer, PufferCollar: puffer, PufferZip: puffer, Shell: shell,
     Hoodie: !puffer, HoodiePocket: !puffer, HoodieCords: !puffer,
     HoodUp: hoodUp, HoodDown: !puffer && !hoodUp,
     Pants: fit.pants === 'regular', PantsBaggy: fit.pants !== 'regular',
-    GaiterUp: gaiter === 'up', GaiterDown: gaiter === 'down',
-    Helmet: fit.head === 'helmet', StrapHelmet: fit.head === 'helmet', Beanie: fit.head === 'beanie', StrapLow: fit.head !== 'helmet',
+    GaiterUp: gaiter === 'up' && !hoodUp, GaiterDown: false, Eyes: false, Eyebrows: false,
+    Helmet: fit.head === 'helmet', StrapHelmet: fit.head === 'helmet' && !hoodUp, Beanie: fit.head === 'beanie' && !hoodUp, StrapLow: fit.head !== 'helmet' && !hoodUp,
   };
   for (const k in this.parts) this.parts[k].visible = vis[k] !== undefined ? vis[k] : true;
   if (this.skinMat) {
-    const c = SRGB(fit.col.Skin || '#f1c9a8');
+    const c = SRGB(fit.col.Gaiter || '#121317');   // no skin anywhere: the face is a balaclava in the gaiter colour
     this.skinMat.color.setRGB(Math.min(1, c.r / HK_SKIN_BASE.r), Math.min(1, c.g / HK_SKIN_BASE.g), Math.min(1, c.b / HK_SKIN_BASE.b));
   }
   for (const name in this.mats) {
@@ -6081,8 +6100,15 @@ function pvRiderHK() {
 function pvHK(it) {
   const r = PV.hk, src = HK.rider;
   // pose: copy the menu rider's bones (relaxed standing stance), poles too
-  for (const k in r.bones) { const a = src.bones[k], b = r.bones[k]; if (a && b) { b.position.copy(a.position); b.quaternion.copy(a.quaternion); } }
-  r.poles.forEach((p, i) => { const q = src.poles[i]; if (q) { p.position.copy(q.position); p.quaternion.copy(q.quaternion); p.scale.copy(q.scale); p.visible = q.visible; } });
+  // only trust the live rider's pose if it really is posed (hands well below the shoulders); otherwise use the last good snapshot
+  let posed = false; try { src.root.updateWorldMatrix(true, true); const sh = new THREE.Vector3(), hd = new THREE.Vector3();
+    src.bones.upperarm_l.getWorldPosition(sh); src.bones.hand_l.getWorldPosition(hd); posed = sh.y - hd.y > 0.22; } catch (e) {}
+  if (posed) { PV.pose = {}; for (const k in src.bones) PV.pose[k] = [src.bones[k].position.clone(), src.bones[k].quaternion.clone()];
+    PV.poleP = src.poles.map((q) => [q.position.clone(), q.quaternion.clone(), q.scale.clone(), q.visible]); }
+  else if (!PV.pose) PV.noCache = 1;
+  for (const k in r.bones) { const b = r.bones[k], a = posed || !PV.pose ? src.bones[k] && [src.bones[k].position, src.bones[k].quaternion] : PV.pose[k]; if (a && b) { b.position.copy(a[0]); b.quaternion.copy(a[1]); } }
+  r.poles.forEach((p, i) => { const q = posed || !PV.poleP ? src.poles[i] && [src.poles[i].position, src.poles[i].quaternion, src.poles[i].scale, src.poles[i].visible] : PV.poleP[i];
+    if (q) { p.position.copy(q[0]); p.quaternion.copy(q[1]); p.scale.copy(q[2]); p.visible = q[3]; } });
   const oL = LOOK, oS = GEAR.ski, oC = GEAR.skiC, oCo = GEAR.coat, oSt = GEAR.style;
   if (it.kind === 'coat') GEAR.coat = COATS.indexOf(it);
   if (it.kind === 'style') GEAR.style = STYLES.indexOf(it);
