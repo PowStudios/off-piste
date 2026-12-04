@@ -824,9 +824,19 @@ body:not(.lobby) .sheet::before,body:not(.lobby) .sheet::after{display:none}
 #smBuy:disabled{background:rgba(255,255,255,.14);color:rgba(255,255,255,.6)}
 /* coats + coat styles in the Locker */
 .sheet h3 small{font:600 11px var(--body);letter-spacing:.04em;text-transform:none;color:rgba(255,255,255,.55);margin-left:6px}
-.fitCoats .sw.pv,.fitStyles .sw{height:58px}
-.fitCoats .sw.pv{display:block;overflow:hidden;background:linear-gradient(180deg,#26305e,#121838)}
-.fitCoats .sw.pv img{width:100%;height:100%;object-fit:cover;object-position:50% 30%;transform:scale(1.9);transform-origin:50% 38%}
+.lockSlots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:4px 0 10px}
+.lslot{display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:5px;border-radius:10px;border:2px solid rgba(255,255,255,.12);background:rgba(10,16,40,.55);color:#fff;cursor:pointer;text-align:left;min-width:0;transition:transform .15s,border-color .15s,background .15s}
+.lslot .sw{height:54px;border-radius:7px}
+.lslot small{font-size:10px;opacity:.65;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lslot b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lslot[aria-pressed=true]{border-color:#ffd21f;background:rgba(255,210,31,.14);transform:translateY(-2px)}
+.lockPick .sw{height:58px}
+.sw.pv{display:block;overflow:hidden;background:linear-gradient(180deg,#26305e,#121838)}
+.sw.pv img{width:100%;height:100%;object-fit:cover;transform-origin:50% 38%}
+.sw.pvTop img{object-position:50% 30%;transform:scale(1.9)}
+.sw.pvLeg img{object-position:50% 70%;transform:scale(1.7);transform-origin:50% 66%}
+.sw.pvHead img{object-position:50% 12%;transform:scale(3);transform-origin:50% 16%}
+@media (max-width:560px){.lockSlots{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .shiftSw{animation:hueSpin 4s linear infinite}
 @keyframes hueSpin{to{filter:hue-rotate(360deg)}}
 /* challenge claims + red badge */
@@ -1147,10 +1157,10 @@ button:active:not(:disabled){scale:.95;transition-duration:.06s}
   <div class="fitPal" id="fitPal"></div>
   <label class="fitCustom"><span>Any colour</span><input type="color" id="fitPick" value="#ffffff"></label>
   <button class="go small" id="fitShuffle">Shuffle<span aria-hidden="true">›</span></button>
-  <h3>Coat</h3>
-  <div class="gear fitCoats" id="fitCoats"></div>
-  <h3>Coat style <small>Patterns are free · colour shifting ones are in the Shop</small></h3>
-  <div class="gear fitStyles" id="fitStyles"></div>
+  <h3>Locker <small>Pick a slot, then what goes in it · colour shifting styles are in the Shop</small></h3>
+  <div class="lockSlots" id="lockSlots"></div>
+  <h3 id="lockPickT">Coat</h3>
+  <div class="gear lockPick" id="lockPick"></div>
   <h3>Presets</h3>
   <div class="gear" id="fitLooks"></div>
   <p class="note">Your friends see your fit. Finish challenges to unlock more presets.</p>
@@ -2307,7 +2317,7 @@ function animateRig(dt,now){
     c=0.36+wob*0.05+charge*0.5; lean=0.2+charge*0.15; side=wob*0.12;
     twist=wrap(-P.stance)*0.45; headYaw=clamp(wrap(-P.stance),-1.3,1.3)*0.8-twist;
   } else { // crash: limp tumble
-    c=0.45+Math.sin(now*0.021)*0.2; lean=0.5+Math.sin(now*0.013)*0.3; side=Math.sin(now*0.016)*0.5; cross=Math.sin(now*0.011)*0.6; roll=Math.sin(now*0.019)*0.4; headYaw=Math.sin(now*0.01)*0.6;
+    const fa=clamp((P.tumV||0)/2.2,0.12,1); c=0.3+Math.sin(now*0.021)*0.25*fa; lean=0.35+Math.sin(now*0.013)*0.35*fa; side=Math.sin(now*0.016)*0.6*fa; cross=Math.sin(now*0.011)*0.7*fa; roll=Math.sin(now*0.019)*0.45*fa; headYaw=Math.sin(now*0.01)*0.6*fa;
   }
   if(RS.popT>0){ c-=RS.popT*0.9; lean-=RS.popT*0.2; RS.popT=Math.max(0,RS.popT-dt*3.2); }
   const pushPh = (mode==='ride' && P.pushT>0) ? 1-P.pushT/PUSH_T : -1;
@@ -2896,12 +2906,15 @@ function bankCombo(){
   combo.mult=0; combo.pts=0; combo.t=0; combo.rails=0;
 }
 function crash(msg){
-  modeCrash(); P.crash=1.15; P.air=false; P.grind=null; P.pressT=0; P.pipeAir=false; P.spin=P.flip=P.spinRate=P.flipRate=0; P.grab=0; P.charge=0; P.tumble=0; P.fading=false; hideLive();
+  { const sp0=Math.max(P.preSp||0,Math.hypot(P.vx,P.vz)), sev=sp0+Math.max(0,-(P.preV?P.preV[1]:P.vy))*0.6; P.tumV=clamp(0.5+sp0*0.1+Math.max(0,-P.vy)*0.05,0.6,3.6); P.tumY=0; P.tumS=Math.random()<0.5?-1:1; P.crashT=0;
+    P.ys=sev>15?2:sev>8?1:0; if(P.ys && typeof hkYardSale==='function') try{ hkYardSale(P.ys); }catch(e){ console.warn(e); } }
+  modeCrash(); P.crash=P.ys===2?2.1:1.6; P.air=false; P.grind=null; P.pressT=0; P.pipeAir=false; P.spin=P.flip=P.spinRate=P.flipRate=0; P.grab=0; P.charge=0; P.tumble=0; P.fading=false; hideLive();
   burst(P.x,P.y,P.z,170,1.5); shake=reduceMotion?0.2:1; sfxCrash(); facePowder(1);
   if(combo.mult>0) showTrick('Combo lost', fmt(combo.pts*combo.mult)+' pts gone', true); else showTrick(msg,'',true);
   combo.mult=0; combo.pts=0; combo.t=0; combo.rails=0; trailPush(false);
 }
 function respawn(){
+  if(typeof hkYardClear==='function') hkYardClear(); P.ys=0;
   if(modeRespawn()) return;
   P.crash=0; P.air=false; P.grind=null; P.stance=0; P.tumble=0; P.visYaw=0; P.visFlip=0; P.charge=0; P.turn=0; P.lean=0;
   P.x=CP.x; P.z=CP.z; P.y=physH(P.x,P.z); P.heading=0; P.vx=0; P.vz=-9; P.vy=-9*SLOPE; P.ghost=1.6;
@@ -2911,7 +2924,7 @@ function respawn(){
   hudEls.fade.classList.remove('on'); P.fading=false;
 }
 function land(){
-  const spin=P.spin, flip=P.flip, airT=P.airT;
+  const spin=P.spin, flip=P.flip, airT=P.airT; P.lY0=-P.heading+P.stance+P.spin+(P.visYaw||0);
   let total=P.takeStance+spin;
   // in the pipe you come down the wall you went up: your heading swings round with you
   if(P.pipeAir){ const hs=Math.hypot(P.vx,P.vz); if(hs>1){ const nh=clamp(Math.atan2(P.vx,-P.vz),-1.5,1.5); total+=nh-P.heading; } }
@@ -2947,7 +2960,7 @@ function land(){
       const ns=hs*keep+gain; P.vx=fx*ns; P.vz=fz*ns; } }
   const snapped=Math.round(total/Math.PI)*Math.PI;
   P.stance=mod(snapped,TAU); if(P.stance>TAU-0.01) P.stance=0;
-  P.visYaw=total-snapped; P.visFlip=flip-Math.round(flip/TAU)*TAU; P.visYawV=(P.spinRateV||0)*0.3; P.visFlipV=(P.flipRateV||0)*0.12; if(Math.abs(spin)>1) P.swSide=Math.sign(spin);
+  P.visYaw=total-snapped; P.visFlip=flip-Math.round(flip/TAU)*TAU; P.visYawV=(P.spinRateV||0)*0.3; P.visFlipV=(P.flipRateV||0)*0.12; if(Math.abs(spin)>1) P.swSide=Math.sign(spin); { const d=wrap(P.lY0-(-P.heading+P.stance)); if(Math.abs(d)<1.7){ P.visYaw=d; P.visYawV=(P.spinRateV||0)*0.18; P.landFix=0.7; } }
   P.spin=P.flip=P.spinRate=P.flipRate=0;
   const half=Math.round(Math.abs(spin)/Math.PI), flips=Math.round(Math.abs(flip)/TAU);
   const ownErr=P.errAt!=null?P.errAt:spinErr+flipErr;
@@ -2982,7 +2995,7 @@ function tryRail(){
       let snapped=Math.round(total/(Math.PI/2))*(Math.PI/2);
       if(!P.air && Math.abs(total-snapped)>0.5){ crash('Rail check'); return true; } // riding on: straight or sideways
       // jumping on from any side: you twist to the nearest straight or sideways stance as you land on it
-      if(!P.air || Math.abs(P.spin)<0.6) snapped=Math.round((total-Math.PI/2)/Math.PI)*Math.PI+Math.PI/2;   // default: swing sideways into a slide
+      if(!P.air || Math.abs(P.spin)<0.6) snapped=Math.round(total/Math.PI)*Math.PI;   // default: a straight 50-50 (left/right on the rail swings into a slide)
       const spinOn=P.air?Math.round(Math.abs(P.spin)/(Math.PI/2))*90:0;
       P.grind={rail:r,t:Math.max(0,t),s:Math.max(6,spAlong),time:0,spinOn,pts:0,ups:0,names:null,sx:Math.abs(IN.x)>0.6?Math.sign(IN.x):0};
       P.stance=mod(snapped,TAU); P.visYaw=total-snapped; P.visFlip=P.flip-Math.round(P.flip/TAU)*TAU;
@@ -3040,7 +3053,7 @@ function collide(){
     if(o.type==='rock'){ const rr=o.r*1.1+0.2; if(d2>=rr*rr) continue;
       const top=o.h*0.85*Math.sqrt(Math.max(0,1-d2/(rr*rr)));   // height of the rock's rounded surface under you
       if(P.y-o.y < top-0.1){ P.vx*=0.25; P.vz*=0.25; crash('Rock check'); return; } continue; }
-    if(d2 < (o.r+0.35)*(o.r+0.35) && P.y-o.y < o.h){ P.vx*=0.25; P.vz*=0.25; crash(o.type==='tree'?'Tree hug':o.type==='serac'?'Hit a serac':'Rock check'); return; }
+    if(d2 < (o.r+0.35)*(o.r+0.35) && P.y-o.y < o.h){ const top=P.y-o.y>o.h*0.55; if(top){ P.vx*=0.55; P.vz*=0.55; P.vy=Math.max(P.vy*0.3,2.2); burst(P.x,P.y+0.6,P.z,120,1.4); } else { P.vx*=0.25; P.vz*=0.25; } crash(o.type==='tree'?'Tree hug':o.type==='serac'?'Hit a serac':'Rock check'); return; }
   }
 }
 function bounds(){ const c=center(P.z); if(P.x>c+74){P.x=c+74; P.vx=Math.min(P.vx,0);} if(P.x<c-74){P.x=c-74; P.vx=Math.max(P.vx,0);} }
@@ -3095,7 +3108,7 @@ function groundStep(dt){
   // rollovers: where the hill drops away under you at speed, the crest throws you into the air instead of
   // gluing you to the snow. Sharper crests and more speed give more air; one launch per crest.
   if(P.crestCD>0) P.crestCD-=dt;
-  else if(!glue && sp>13 && !P.grind && P.charge<=0){ const ux=P.vx/sp, uz=P.vz/sp, d=2.5;
+  else if(!glue && sp>13 && !P.grind && P.charge<=0 && kickerH(P.x,P.z)<0.02 && kickerH(P.x+P.vx*0.15,P.z+P.vz*0.15)<0.02){ const ux=P.vx/sp, uz=P.vz/sp, d=2.5;
     const s0=(g-physH(P.x-ux*d,P.z-uz*d))/d, s1=(physH(P.x+ux*d,P.z+uz*d)-g)/d, cv=s0-s1;
     // you leave the crest on the line you were already riding and float down: never pushed upward like a jump
     if(cv>0.062){ const vy=Math.min(sp*s0+Math.min(3,0.6+cv*sp*3.5), Math.min(0,sp*s0*0.4));
@@ -3203,14 +3216,19 @@ function airStep(dt){
   if(P.y<=g){ P.y=g; land(); }
 }
 function crashStep(dt){
-  P.crash-=dt; const f=Math.exp(-1.7*dt); P.vx*=f; P.vz*=f;
-  P.x+=P.vx*dt; P.z+=P.vz*dt; bounds(); P.y=physH(P.x,P.z); P.vy=0;
-  P.tumble+=dt*(3+Math.hypot(P.vx,P.vz)*0.5)*(P.crash/1.15);
+  P.crash-=dt; P.crashT=(P.crashT||0)+dt; if(typeof hkYardStep==='function') hkYardStep(dt);
+  P.vy-=G*dt; P.x+=P.vx*dt; P.z+=P.vz*dt; bounds(); P.y+=P.vy*dt; const gH=physH(P.x,P.z), onG=P.y<=gH+0.02;
+  if(P.y<gH){ P.y=gH; const imp=-P.vy; if(imp>5){ P.vy=imp*0.16; const hf=Math.max(0.45,1-imp*0.03); P.vx*=hf; P.vz*=hf; burst(P.x,P.y,P.z,40+Math.min(80,imp*6),0.9); shake=Math.max(shake,reduceMotion?0:Math.min(0.6,imp*0.04)); P.tumV*=0.7; } else P.vy=0; }
+  if(onG){ const f=Math.exp(-1.7*dt); P.vx*=f; P.vz*=f; P.tumV*=Math.exp(-1.6*dt); }
+  if(P.y>gH+0.4 && P.crash<0.7 && P.crashT<4) P.crash=0.7;   // still falling: don't respawn mid-air
+  P.tumble+=dt*(P.tumV||0); P.tumY=(P.tumY||0)+dt*(P.tumV||0)*0.55*(P.tumS||1);
+  if(onG && P.tumV<1.4){ const a=P.tumble*2.2, tg=(Math.round((a-Math.PI/2)/Math.PI)*Math.PI+Math.PI/2)/2.2; P.tumble+=(tg-P.tumble)*Math.min(1,3.5*dt); }   // settle lying in the snow
   if(Math.random()<0.6) emit(P.x,P.y+0.2,P.z,rand(-2,2)+P.vx*0.4,rand(1,3),rand(-2,2)+P.vz*0.4,rand(0.5,1.1),1);
   if(P.crash<0.3 && !P.fading){ P.fading=true; hudEls.fade.classList.add('on'); }
   if(P.crash<=0) respawn();
 }
 function step(dt){
+  if(P.crash<=0){ P.preSp=Math.hypot(P.vx,P.vz); P.preV=[P.vx,P.vy,P.vz]; }
   if(P.ghost>0) P.ghost-=dt;
   if(P.railLock>0) P.railLock-=dt;
   if(P.crash>0) crashStep(dt);
@@ -3232,7 +3250,7 @@ function updateRider(dt,now){
   R.rider.visible = !(P.ghost>0 && Math.floor(now/90)%2===0);
   const o=R.orient;
   if(P.crash>0){
-    o.rotation.set(P.tumble*2.2, -P.heading+P.tumble*1.3, Math.sin(P.tumble*1.7)*1.2);
+    o.rotation.set(P.tumble*2.2, -P.heading+(P.tumY||0), Math.sin(P.tumble*1.7)*0.6*Math.min(1,(P.tumV||0)/2));
   } else {
     const st=P.stance+(BOARD?-Math.PI/2:0), cs=Math.cos(st), sn=Math.sin(st);
     const fx=Math.sin(P.heading), fz=-Math.cos(P.heading);
@@ -3241,7 +3259,7 @@ function updateRider(dt,now){
     else slope=(physH(P.x+fx*0.7,P.z+fz*0.7)-physH(P.x-fx*0.7,P.z-fz*0.7))/1.4;
     const tgtTilt=state==='title'&&LOBBY&&LOBBY.on ? 0 : P.air ? P.vtilt*0.97 : Math.atan(slope);
     P.vtilt+=(tgtTilt-P.vtilt)*Math.min(1,(P.air?2:14)*dt);
-    { const w=5.2; P.visYawV=(P.visYawV||0)+(-w*w*P.visYaw-2*0.92*w*(P.visYawV||0))*dt; P.visYaw+=P.visYawV*dt; const wf=7.5; P.visFlipV=(P.visFlipV||0)+(-wf*wf*P.visFlip-2*0.95*wf*(P.visFlipV||0))*dt; P.visFlip+=P.visFlipV*dt; }
+    { P.landFix=Math.max(0,(P.landFix||0)-dt); const w=P.landFix>0?4.4:5.2, zt=P.landFix>0?1:0.92; P.visYawV=(P.visYawV||0)+(-w*w*P.visYaw-2*zt*w*(P.visYawV||0))*dt; P.visYaw+=P.visYawV*dt; const wf=7.5; P.visFlipV=(P.visFlipV||0)+(-wf*wf*P.visFlip-2*0.95*wf*(P.visFlipV||0))*dt; P.visFlip+=P.visFlipV*dt; }
     const leanT = P.air ? clamp((P.spinRateV||0)/7,-1,1)*0.2*(1-Math.min(1,Math.abs(P.flipRateV||0)/4)) : P.grind ? 0 : -P.turn*0.75*Math.min(1,sp/10);   // in the air: tip a little off-axis into the spin
     P.lean+=(leanT-P.lean)*Math.min(1,(P.air?5:9)*dt);
     if(P.air){ HQ.a.setFromAxisAngle(HQ.Y,-P.heading+st); HQ.b.setFromAxisAngle(HQ.X,P.vtilt*cs+P.flip+P.visFlip);
@@ -3702,7 +3720,7 @@ function netExtra(){ const o={g:[GEAR.ski,GEAR.sticker,okCol(GEAR.skiC)?GEAR.ski
   if(RACE.host && (RACE.pending||RACE.on) && Date.now()<RACE.at+2000) o.rc={id:RACE.id,at:RACE.at};
   if(RACE.id && RACE.myT!=null) o.rr={id:RACE.id,t:Math.round(RACE.myT*100)/100};
   if(RACE.id && RUNMODE==='race' && state==='play') o.rp={id:RACE.id,z:Math.round(P.z)};
-  o.rm=state==='title'?MODE:RUNMODE; o.cs=[GEAR.coat|0,GEAR.style|0]; o.h=hkPack();
+  o.rm=state==='title'?MODE:RUNMODE; o.cs=hkLo(); o.h=hkPack();
   if(RUNMODE==='avalanche' && AV.on && state!=='title') o.av=[Math.round(AV.z*10)/10,Math.round(AV.v*10)/10,AV.swallowed?1:0,Math.round(AV.t*10)/10];
   return o; }
 function modeIngest(r,pres){
@@ -4526,7 +4544,7 @@ function pvRider(){ if(PV.g) return; if(pvRiderHK()) return; setFPVis(false); co
   if(PV_POSE.length===nodes.length*7) nodes.forEach((n,i)=>{ const o=i*7, k=PV_POSE; n.position.set(k[o],k[o+1],k[o+2]); n.quaternion.set(k[o+3],k[o+4],k[o+5],k[o+6]); });
   PV.cloth=CLOTH_IDX.length?clothBind(g,true):null;
   PV.ab=new THREE.Group(); PV.ah=new THREE.Group(); PV.torso.add(PV.ab); PV.head.add(PV.ah); }
-function pvKey(it){ return it.kind+':'+it.name+':'+LOOK.join(',')+':'+GEAR.ski+':'+GEAR.skiC+':'+BOARD+':'+(GEAR.coat|0)+':'+(GEAR.style|0); }
+function pvKey(it){ return it.kind+':'+it.name+':'+LOOK.join(',')+':'+GEAR.ski+':'+GEAR.skiC+':'+BOARD+':'+hkLo().join(','); }
 function pvShot(it){ pvInit(); const key=pvKey(it); if(PV.cache.has(key)) return PV.cache.get(key);
   if(!ACC) applyAcc(); pvRider(); rideVis(PV.g,BOARD);
   paintLook(PV.mats,LOOK); paintSki(PV.mats,GEAR.ski,GEAR.skiC,GEAR.poleC); accClear(PV.ab); accClear(PV.ah);
@@ -5098,14 +5116,26 @@ function chClaimAll(box) {
 setTimeout(() => { renderChallenges(); chBadge(); }, 800); setInterval(chBadge, 3000);
 // ===== coats + coat styles (locker), new air trails that paint your tracks, back bling retired =====
 const COATS = [
-  { name: 'Puffer', top: 'puffer', d: 'The classic. Big, warm, loud.' },
+  { name: 'Puffer', top: 'puffer', d: 'The classic. Big, warm, loud. No hood.' },
   { name: 'Shell', top: 'shell', d: 'A clean hard shell.' },
   { name: 'Hoodie', top: 'hoodie', d: 'Park lap uniform.' },
-  { name: 'Hood up', top: 'hoodie', hood: 'up', d: 'Hood up, send it.' },
-  { name: 'Baggy shell', top: 'shell', pants: 'wide', d: 'A shell with wide, baggy pants.' },
-  { name: 'Baggy hoodie', top: 'hoodie', pants: 'wide', head: 'beanie', d: 'Oversized hoodie, wide pants and a beanie.' },
-  { name: 'Beanie puffer', top: 'puffer', head: 'beanie', d: 'Puffer and a beanie, no lid.' },
 ];
+// locker slots (Fortnite-locker style): every piece is its own pick
+const PANTS = [{ name: 'Regular', v: 'regular', d: 'Straight fit.' }, { name: 'Baggy', v: 'wide', d: 'Wide, baggy park pants.' }];
+const HEADS = [{ name: 'Helmet', v: 'helmet', d: 'Lid and goggles.' }, { name: 'Beanie', v: 'beanie', d: 'Beanie and goggles.' }];
+const HOODS = [{ name: 'Hood up', v: 'up', d: 'Hood up over your lid, face covered.' }, { name: 'Hood down', v: 'down', d: 'Hood down.' }];
+PANTS.forEach((i) => { i.kind = 'lkpants'; }); HEADS.forEach((i) => { i.kind = 'lkhead'; }); HOODS.forEach((i) => { i.kind = 'lkhood'; });
+// old saves/peers picked a whole "coat" that also set pants + head: [coat, pants, head, hood]
+const COATS_OLD = [[0, 0, 0, 0], [1, 0, 0, 0], [2, 0, 0, 0], [2, 0, 0, 0], [1, 1, 0, 0], [2, 1, 1, 0], [0, 0, 1, 0]];
+function hkLoLegacy(c, s) { const o = COATS_OLD[c | 0] || COATS_OLD[0], st = STYLES[s | 0]; s = st ? s | 0 : 0; return [o[0], s, o[1], st && st.pants ? s : 0, o[2], o[3]]; }
+// loadout = [coat, coat style, pants, pants style, headwear, hood]; fresh riders start in a baggy shell
+const LO_DEF = [1, 0, 1, 0, 0, 0];
+function hkLo(a) {
+  if (a == null) return [GEAR.coat | 0, GEAR.style | 0, GEAR.pants | 0, GEAR.pstyle | 0, GEAR.head | 0, GEAR.hood | 0];
+  if (!Array.isArray(a)) return LO_DEF.slice();
+  if (a.length === 2) return hkLoLegacy(a[0], a[1]);
+  return [COATS, STYLES, PANTS, STYLES, HEADS, HOODS].map((l, i) => { const v = a[i] | 0; return l[v] ? v : 0; });
+}
 const STYLES = [
   { name: 'Plain', p: 0 },
   { name: 'Swirl camo', p: 1, c2: 'acc' }, { name: 'Pinstripe', p: 2, c2: 'acc', pants: 1 }, { name: 'Plaid', p: 3, c2: 'acc' },
@@ -5141,7 +5171,9 @@ ACC_KINDS.coat = COATS; ACC_KINDS.style = STYLES; KIND_LABEL.coat = 'Coat'; KIND
 SHOP_EXTRA = SHOP_EXTRA.filter((i) => i.kind !== 'back').concat(STYLES.filter((s) => s.cost), TRAILS_NEW);
 for (const it of [...COATS, ...STYLES, ...TRAILS_NEW]) it._ok = gearOk(it);
 (() => { let g = {}; try { g = JSON.parse(localStorage.getItem('op-gear') || '{}') || {}; } catch (e) {}
-  GEAR.coat = COATS[g.coat | 0] ? g.coat | 0 : 0; GEAR.style = STYLES[g.style | 0] && gearOk(STYLES[g.style | 0]) ? g.style | 0 : 0;
+  const lo = g.pants == null && g.coat == null ? LO_DEF.slice() : g.pants == null ? hkLoLegacy(g.coat | 0, g.style | 0) : hkLo([g.coat, g.style, g.pants, g.pstyle, g.head, g.hood]);
+  [GEAR.coat, GEAR.style, GEAR.pants, GEAR.pstyle, GEAR.head, GEAR.hood] = lo;
+  if (!gearOk(STYLES[GEAR.style])) GEAR.style = 0; if (!gearOk(STYLES[GEAR.pstyle])) GEAR.pstyle = 0;
   const tr = TRAILS[g.trail | 0]; if (tr && gearOk(tr)) GEAR.trail = g.trail | 0;
   // back bling is gone: anyone who bought some gets the coins back once
   let refund = 0; try { if (!localStorage.getItem('op-back-refund')) { for (const b of BACKS) if (b.cost && STORE.owned.has('back:' + b.name)) { refund += b.cost; STORE.owned.delete('back:' + b.name); }
@@ -5182,13 +5214,27 @@ function trTint() {
   else c = (it.c || [1, 1, 1]).slice();
   return (TRT.c = c);
 }
-function renderCoats() { const cb = $('fitCoats'), sb = $('fitStyles'); if (!cb || !sb) return;
-  const mk = (box, list, cur, sw, pick) => { box.textContent = ''; list.forEach((it, i) => { const ok = gearOk(it), b = document.createElement('button'); b.type = 'button'; b.className = 'gi' + (ok ? '' : ' locked'); b.setAttribute('aria-pressed', String(i === cur));
-      const s = document.createElement('span'); s.className = 'sw'; sw(s, it); const n = document.createElement('b'); n.textContent = it.name; const sm = document.createElement('small');
-      sm.textContent = ok ? (i === cur ? 'Wearing' : it.cost ? 'Owned' : 'Free') : fmt(it.cost) + ' coins · Shop';
-      b.append(s, n, sm); b.addEventListener('click', () => { if (!ok) { shopOpen(); setTimeout(() => shopDetail(it), 60); return; } pick(i); renderCoats(); }); box.appendChild(b); }); };
-  mk(cb, COATS, GEAR.coat | 0, (s, o) => { s.classList.add('pv'); const im = new Image(); im.alt = ''; s.appendChild(im); SHOP.q.push([im, o]); shopPump(); }, (i) => { GEAR.coat = i; applyGear(); });
-  mk(sb, STYLES, GEAR.style | 0, (s, o) => { s.style.background = styleCss(o); if (o.shift) s.classList.add('shiftSw'); }, (i) => { GEAR.style = i; applyGear(); });
+const LOCK = { slot: 0 };
+const LSLOTS = [
+  { name: 'Coat', k: 'coat', list: () => COATS, pv: 'pvTop' }, { name: 'Coat style', k: 'style', list: () => STYLES },
+  { name: 'Pants', k: 'pants', list: () => PANTS, pv: 'pvLeg' }, { name: 'Pants style', k: 'pstyle', list: () => STYLES },
+  { name: 'Headwear', k: 'head', list: () => HEADS, pv: 'pvHead' }, { name: 'Hood', k: 'hood', list: () => HOODS, pv: 'pvHead' },
+];
+function lockSw(s, sl, o) {
+  if (sl.pv) { s.classList.add('pv', sl.pv); const im = new Image(); im.alt = ''; s.appendChild(im); SHOP.q.push([im, o]); shopPump(); }
+  else { s.style.background = styleCss(o); if (o.shift) s.classList.add('shiftSw'); }
+}
+function renderCoats() { const sb = $('lockSlots'), pk = $('lockPick'); if (!sb || !pk) return;
+  sb.textContent = '';
+  LSLOTS.forEach((sl, i) => { const cur = sl.list()[GEAR[sl.k] | 0] || sl.list()[0], b = document.createElement('button'); b.type = 'button'; b.className = 'lslot'; b.setAttribute('aria-pressed', String(i === LOCK.slot));
+    const s = document.createElement('span'); s.className = 'sw'; lockSw(s, sl, cur); const n = document.createElement('small'); n.textContent = sl.name; const v = document.createElement('b'); v.textContent = cur.name;
+    b.append(s, n, v); b.addEventListener('click', () => { LOCK.slot = i; renderCoats(); }); sb.appendChild(b); });
+  const sl = LSLOTS[LOCK.slot], list = sl.list(), cur = GEAR[sl.k] | 0; pk.textContent = ''; pk.dataset.slot = sl.k;
+  const h = $('lockPickT'); if (h) h.textContent = sl.name + (sl.k === 'hood' && COATS[GEAR.coat | 0].top === 'puffer' ? ' · the Puffer has no hood, pick a Shell or Hoodie' : sl.k === 'pstyle' ? ' · every pattern works on pants too' : '');
+  list.forEach((it, i) => { const ok = gearOk(it), b = document.createElement('button'); b.type = 'button'; b.className = 'gi' + (ok ? '' : ' locked'); b.setAttribute('aria-pressed', String(i === cur)); b.style.setProperty('--i', Math.min(i + 1, 32));
+    const s = document.createElement('span'); s.className = 'sw'; lockSw(s, sl, it); const n = document.createElement('b'); n.textContent = it.name; const sm = document.createElement('small');
+    sm.textContent = ok ? (i === cur ? 'Wearing' : it.cost ? 'Owned' : 'Free') : fmt(it.cost) + ' coins · Shop';
+    b.append(s, n, sm); b.addEventListener('click', () => { if (!ok) { shopOpen(); setTimeout(() => shopDetail(it), 60); return; } GEAR[sl.k] = i; applyGear(); renderCoats(); }); pk.appendChild(b); });
 }
 const sprayC = [1, 1, 1];
 function sprayTint() { const c = TRT.c; if (!c) return undefined; sprayC[0] = 1 - (1 - c[0]) * 0.7; sprayC[1] = 1 - (1 - c[1]) * 0.7; sprayC[2] = 1 - (1 - c[2]) * 0.7; return sprayC; }
@@ -5272,10 +5318,12 @@ function avMates() {
 // ===== camera height ignores bumps: it follows a wide average of the ground under you, plus your height over it (eased) =====
 function camGy(dt) {
   const sp = Math.hypot(P.vx, P.vz), dx = sp > 1 ? P.vx / sp : 0, dz = sp > 1 ? P.vz / sp : -1; let g = 0, n = 0;
-  for (let t = -3; t <= 3.001; t += 0.5) { const w = 1.15 - Math.abs(t) / 3; for (const sd of [-1, 1]) { g += w * physH(P.x + dx * t - dz * sd, P.z + dz * t + dx * sd); n += w; } }
-  g /= n; const want = P.y - g;
+  for (let t = -3; t <= 3.001; t += 0.5) { const w = 1.15 - Math.abs(t) / 3; for (const sd of [-1, 1]) { g += w * groundH(P.x + dx * t - dz * sd, P.z + dz * t + dx * sd); n += w; } }
+  // kickers: use the height under you (not samples past the lip, which step as they fall off it); in the air it fades out smoothly
+  const kh = P.air ? 0 : kickerH(P.x, P.z); CAM.kH = CAM.kH == null || !P.air ? kh : CAM.kH + (kh - CAM.kH) * Math.min(1, 1.5 * Math.min(0.05, dt || 0.016));
+  g = g / n + CAM.kH; const want = P.y - g;
   if (CAM.cl == null || (state !== 'play' && state !== 'paused') || Math.abs(want - CAM.cl) > 4) CAM.cl = want;
-  CAM.clR = (CAM.clR || 3) + ((P.air ? 40 : P.grind ? 9 : 3) - (CAM.clR || 3)) * Math.min(1, (P.air ? 4 : 8) * Math.min(0.05, dt || 0.016));
+  CAM.clR = (CAM.clR || 3) + ((P.air && P.airT > 0.1 ? 40 : P.grind ? 9 : 3) - (CAM.clR || 3)) * Math.min(1, (P.air && P.airT > 0.1 ? 4 : 8) * Math.min(0.05, dt || 0.016));
   CAM.cl += (want - CAM.cl) * Math.min(1, CAM.clR * Math.min(0.05, dt || 0.016));
   return g + CAM.cl;
 }
@@ -5669,7 +5717,48 @@ const _hm = new THREE.Matrix4(), _hm2 = new THREE.Matrix4(), _hs = hv(), _hp = h
 // Off Piste body space (-Z forward) -> Pow root space (+Z forward), scaled to the Pow body
 function hkPt(v, out) { return out.set(-v.x * HK.S, v.y * HK.S, -v.z * HK.S); }
 
+// ================= yard sale: hard bails throw your poles (and skis) off; they tumble and land in the snow =================
+const YS = { list: [], t: 0 };
+function hkBake(o) {   // a static copy of a (skinned) mesh in its current pose, in world space, centred on itself
+  o.updateWorldMatrix(true, false); const g = o.geometry, pa = g.attributes.position, pos = new Float32Array(pa.count * 3), v = new THREE.Vector3(), box = new THREE.Box3();
+  for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i); if (o.isSkinnedMesh) o.boneTransform(i, v); v.applyMatrix4(o.matrixWorld); pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z; box.expandByPoint(v); }
+  const c = box.getCenter(new THREE.Vector3()); for (let i = 0; i < pa.count; i++) { pos[i * 3] -= c.x; pos[i * 3 + 1] -= c.y; pos[i * 3 + 2] -= c.z; }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  if (g.attributes.uv) geo.setAttribute('uv', g.attributes.uv); if (g.index) geo.setIndex(g.index); for (const gr of g.groups) geo.addGroup(gr.start, gr.count, gr.materialIndex);
+  geo.computeVertexNormals();
+  const mat = Array.isArray(o.material) ? o.material.map((m) => { const q = m.clone(); q.skinning = false; return q; }) : (() => { const q = o.material.clone(); q.skinning = false; return q; })();
+  const m = new THREE.Mesh(geo, mat); m.position.copy(c); m.castShadow = true; return m;
+}
+function hkBakeObj(obj) {   // every mesh under obj, baked and grouped so they fly as one piece
+  const ms = []; obj.traverse((o) => { if (o.isMesh && o.visible && o.geometry && o.geometry.attributes && o.geometry.attributes.position) ms.push(hkBake(o)); });
+  if (!ms.length) return null; const c = new THREE.Vector3(); for (const m of ms) c.add(m.position); c.multiplyScalar(1 / ms.length);
+  const g = new THREE.Group(); g.position.copy(c); for (const m of ms) { m.position.sub(c); g.add(m); } return g;
+}
+function hkYardSale(lv) {
+  if (!HK.ready || !HK.on || !HK.root || !HK.root.visible) return;
+  hkYardClear(); const pv = P.preV || [P.vx, P.vy, P.vz], sp = Math.hypot(pv[0], pv[2]);
+  const add = (m, k) => { const v = new THREE.Vector3(pv[0] * k + (Math.random() - 0.5) * 4, 1 + Math.random() * 2.2 + sp * 0.04, pv[2] * k + (Math.random() - 0.5) * 4);
+    const w = new THREE.Vector3((Math.random() - 0.5) * 18, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 18);
+    scene.add(m); YS.list.push({ m, v, w, len: new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()).length() * 0.5 }); };
+  for (const p of HK.rider.poles) { if (!p.visible) continue; p.updateWorldMatrix(true, true); const c = p.clone(true); p.matrixWorld.decompose(c.position, c.quaternion, c.scale); add(c, 0.75); }
+  if (BOARD) { if (lv >= 2) R.skis.traverse((o) => { if (o.name === 'board' && o.visible) { o.updateWorldMatrix(true, true); const c = o.clone(true); o.matrixWorld.decompose(c.position, c.quaternion, c.scale); add(c, 0.6); } }); YS.lv = lv; return; }
+  if (lv >= 2) { const pr = HK.rider.parts; for (const k of ['SkiL', 'SkiR']) if (pr[k] && pr[k].visible) { const b = hkBakeObj(pr[k]); if (b) add(b, 0.6); } }
+  YS.lv = lv;
+}
+function hkYardClear() { for (const d of YS.list) { scene.remove(d.m); d.m.traverse((o) => { if (o.isMesh && o.geometry && !o.geometry.parameters) o.geometry.dispose(); }); } YS.list.length = 0; YS.lv = 0; }
+function hkYardStep(dt) {   // runs on the game clock from crashStep
+  dt = Math.min(0.05, dt || 0.016);
+  const e = new THREE.Euler(), q = new THREE.Quaternion();
+  for (const d of YS.list) {
+    d.v.y -= 14 * dt; d.m.position.addScaledVector(d.v, dt);
+    q.setFromEuler(e.set(d.w.x * dt, d.w.y * dt, d.w.z * dt)); d.m.quaternion.premultiply(q);
+    const gH = physH(d.m.position.x, d.m.position.z) + 0.03;
+    if (d.m.position.y < gH) { d.m.position.y = gH; if (d.v.y < -2) { d.v.y = -d.v.y * 0.3; d.w.multiplyScalar(0.55); burst(d.m.position.x, gH, d.m.position.z, 8, 0.3); } else d.v.y = 0;
+      const f = Math.exp(-3 * dt); d.v.x *= f; d.v.z *= f; d.w.multiplyScalar(Math.exp(-4 * dt)); }
+  }
+}
 function hkUpdate() {
+  if (YS.lv && !(P.crash > 0)) hkYardClear();
   // until the skinned rider has loaded, show nobody rather than the old rider (falls back to it only if loading fails)
   if (!HK.ready) { if (!HK.failed) R.rider.visible = false; return; }
   const use = HK.on; window.__hkGrab = use;
@@ -5681,7 +5770,8 @@ function hkUpdate() {
   HK.root.visible = use && R.rider.visible && !fp;
   // snowboard: the new rider stands on the board (the board + bindings stay from the base rig), no skis, no poles
   if (use) { R.skis.traverse((o) => { if (o.name === 'board' || o.name === 'bind') o.visible = BOARD; });
-    const pr = HK.rider.parts; if (pr.SkiL) pr.SkiL.visible = !BOARD; if (pr.SkiR) pr.SkiR.visible = !BOARD; for (const p of HK.rider.poles) p.visible = !BOARD; }
+    const pr = HK.rider.parts; if (pr.SkiL) pr.SkiL.visible = !BOARD; if (pr.SkiR) pr.SkiR.visible = !BOARD; for (const p of HK.rider.poles) p.visible = !BOARD;
+    if (YS.lv && P.crash > 0) { for (const p of HK.rider.poles) p.visible = false; if (YS.lv >= 2) { if (BOARD) R.skis.traverse((o) => { if (o.name === 'board' || o.name === 'bind') o.visible = false; }); if (pr.SkiL) pr.SkiL.visible = false; if (pr.SkiR) pr.SkiR.visible = false; } } }
   if (!HK.root.visible) return;
   // place the root where Off Piste's body group is, turned to face +Z the Pow way
   R.body.updateWorldMatrix(true, false);
@@ -5841,22 +5931,21 @@ function hkFitFromLook() {
     pat: { Boot: [8, lk.jacket] } });
 }
 // coat + coat style (locker): the coat picks the jacket/pants/head meshes, the style paints a pattern (and maybe colour shift) on it
-function hkDress(fit, ci, si) {
-  if (ci == null) ci = GEAR.coat | 0; if (si == null) si = GEAR.style | 0;
-  const co = (typeof COATS !== 'undefined' && COATS[ci]) || null, st = (typeof STYLES !== 'undefined' && STYLES[si]) || null;
-  if (co && co.top) { fit.top = co.top; fit.hood = co.hood || 'up'; fit.pants = co.pants || 'regular'; fit.head = co.head || 'helmet'; if (co.gaiter) fit.gaiter = co.gaiter; }
-  if (st && (st.p || st.shift)) {
-    const acc = fit.col.PufferTrim || '#ffd21f', c2 = st.c2 === 'acc' ? acc : (st.c2 || acc), tops = ['Puffer', 'Shell', 'Hoodie'];
-    fit.pat = { ...fit.pat }; fit.shift = {}; fit.col = { ...fit.col };
-    const on = tops.concat(st.pants ? ['Pants'] : [], st.head ? ['Beanie', 'Gaiter'] : []);
-    for (const g of on) { fit.pat[g] = [st.p || 0, c2]; if (st.base) fit.col[g] = st.base; if (st.shift) fit.shift[g] = st.shift; }
-    if (st.base) fit.col.PufferTrim = st.trim || c2;
-  }
+function hkDress(fit, lo) {
+  if (typeof COATS === 'undefined') { fit.gaiter = 'up'; return fit; }
+  const L = hkLo(lo), co = COATS[L[0]], st = STYLES[L[1]], ps = STYLES[L[3]];
+  fit.top = co.top; fit.pants = PANTS[L[2]].v; fit.head = HEADS[L[4]].v; fit.hood = HOODS[L[5]].v;
+  const acc = fit.col.PufferTrim || '#ffd21f'; fit.pat = { ...fit.pat }; fit.shift = { ...(fit.shift || {}) }; fit.col = { ...fit.col };
+  const paint = (s, gs) => { if (!s || !(s.p || s.shift)) return null; const c2 = s.c2 === 'acc' ? acc : (s.c2 || acc);
+    for (const g of gs) { fit.pat[g] = [s.p || 0, c2]; if (s.base) fit.col[g] = s.base; if (s.shift) fit.shift[g] = s.shift; } return c2; };
+  paint(ps, ['Pants']);   // pants style: any pattern, colour shifting too
+  const c2 = paint(st, ['Puffer', 'Shell', 'Hoodie'].concat(st && st.head ? ['Beanie', 'Gaiter'] : []));
+  if (c2 && st.base) fit.col.PufferTrim = st.trim || c2;
   fit.gaiter = 'up';   // no skin showing: the neck gaiter always covers the face
   return fit;
 }
 function hkSyncLook() {
-  const key = LOOK.join(',') + '|' + fitGet('skis') + '|' + fitGet('poles') + '|' + (GEAR.coat | 0) + '|' + (GEAR.style | 0);
+  const key = LOOK.join(',') + '|' + fitGet('skis') + '|' + fitGet('poles') + '|' + hkLo().join(',');
   if (key === HK.lookKey) return; HK.lookKey = key;
   HK.rider.setOutfit(hkFitFromLook());
   const pc = SRGB(hkHex(fitGet('poles')));
@@ -6080,9 +6169,8 @@ function lobbyFitFor(lk, g, cs0) {
   const base = PRESETS.find((p) => p.name === 'All black').fit, c = {};
   LOOK_KEYS.forEach((k, j) => { c[k] = hkHex(lk[j]); });
   const sc = g && Number.isInteger(g[2]) && g[2] >= 0 ? g[2] : (SKI_COLS[(g && g[0]) | 0] || SKI_COLS[0]).c;
-  const cs = Array.isArray(cs0) && cs0.length === 2 ? cs0 : [0, 0];
   return hkDress({ ...base, top: 'puffer', hood: 'down', head: 'helmet', gaiter: 'up', col: { ...base.col, Puffer: c.jacket, PufferTrim: c.accent, Shell: c.jacket, Hoodie: c.jacket, ShellLining: c.accent,
-    Pants: c.pants, Helmet: c.helmet, Beanie: c.helmet, Lens: c.lens, Glove: c.glove, Frame: c.accent, Strap: c.accent, Gaiter: c.jacket, SkiTop: hkHex(sc) }, pat: { Boot: [8, c.jacket] } }, cs[0] | 0, cs[1] | 0);
+    Pants: c.pants, Helmet: c.helmet, Beanie: c.helmet, Lens: c.lens, Glove: c.glove, Frame: c.accent, Strap: c.accent, Gaiter: c.jacket, SkiTop: hkHex(sc) }, pat: { Boot: [8, c.jacket] } }, cs0 || LO_DEF);
 }
 const LB_SLOTS = [[1.75, 0.7], [-1.75, 0.7], [3.4, 1.5], [-3.4, 1.5]];
 function lobbyMates(now) {
@@ -6191,12 +6279,15 @@ function pvHK(it) {
   for (const k in r.bones) { const b = r.bones[k], a = posed || !PV.pose ? src.bones[k] && [src.bones[k].position, src.bones[k].quaternion] : PV.pose[k]; if (a && b) { b.position.copy(a[0]); b.quaternion.copy(a[1]); } }
   r.poles.forEach((p, i) => { const q = posed || !PV.poleP ? src.poles[i] && [src.poles[i].position, src.poles[i].quaternion, src.poles[i].scale, src.poles[i].visible] : PV.poleP[i];
     if (q) { p.position.copy(q[0]); p.quaternion.copy(q[1]); p.scale.copy(q[2]); p.visible = q[3]; } });
-  const oL = LOOK, oS = GEAR.ski, oC = GEAR.skiC, oCo = GEAR.coat, oSt = GEAR.style;
+  const oL = LOOK, oS = GEAR.ski, oC = GEAR.skiC, oLo = hkLo();
   if (it.kind === 'coat') GEAR.coat = COATS.indexOf(it);
   if (it.kind === 'style') GEAR.style = STYLES.indexOf(it);
+  if (it.kind === 'lkpants') GEAR.pants = PANTS.indexOf(it);
+  if (it.kind === 'lkhead') GEAR.head = HEADS.indexOf(it);
+  if (it.kind === 'lkhood') GEAR.hood = HOODS.indexOf(it);
   if (it.kind === 'outfit') LOOK = lookOf(OUTFITS.indexOf(it));
   if (it.kind === 'skis') { GEAR.ski = SKI_COLS.indexOf(it); GEAR.skiC = null; }
-  let fit; try { fit = hkFitFromLook(); } finally { LOOK = oL; GEAR.ski = oS; GEAR.skiC = oC; GEAR.coat = oCo; GEAR.style = oSt; }
+  let fit; try { fit = hkFitFromLook(); } finally { LOOK = oL; GEAR.ski = oS; GEAR.skiC = oC; [GEAR.coat, GEAR.style, GEAR.pants, GEAR.pstyle, GEAR.head, GEAR.hood] = oLo; }
   r.setOutfit(fit);
   const pc = SRGB(hkHex(fitGet('poles'))); for (const p of r.poles) p.children[0].material.color.copy(pc);
 }
@@ -6399,7 +6490,7 @@ function ingest(p){
   else if(Number.isInteger(pres.o) && pres.o>=0 && pres.o<OUTFITS.length && pres.o!==r.outfit){ r.outfit=pres.o; paintOutfit(r.mats,pres.o); { const o=OUTFITS[pres.o], c=new THREE.Color((c0=>0.2126*c0.r+0.7152*c0.g+0.0722*c0.b)(new THREE.Color(o.jacket))>0.12?o.jacket:o.accent); c.lerp(new THREE.Color(0xffffff),0.3); r.col=c.getHex(); } }
   { const b=pres.b===1; if(b!==r.board){ r.board=b; rideVis(r.g,b); } }
   if(typeof pres.adm==='string' && !r.admChecked){ r.admChecked=true; adminCheck('adm:'+p.peer,pres.adm).then(ok=>{ r.admin=ok; renderNetList(); }); }
-  r.lkA=validLook(pres.lk)?pres.lk:null; r.gA=Array.isArray(pres.g)?pres.g.slice(0,4):null; r.cs=Array.isArray(pres.cs)&&pres.cs.length===2?pres.cs.map(v=>v|0):null;
+  r.lkA=validLook(pres.lk)?pres.lk:null; r.gA=Array.isArray(pres.g)?pres.g.slice(0,4):null; r.cs=Array.isArray(pres.cs)&&pres.cs.length>=2?pres.cs.slice(0,6).map(v=>v|0):null;
   r.name=cleanName(pres.n); r.st=pres.st!==0;
   { const lv=LEVELS[pres.lv]?pres.lv:'back'; r.lv=lv; r.jt=+pres.jt||0; roomSync(); }
   r.score=Math.max(0,Math.min(1e9,Number(pres.s)||0));
