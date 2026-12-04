@@ -316,7 +316,9 @@ kbd{border-radius:3px;background:var(--panel2)}
 .lbr.me span{color:var(--acc2)}
 #resLb{margin-top:14px;max-width:520px}
 .chs{display:grid;gap:6px}
-.ch{display:grid;grid-template-columns:22px 1fr;gap:10px;align-items:center;padding:9px 12px;background:var(--panel);border-radius:3px;font:500 15px/1.35 var(--body);color:var(--muted)}
+.ch .chCoin{font:italic 800 17px/1 var(--display);color:#ffd21f;white-space:nowrap}.ch.done .chCoin{color:var(--muted)}
+.grabKeys{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}.grabKeys div{display:flex;align-items:center;gap:8px;font:600 14px var(--body)}.grabKeys kbd{min-width:22px;text-align:center}
+.ch{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;padding:9px 12px;background:var(--panel);border-radius:3px;font:500 15px/1.35 var(--body);color:var(--muted)}
 .ch i{width:16px;height:16px;border:2px solid var(--line);border-radius:50%}
 .ch.done{color:var(--ink)}
 .ch.done i{background:var(--acc);border-color:var(--acc);box-shadow:inset 0 0 0 3px var(--panel)}
@@ -726,6 +728,52 @@ body.lobby .sheet h3{color:var(--lb);font-family:var(--lbFont);font-style:italic
   body.lobby .sheet{top:56px;bottom:10px;right:10px}
 }
 
+/* ===== in-run pause + every sheet: same look as the lobby (navy glass, Barlow italic, yellow) ===== */
+#pause .menu{width:min(380px,100%);padding:calc(26px + env(safe-area-inset-top,0px)) 24px calc(22px + env(safe-area-inset-bottom,0px)) max(24px,env(safe-area-inset-left,0px));gap:14px;background:none;border:0}
+#pause .menu::before{background:rgba(10,15,38,.8);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);clip-path:none}
+#pause .menu::after{display:none}
+body:has(#pause:not([hidden])) .hud-tl{opacity:0}
+#pause .brand{gap:0}
+#pause .mark{font:italic 800 58px/.9 var(--lbFont);color:#fff;text-shadow:none;-webkit-text-fill-color:#fff;background:none}
+#pause .mark::after{content:'';display:block;width:58px;height:5px;margin-top:10px;background:var(--lb);transform:skewX(-14deg)}
+#pause .go{height:68px;padding:0 24px 0 28px;border:0;border-radius:0;background:var(--lb);color:var(--lbInk);clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);box-shadow:none;filter:none;
+  font:italic 800 38px/1 var(--lbFont);text-transform:uppercase;transition:background .12s,transform .12s}
+#pause .go::before,#pause .go::after{display:none}
+#pause .go span{font-size:40px;line-height:.7}
+#pause .go:hover{background:#ffe152;transform:translateY(-2px);box-shadow:none}
+#pause .mlist{gap:6px}
+#pause .mlist .mi{--mc:transparent;display:flex;align-items:center;padding:11px 14px;border:0;border-left:4px solid transparent;border-radius:0;background:rgba(255,255,255,.07);box-shadow:none;clip-path:none;
+  color:#fff;transition:border-color .12s,background .12s}
+#pause .mlist .mi::before,#pause .mlist .mi::after{display:none}
+#pause .mlist .mi span{font:italic 800 22px/1 var(--lbFont);text-transform:uppercase;color:#fff}
+#pause .mlist .mi em{font:600 13px var(--body);color:rgba(255,255,255,.6)}
+#pause .mlist .mi:hover,#pause .mlist .mi:focus-visible{border-left-color:var(--lb);background:rgba(255,255,255,.14);padding-left:14px;outline:none}
+#pause .mlist .mi:hover span,#pause .mlist .mi:focus-visible span{color:#fff}
+#pause .mlist .mi:hover em,#pause .mlist .mi:focus-visible em{color:rgba(255,255,255,.8)}
+#pause .mlist #endBtn,#pause .mlist #menuBtn{background:rgba(255,255,255,.03)}
+#pause .mlist #endBtn span,#pause .mlist #menuBtn span{color:rgba(255,255,255,.72)}
+body:not(.lobby) .sheet{border:0;border-radius:0;clip-path:none;width:min(420px,100%);padding:calc(24px + env(safe-area-inset-top,0px)) 24px 24px max(24px,env(safe-area-inset-left,0px))!important;
+  background:rgba(10,15,38,.86)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+body:not(.lobby) .sheet::before,body:not(.lobby) .sheet::after{display:none}
+.sheet h2{font:italic 800 44px/.9 var(--lbFont)!important;text-transform:uppercase;color:#fff;text-shadow:none!important;background:none;-webkit-text-fill-color:#fff}
+.sheet h2::after{width:58px!important;height:5px!important;background:var(--lb)!important;transform:skewX(-14deg)!important}
+.sheet .back{font:italic 800 18px/1 var(--lbFont);text-transform:uppercase;color:rgba(255,255,255,.65)}
+.sheet .go{border-radius:0;background:var(--lb);color:var(--lbInk);clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);font-family:var(--lbFont);font-style:italic;text-transform:uppercase;box-shadow:none}
+.sheet .go::after{display:none}
+.sheet h3{color:var(--lb);font-family:var(--lbFont);font-style:italic}
+/* mountain cards */
+.sheet .lvls{gap:6px}
+.sheet .lvl{position:relative;grid-template-columns:30px 1fr;padding:12px 14px 13px;border:0;border-left:4px solid transparent;border-radius:0;clip-path:none;background:rgba(255,255,255,.07);color:#fff;cursor:pointer;transition:border-color .12s,background .12s}
+.sheet .lvl b{font:italic 800 24px/1 var(--lbFont);text-transform:uppercase;letter-spacing:.01em}
+.sheet .lvl small{font:500 13px/1.35 var(--body);color:rgba(255,255,255,.66)}
+.sheet .lvl .sign{width:24px;height:24px}
+.sheet .lvl:hover,.sheet .lvl:focus-visible{background:rgba(255,255,255,.14);border-left-color:rgba(255,210,31,.6);outline:none}
+.sheet .lvl[aria-pressed="true"]{background:rgba(255,210,31,.14);border-left-color:var(--lb)}
+.sheet .lvl[aria-pressed="true"] b{color:var(--lb)}
+.sheet .lvl[aria-pressed="true"]::after{content:'Selected';position:absolute;right:12px;top:13px;padding:3px 7px;background:var(--lb);color:var(--lbInk);font:italic 800 13px/1 var(--lbFont);text-transform:uppercase}
+.sheet .ch{clip-path:none;background:rgba(255,255,255,.07);color:rgba(255,255,255,.75)}
+.sheet .ch.done{color:#fff}
+
 /* party box (lobby), friends' name tags in the lobby, squad list while riding */
 .lbParty{position:absolute;right:28px;top:84px;width:280px;display:grid;gap:8px;padding:14px 14px 12px;z-index:4;background:var(--lbGlass);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff}
 .lbpHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -968,7 +1016,7 @@ body:not(.lobby) .lbMate{display:none}
         <dt><kbd>←</kbd><kbd>→</kbd></dt><dd>Carve · spin in air</dd>
         <dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>Tuck, brake · flip in air</dd>
         <dt><kbd>Space</kbd></dt><dd>Hold to crouch, let go to jump</dd>
-        <dt><kbd>Shift</kbd></dt><dd>Grab (hold in air) · tail press on the snow</dd>
+        <dt><kbd>Shift</kbd></dt><dd>Crossed Japan (hold in air) · tail press on the snow</dd><dt><kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> …</dt><dd>Other grabs, list below</dd>
         <dt><kbd>←</kbd><kbd>→</kbd> on a rail</dt><dd>Switch-up</dd>
         <dt><kbd>T</kbd></dt><dd>Push with both poles</dd>
         <dt><kbd>R</kbd></dt><dd>Back to the last checkpoint (gate)</dd>
@@ -980,7 +1028,7 @@ body:not(.lobby) .lbMate{display:none}
       <div class="ctl"><h3>Controller</h3><dl>
         <dt>Left stick</dt><dd>Carve · spin and flip</dd>
         <dt><kbd>A</kbd></dt><dd>Hold to crouch, let go to jump</dd>
-        <dt><kbd>X</kbd> / <kbd>RB</kbd></dt><dd>Grab · tail press on the snow</dd>
+        <dt><kbd>X</kbd></dt><dd>Crossed Japan · tail press on the snow</dd><dt><kbd>LB</kbd> / <kbd>RB</kbd></dt><dd>Mute / Safety grab</dd>
         <dt>Stick on a rail</dt><dd>Flick left or right to switch up</dd>
         <dt><kbd>RT</kbd></dt><dd>Tuck for speed</dd>
         <dt>Right stick</dt><dd>Look around and zoom · click to reset</dd>
@@ -1097,16 +1145,16 @@ let TUCKLOCK=false; try{ TUCKLOCK=localStorage.getItem('off-piste-tucklock')==='
 function syncTuck(){ document.querySelectorAll('.tuckBtn').forEach(b=>b.textContent=TUCKLOCK?'Stays level':'Flips'); }
 document.querySelectorAll('.tuckBtn').forEach(b=>b.addEventListener('click',()=>{ TUCKLOCK=!TUCKLOCK; try{ localStorage.setItem('off-piste-tucklock',TUCKLOCK?'on':'off'); }catch(e){} syncTuck(); }));
 syncTuck();
-let LIGHT='night', WEATHER='snow';
+let LIGHT='sunset', WEATHER='snow';
 var MODE='free', RUNMODE='free', USER_LEVEL='back', COURSE_END=null, SKY_HOLD=null, GENMOD={trees:1,feat:1,boss:null,rocks:1};   // game modes (set up further down)
-try{ const l=localStorage.getItem('off-piste-light'), w=localStorage.getItem('violet-hour-weather'); if(l) LIGHT=l; if(w) WEATHER=w; }catch(e){}
+try{ const l=localStorage.getItem('off-piste-light2'), w=localStorage.getItem('violet-hour-weather'); if(l) LIGHT=l; if(w) WEATHER=w; }catch(e){}
 function syncSky(){
-  if(!LIGHTS[LIGHT]) LIGHT='night'; if(!WEATHERS[WEATHER]) WEATHER='snow';
+  if(!LIGHTS[LIGHT]) LIGHT='sunset'; if(!WEATHERS[WEATHER]) WEATHER='snow';
   PAL=LIGHTS[LIGHT]; document.documentElement.dataset.light=LIGHT;
   document.querySelectorAll('.lightBtn').forEach(b=>b.textContent=LIGHTS[LIGHT].name);
   document.querySelectorAll('.weatherBtn').forEach(b=>b.textContent=WEATHERS[WEATHER].name);
   $('timeLbl').textContent='Riding';
-  if(!SKY_HOLD) try{ localStorage.setItem('off-piste-light',LIGHT); localStorage.setItem('violet-hour-weather',WEATHER); }catch(e){}
+  if(!SKY_HOLD) try{ localStorage.setItem('off-piste-light2',LIGHT); localStorage.setItem('violet-hour-weather',WEATHER); }catch(e){}
 }
 const cycle=(obj,cur)=>{ const k=Object.keys(obj); return k[(k.indexOf(cur)+1)%k.length]; };
 document.querySelectorAll('.lightBtn').forEach(b=>b.addEventListener('click',()=>{ LIGHT=cycle(LIGHTS,LIGHT); syncSky(); }));
@@ -1132,9 +1180,9 @@ window.addEventListener('resize', resize); resize();
 
 /* ---------- Palette over the session (golden → violet dusk) ---------- */
 const LIGHTS = {
-  sunset:{ name:'Golden hour', timeLabel:'Light left', elev:[0.12,-0.02], sunI:[1.7,0.9], hemiI:[0.9,0.65], sunAmt:1, stars:[0,0.25], cloud:0.25, exposure:1.05, lamp:[0,0.4],
-    top:[0x2d1b69,0x0d0624], mid:[0xa64aa6,0x3b1c69], hor:[0xffa785,0xb0487f], sun:[0xffd59c,0xff6a7c], fog:[0xc786b8,0x4a2b77], hSky:[0xa98ce2,0x6650b5],
-    hGnd:[0x45336f,0x1c133e], sunL:[0xffb894,0xff7f95], mFar:[0x9c5c9f,0x492a6f], mNear:[0x5b3482,0x22133d] },
+  sunset:{ name:'Golden hour', timeLabel:'Light left', elev:[0.13,0.07], sunI:[1.9,1.5], hemiI:[0.85,0.75], sunAmt:1, stars:[0,0], cloud:0.25, exposure:1.05, lamp:[0,0.1],
+    top:[0x35588f,0x2c4378], mid:[0xd9a575,0xd08a62], hor:[0xffd28e,0xffb676], sun:[0xffe3a6,0xffc785], fog:[0xeec9a0,0xe4b08c], hSky:[0xf6d2a8,0xeebc94],
+    hGnd:[0x6b5c78,0x5a4a6c], sunL:[0xffcb8c,0xffb577], mFar:[0xc39a8c,0xb08482], mNear:[0x87697a,0x76596f] },
   day:{ name:'Bluebird', timeLabel:'Time left', elev:[0.5,0.5], sunI:[2.3,2.3], hemiI:[1.0,1.0], sunAmt:0.7, stars:[0,0], cloud:0.2, exposure:0.95, lamp:[0,0],
     top:[0x1f5fc4,0x1f5fc4], mid:[0x5b98e6,0x5b98e6], hor:[0xd6e6f7,0xd6e6f7], sun:[0xfff6e2,0xfff6e2], fog:[0xcfe0f2,0xcfe0f2], hSky:[0xbcd6ff,0xbcd6ff],
     hGnd:[0x7d8cab,0x7d8cab], sunL:[0xfff4e8,0xfff4e8], mFar:[0xa8bedf,0xa8bedf], mNear:[0x7891bb,0x7891bb] },
@@ -1743,7 +1791,7 @@ function genChunk(z0,z1){
     const R=wrand(3.5,6.5), p={type:'pillow',x,z,R,R2:R*R,H:wrand(0.8,1.9),key:Math.floor(z/16)};
     if(!buckets.has(p.key)) buckets.set(p.key,[]); buckets.get(p.key).push(p); objs.push(p);
   }
-  const nT = LEVEL==='everest' ? 0 : Math.round((LEVEL==='glades' ? 46 : LEVEL==='alpine' ? 34 : LEVEL==='creek' ? 44 : LEVEL==='spines' ? 6 : 26)*GENMOD.trees), open = LEVEL==='park'||LEVEL==='mega' ? 27 : LEVEL==='alpine' ? 24 : LEVEL==='creek' ? 12 : LEVEL==='cattrack' ? 18 : LEVEL==='pipe' ? 19 : 13, keep = LEVEL==='glades' ? 0.62 : 0.16;
+  const nT = LEVEL==='everest' ? 0 : Math.round((LEVEL==='glades' ? 46 : LEVEL==='alpine' ? 34 : LEVEL==='creek' ? 44 : LEVEL==='spines' ? 6 : 26)*GENMOD.trees*0.6), open = LEVEL==='park'||LEVEL==='mega' ? 27 : LEVEL==='alpine' ? 24 : LEVEL==='creek' ? 12 : LEVEL==='cattrack' ? 18 : LEVEL==='pipe' ? 19 : 13, keep = LEVEL==='glades' ? 0.62 : 0.16;
   for(let i=0;i<nT;i++){
     const z=wrand(z1,z0), dx=wrand(-58,58)*(LEVEL==='alpine'||LEVEL==='back'?1.3:1);
     if(Math.abs(dx)<open && (LEVEL==='park'||LEVEL==='mega'||LEVEL==='pipe'||WR()>keep)) continue;
@@ -2428,7 +2476,7 @@ function pollPad(){
   let x=dz(p.axes[0]||0), y=-dz(p.axes[1]||0);
   if(b(14)) x=-1; if(b(15)) x=1; if(b(12)) y=1; if(b(13)) y=-1;
   const rt=p.buttons[7]?p.buttons[7].value:0, lt=p.buttons[6]?p.buttons[6].value:0;
-  PAD={x,y,a:b(0),grab:b(2)||b(5)||b(4),push:b(1),start:b(9),rt,rx:dz(p.axes[2]||0),ry:dz(p.axes[3]||0),rs:b(11),yb:b(3),lt};
+  PAD={x,y,a:b(0),grab:b(2)||b(5)||b(4),gX:b(2),gLB:b(4),gRB:b(5),push:b(1),start:b(9),rt,rx:dz(p.axes[2]||0),ry:dz(p.axes[3]||0),rs:b(11),yb:b(3),lt};
 }
 function readInput(){
   const ax=(n,p)=>(p.some(k=>keys.has(k))?1:0)-(n.some(k=>keys.has(k))?1:0);
@@ -2437,7 +2485,7 @@ function readInput(){
   IN.x=clamp(x,-1,1); IN.y=clamp(y,-1,1);
   IN.jump=keys.has('Space')||(PAD&&PAD.a)||tJump;
   IN.stop=false;   // hockey stop switched off for now (was R / LT / STOP)
-  IN.grab=keys.has('ShiftLeft')||keys.has('ShiftRight')||keys.has('KeyJ')||keys.has('KeyK')||(PAD&&PAD.grab)||tGrab;
+  IN.grabWant=grabKeyName(); IN.grab=!!IN.grabWant;
   if(PAD){
     if(PAD.a && !padPrev.a){ if(CAR.open){} else if(state==='title'||state==='results') goPrimary(); else if(state==='paused') resume(); }
     if(PAD.start && !padPrev.start){ if(state==='play') pause(); else if(state==='paused') resume(); else startRun(); }
@@ -2936,7 +2984,7 @@ function airStep(dt){
   }
   { const a=Math.min(1,dt*7); P.spinRateV=(P.spinRateV||0)+(P.spinRate-(P.spinRateV||0))*a; P.flipRateV=(P.flipRateV||0)+(P.flipRate-(P.flipRateV||0))*a; }
   P.spin+=P.spinRate*dt; P.flip+=P.flipRate*dt; P.spinMax=Math.max(P.spinMax||0,Math.abs(P.spin));
-  if(IN.grab){ if(!P.grabName) P.grabName=GRABS[Math.floor(Math.random()*GRABS.length)]; P.grab=Math.min(1,P.grab+dt*4.2*(1.15-P.grab)); if(P.grab>0.7) P.grabT+=dt; }
+  if(IN.grab){ if(!P.grabName||(IN.grabWant&&IN.grabWant!==P.grabName&&P.grab<0.2)) P.grabName=IN.grabWant||'Crossed Japan'; P.grab=Math.min(1,P.grab+dt*4.2*(1.15-P.grab)); if(P.grab>0.7) P.grabT+=dt; }
   else P.grab=Math.max(0,P.grab-dt*4.5*(0.25+P.grab));
   const d=Math.exp(-0.05*dt); P.vx*=d; P.vz*=d; P.vy-=G*dt;
   P.x+=P.vx*dt; P.z+=P.vz*dt; P.y+=P.vy*dt; bounds();
@@ -3219,7 +3267,7 @@ const TUT_ALL=[
   {t:'Push', ski:1, h:()=>tk('Tap <kbd>T</kbd> to double-pole for speed','Tap <kbd>B</kbd> to double-pole for speed','Tap <b>PUSH</b> to double-pole for speed'), need:2, test:()=>TUT.pushed?(TUT.pushed=0,1):0},
   {t:'Tuck', board:1, h:()=>tk('Hold <kbd>↑</kbd> to tuck and pick up speed','Hold <kbd>RT</kbd> to tuck and pick up speed','Push your thumb <b>up</b> to tuck'), need:1, test:dt=>P.tuck>0.5?dt:0},
   {t:'Jump', h:()=>tk('Hold <kbd>Space</kbd> to crouch, let go to pop','Hold <kbd>A</kbd> to crouch, let go to pop','Hold <b>JUMP</b> to crouch, let go to pop'), need:2, test:()=>TUT.popped?(TUT.popped=0,1):0},
-  {t:'Tricks', h:()=>tk('In the air: <kbd>←</kbd> <kbd>→</kbd> spin, <kbd>↑</kbd> <kbd>↓</kbd> flip, hold <kbd>Shift</kbd> to grab','In the air: <b>stick</b> to spin and flip, hold <kbd>X</kbd> to grab','In the air: <b>drag</b> to spin and flip, hold <b>GRAB</b>'),
+  {t:'Tricks', h:()=>tk('In the air: <kbd>←</kbd> <kbd>→</kbd> spin, <kbd>↑</kbd> <kbd>↓</kbd> flip, hold <kbd>Shift</kbd> to grab (J K L U H for more)','In the air: <b>stick</b> to spin and flip, hold <kbd>X</kbd> to grab','In the air: <b>drag</b> to spin and flip, hold <b>GRAB</b>'),
     need:1, max:45, test:()=>(P.air && (P.grab>0.5 || Math.abs(P.spin)>2.4 || Math.abs(P.flip)>2))?1:0},
   {t:'Bail out', h:()=>tk('Lost or stuck? <kbd>R</kbd> puts you back at the last gate. <kbd>Esc</kbd> pauses.','Bail and you restart at the last gate. <kbd>Start</kbd> pauses.','Bail and you restart at the last gate. <b>II</b> pauses.'), need:5, test:dt=>dt},
   {t:'You’re set', h:()=>'Find some powder, hit the kickers and chain tricks for a bigger multiplier.', need:3.2, test:dt=>dt, last:1}];
@@ -3519,9 +3567,9 @@ const CHALLENGES=[
 ];
 const CH_DONE=new Set(); try{ for(const id of JSON.parse(localStorage.getItem('op-ch')||'[]')) if(CHALLENGES.some(c=>c.id===id)) CH_DONE.add(id); }catch(e){}
 function chDone(id){ if(CH_DONE.has(id)) return; const c=CHALLENGES.find(x=>x.id===id); if(!c) return;
-  CH_DONE.add(id); try{ localStorage.setItem('op-ch',JSON.stringify([...CH_DONE])); }catch(e){}
+  CH_DONE.add(id); try{ localStorage.setItem('op-ch',JSON.stringify([...CH_DONE])); }catch(e){} const paid=chPay(id);
   const fresh=allGear().filter(it=>gearOk(it) && !it._ok); for(const it of allGear()) it._ok=gearOk(it);
-  $('chTxt').textContent=c.name+(fresh.length?' · unlocked '+fresh.map(it=>it.name+(it.kind?' '+it.kind:'')).join(', '):'');
+  $('chTxt').textContent=c.name+(paid?' · +'+fmt(paid)+' coins':'')+(fresh.length?' · unlocked '+fresh.map(it=>it.name+(it.kind?' '+it.kind:'')).join(', '):'');
   restart($('chToast'),'show');
   renderChallenges(); }
 
@@ -4251,7 +4299,7 @@ function pvInit(){ if(PV.scene) return; PV.scene=new THREE.Scene(); PV.cam=new T
   const d2=new THREE.DirectionalLight(0xcfe2ff,0.6); d2.position.set(3,2,4); PV.scene.add(d2);
   PV.rt=new THREE.WebGLRenderTarget(PVW,PVH); PV.rt.texture.encoding=THREE.sRGBEncoding; PV.buf=new Uint8Array(PVW*PVH*4);
   PV.cv=document.createElement('canvas'); PV.cv.width=PVW; PV.cv.height=PVH; PV.cache=new Map(); }
-function pvRider(){ if(PV.g) return; setFPVis(false); const g=R.rider.clone(true), list=[]; g.traverse(o=>list.push(o)); setFPVis(CAM.fp && state!=='title');
+function pvRider(){ if(PV.g) return; if(pvRiderHK()) return; setFPVis(false); const g=R.rider.clone(true), list=[]; g.traverse(o=>list.push(o)); setFPVis(CAM.fp && state!=='title');
   const mats={}; for(const k in R.SLOTS) mats[k]=R.SLOTS[k].clone(); const swap=m=>{ for(const k in R.SLOTS) if(m===R.SLOTS[k]) return mats[k]; return m; };
   g.traverse(o=>{ if(o.isMesh){ o.material=Array.isArray(o.material)?o.material.map(swap):swap(o.material); o.castShadow=false; } });
   g.position.set(0,0,0); g.rotation.set(0,0,0); g.visible=true; PV.scene.add(g); PV.g=g; PV.mats=mats;
@@ -4266,12 +4314,13 @@ function pvShot(it){ pvInit(); const key=pvKey(it); if(PV.cache.has(key)) return
   let view='body';
   if(it.kind==='outfit') paintOutfit(PV.mats,OUTFITS.indexOf(it));
   else if(it.kind==='skis'){ paintSki(PV.mats,SKI_COLS.indexOf(it),null,GEAR.poleC); view='skis'; }
-  else if(it.kind==='back'){ accFill(PV.ab,'back',it.name,ACC.dims); view='back'; }
-  else if(it.kind==='hat'){ accFill(PV.ah,'hat',it.name,ACC.dims); view='head'; }
+  else if(it.kind==='back'){ accFill(PV.ab,'back',it.name,PV.hk?HK.accD:ACC.dims); view='back'; }
+  else if(it.kind==='hat'){ accFill(PV.ah,'hat',it.name,PV.hk?HK.accD:ACC.dims); view='head'; }
   else if(it.kind==='trail') view='trail';
+  if(PV.hk) pvHK(it);
   PV.g.updateMatrixWorld(true); if(PV.cloth) bendAll(PV.cloth);
   const tp=new THREE.Vector3(), hp=new THREE.Vector3(); PV.torso.getWorldPosition(tp); PV.head.getWorldPosition(hp);
-  const fw=new THREE.Vector3(0,0,-1).transformDirection(PV.torso.matrixWorld); fw.y=0; if(fw.lengthSq()<1e-4) fw.set(0,0,-1); fw.normalize();
+  const fw=PV.hk?new THREE.Vector3(0,0,1):new THREE.Vector3(0,0,-1).transformDirection(PV.torso.matrixWorld); fw.y=0; if(fw.lengthSq()<1e-4) fw.set(0,0,-1); fw.normalize();
   const bb=new THREE.Box3(); PV.g.traverse(o=>{ if(o.isMesh && o.visible && o.parent!==PV.ab && o.parent!==PV.ah && o.name!=='pole') bb.expandByObject(o); }); const bc=bb.getCenter(new THREE.Vector3()), bh=bb.max.y-bb.min.y;
   const fit=(h)=>h*0.5/Math.tan(PV.cam.fov*Math.PI/360)*1.22;
   const orbit=(ang,el,dist,tgt)=>{ const d=fw.clone().applyAxisAngle(new THREE.Vector3(0,1,0),ang); PV.cam.position.copy(tgt).addScaledVector(d,dist*Math.cos(el)); PV.cam.position.y+=dist*Math.sin(el); PV.cam.lookAt(tgt); };
@@ -4420,8 +4469,8 @@ function renderModes(){ const box=$('modeList'); if(!box) return; box.textConten
   const rb=$('raceBtn'); rb.disabled=!NET.room; $('raceNote').textContent=NET.room?'Everyone in your room gets an invite. Then it\'s you, them and an avalanche, down to the rescue hut.':'Join a multiplayer room first, then race everyone in it down the avalanche course to the rescue hut.';
   lbWatch(); lbRenderAll(); }
 function renderChallenges(){ const box=$('chList'); if(!box) return; box.textContent='';
-  for(const c of CHALLENGES){ const d=document.createElement('div'); d.className='ch'+(CH_DONE.has(c.id)?' done':''); d.innerHTML='<i aria-hidden="true"></i><span></span>'; d.querySelector('span').textContent=c.name; box.appendChild(d); }
-  $('chNote').textContent=CH_DONE.size+' of '+CHALLENGES.length+' done. Each one unlocks more gear in your locker.';
+  for(const c of CHALLENGES){ const d=document.createElement('div'); d.className='ch'+(CH_DONE.has(c.id)?' done':''); d.innerHTML='<i aria-hidden="true"></i><span></span>'; d.querySelector('span').textContent=c.name; const cc=document.createElement('em'); cc.className='chCoin'; cc.textContent=(CH_DONE.has(c.id)?'✓ ':'+')+fmt(chCoins(c.id)); d.appendChild(cc); box.appendChild(d); }
+  $('chNote').textContent=CH_DONE.size+' of '+CHALLENGES.length+' done. Each one pays coins and unlocks more gear in your locker.';
   document.querySelectorAll('.chSum').forEach(e=>e.textContent=CH_DONE.size+' / '+CHALLENGES.length); renderLocker(); }
 function renderLocker(){ const box=$('lockerList'); if(!box) return; box.textContent='';
   const sec=(title,list,cur,swatch,pick)=>{ const h=document.createElement('h3'); h.textContent=title; box.appendChild(h); const g=document.createElement('div'); g.className='gear'; box.appendChild(g);
@@ -4496,7 +4545,7 @@ $('phRider').addEventListener('click',()=>{ PHO.hide=!PHO.hide; $('phRider').tex
   bar.innerHTML = '<div class="lbLogo">Off <span>Piste</span></div><nav class="lbTabs" aria-label="Lobby"><kbd class="lbKey">Q</kbd>' +
     TABS.map((t) => '<button type="button" class="lbTab" data-tab="' + t[0] + '">' + t[1] + '</button>').join('') +
     '<kbd class="lbKey">E</kbd></nav><div class="lbCoins"><i aria-hidden="true"></i><b class="coinSum">0 coins</b></div>';
-  T.prepend(bar);
+  T.prepend(bar); try { coinSync(); } catch (e) {}
   const play = document.createElement('div'); play.className = 'lbPlay';
   const side = document.createElement('div'); side.className = 'lbSide';
   const pick = (q) => menu.querySelector(q);
@@ -4766,6 +4815,32 @@ document.querySelectorAll('.camHtBtn').forEach((b) => b.addEventListener('click'
 hkCamSync();
 const HQ = { X: new THREE.Vector3(1, 0, 0), Y: new THREE.Vector3(0, 1, 0), Z: new THREE.Vector3(0, 0, 1),
   a: new THREE.Quaternion(), b: new THREE.Quaternion(), c: new THREE.Quaternion(), d: new THREE.Quaternion() };
+// ===== grabs on their own keys: Shift is the crossed Japan (the big one), the rest each get a free key =====
+const GRAB_KEYS = [['ShiftLeft', 'Crossed Japan'], ['ShiftRight', 'Crossed Japan'], ['KeyJ', 'Mute'], ['KeyK', 'Japan'], ['KeyL', 'Safety'], ['KeyU', 'Indy'],
+  ['KeyH', 'Tail'], ['KeyY', 'Stalefish'], ['KeyN', 'Nose'], ['KeyB', 'Blunt'], ['KeyF', 'Octo'], ['KeyX', 'Truck driver'], ['KeyZ', 'Critical'], ['Comma', 'Seatbelt']];
+function grabKeyName() {
+  for (const [k, n] of GRAB_KEYS) if (keys.has(k)) return n;
+  if (PAD) { if (PAD.gX) return 'Crossed Japan'; if (PAD.gLB) return 'Mute'; if (PAD.gRB) return 'Safety'; }
+  return tGrab ? 'Crossed Japan' : null;
+}
+(function () {   // grab list in the How to play sheet
+  const dl = document.querySelector('#sheetHelp dl'); if (!dl) return;
+  const h = document.createElement('h3'); h.textContent = 'Grabs (hold in the air)';
+  const g = document.createElement('div'); g.className = 'grabKeys';
+  const nice = { ShiftLeft: 'Shift', Comma: ',' };
+  for (const [k, n] of GRAB_KEYS) { if (k === 'ShiftRight') continue; const r = document.createElement('div'); const kb = document.createElement('kbd'); kb.textContent = nice[k] || k.replace('Key', ''); const sp = document.createElement('span'); sp.textContent = n; r.append(kb, sp); g.appendChild(r); }
+  dl.after(h, g);
+})();
+// ===== challenges pay coins =====
+const CH_COINS = { cork7: 600, dbl: 600, s1080: 600, c10k: 600, hut: 600, race: 600, gates10: 600, misty: 300, rodeo: 300, sw540: 300, x5: 300, rails3: 300, air3: 300, spd90: 300 };
+function chCoins(id) { return CH_COINS[id] || 150; }
+const CH_PAID = new Set(); try { for (const id of JSON.parse(localStorage.getItem('op-ch-paid') || '[]')) CH_PAID.add(id); } catch (e) {}
+function chPay(id) { if (CH_PAID.has(id)) return 0; CH_PAID.add(id); try { localStorage.setItem('op-ch-paid', JSON.stringify([...CH_PAID])); } catch (e) {}
+  const n = chCoins(id); STORE.coins += n; coinSave(); coinSync(); return n; }
+// challenges you'd already done before they paid: cash them in once
+setTimeout(() => { let n = 0; for (const id of CH_DONE) n += chPay(id);
+  if (n) { $('chTxt').textContent = 'Challenge rewards · +' + fmt(n) + ' coins'; restart($('chToast'), 'show'); }
+  renderChallenges(); }, 1500);
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
   '#3b5bdb', '#2f9bd6', '#5fd3c6', '#2f7a5a', '#5d7a3e', '#a7c957', '#e9d758', '#c8a27a', '#8a5a3c', '#5b3a2e'];
@@ -5281,6 +5356,7 @@ function hkInit(g) {
   HK.S = (l.thigh + l.shin + 0.115) / (0.45 + 0.43 + 0.24);
   HK.ready = true; HK.wasOn = null;
   HK.fit = -1; hkSyncLook(); hkTag();
+  try { hkAccInit(); } catch (e) { console.warn('[rider] cosmetics init failed', e); }
   console.log('[rider] rider ready, scale', HK.S.toFixed(3), l);
 }
 // copies of the rider (multiplayer riders, ghost run, shop preview) clone the old rig: keep its hidden meshes visible in the copy
@@ -5490,6 +5566,75 @@ function lobbyMates(now) {
   });
 }
 function lobbyHideTags() { if (LOBBY.mates) for (const m of LOBBY.mates.values()) m.tag.hidden = true; }
+
+// ================= shop cosmetics on the skinned rider =================
+// Back bling rides the chest bone, headwear the head bone. Each part is built in "body space" (the old rider's frame:
+// -Z forward, +Z is your back) using sizes measured off this model, then carried by the bone's motion since the rest pose.
+const HK_F = new THREE.Matrix4().makeRotationY(Math.PI);
+function hkAccInit() {
+  const b = HK.rider.bones; HK.root.updateMatrixWorld(true);
+  const rootInv = HK.root.matrixWorld.clone().invert(), toBody = new THREE.Matrix4().multiplyMatrices(HK_F, rootInv);
+  const rel = (bn) => new THREE.Matrix4().multiplyMatrices(rootInv, bn.matrixWorld);
+  HK.accO = { back: rel(b.chest).invert().multiply(HK_F), hat: rel(b.head).invert().multiply(HK_F) };
+  const bp = (bn) => bn.getWorldPosition(new THREE.Vector3()).applyMatrix4(toBody);
+  const hp = bp(b.hips), np = bp(b.neck), hd = bp(b.head);
+  const backZ = [], torso = new THREE.Box3(), head = new THREE.Box3(), v = new THREE.Vector3(), M = new THREE.Matrix4(), poles = new Set();
+  for (const p of HK.rider.poles) p.traverse((o) => poles.add(o));
+  HK.root.traverseVisible((o) => {
+    if (!o.isMesh || poles.has(o) || !o.geometry || !o.geometry.attributes.position) return;
+    M.multiplyMatrices(toBody, o.matrixWorld); const pa = o.geometry.attributes.position, step = pa.count > 40000 ? 3 : 1;
+    for (let i = 0; i < pa.count; i += step) {
+      v.fromBufferAttribute(pa, i); if (o.isSkinnedMesh) o.boneTransform(i, v); v.applyMatrix4(M);
+      if (v.y > hp.y + 0.06 && v.y < np.y && Math.abs(v.x) < 0.2) { torso.expandByPoint(v); if (v.y > hp.y + 0.12 && v.y < np.y - 0.14 && Math.abs(v.x) < 0.1) backZ.push(v.z); }
+      if (v.y > np.y + 0.02 && Math.hypot(v.x - hd.x, v.z - hd.z) < 0.2) head.expandByPoint(v);
+    }
+  });
+  if (torso.isEmpty()) torso.set(new THREE.Vector3(-0.15, hp.y, -0.1), new THREE.Vector3(0.15, np.y, 0.1));
+  if (head.isEmpty()) head.set(hd.clone().add(new THREE.Vector3(-0.12, -0.05, -0.12)), hd.clone().add(new THREE.Vector3(0.12, 0.25, 0.12)));
+  // back surface: the mid-back of the jacket (not the hood bunched at the neck), a little in so straps sit on it
+  if (backZ.length > 20) { backZ.sort((p, q) => p - q); torso.max.z = backZ[Math.floor(backZ.length * 0.97)] - 0.01; }
+  HK.accD = { torso, head };
+}
+function hkAccSync() {
+  if (typeof ACC === 'undefined' || !ACC || !HK.ready || !HK.accO) return;
+  const use = HK.on && !BOARD;
+  if (use) { if (ACC.back) ACC.back.visible = false; if (ACC.hat) ACC.hat.visible = false; }
+  if (!ACC.hb) { ACC.hb = accGroup(); ACC.hh = accGroup(); }
+  const w = accWorn(), key = w[0] + ',' + w[1];
+  if (ACC.hkKey !== key) { ACC.hkKey = key; accClear(ACC.hb); accClear(ACC.hh);
+    if (w[0]) accFill(ACC.hb, 'back', BACKS[w[0]].name, HK.accD); if (w[1]) accFill(ACC.hh, 'hat', HATS[w[1]].name, HK.accD); }
+  const par = HK.root.parent, vis = use && HK.root.visible && !!par;
+  for (const [g, bn, O] of [[ACC.hb, HK.rider.bones.chest, HK.accO.back], [ACC.hh, HK.rider.bones.head, HK.accO.hat]]) {
+    g.visible = vis && g.children.length > 0; if (!g.visible) continue;
+    if (g.parent !== par) par.add(g);
+    bn.updateWorldMatrix(true, false); g.matrix.multiplyMatrices(bn.matrixWorld, O); g.matrixWorldNeedsUpdate = true;
+  }
+}
+{ const _as = accSync; accSync = function () { _as(); hkAccSync(); }; }
+// shop / locker previews: a copy of the skinned rider standing the way you are, wearing the item
+function pvRiderHK() {
+  if (!HK.ready || !HK.src || !HK.accO) return false;
+  const r = new HKRider({ scene: hkClone(HK.src) });
+  r.root.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; } });
+  PV.hk = r; PV.g = r.root; PV.scene.add(r.root);
+  PV.mats = {}; for (const k in R.SLOTS) PV.mats[k] = R.SLOTS[k].clone();
+  PV.torso = r.bones.chest; PV.head = r.bones.head; PV.cloth = null;
+  PV.ab = new THREE.Group(); PV.ah = new THREE.Group();
+  for (const [g, bn, O] of [[PV.ab, r.bones.chest, HK.accO.back], [PV.ah, r.bones.head, HK.accO.hat]]) { g.matrixAutoUpdate = false; g.matrix.copy(O); bn.add(g); }
+  return true;
+}
+function pvHK(it) {
+  const r = PV.hk, src = HK.rider;
+  // pose: copy the menu rider's bones (relaxed standing stance), poles too
+  for (const k in r.bones) { const a = src.bones[k], b = r.bones[k]; if (a && b) { b.position.copy(a.position); b.quaternion.copy(a.quaternion); } }
+  r.poles.forEach((p, i) => { const q = src.poles[i]; if (q) { p.position.copy(q.position); p.quaternion.copy(q.quaternion); p.scale.copy(q.scale); p.visible = q.visible; } });
+  const oL = LOOK, oS = GEAR.ski, oC = GEAR.skiC;
+  if (it.kind === 'outfit') LOOK = lookOf(OUTFITS.indexOf(it));
+  if (it.kind === 'skis') { GEAR.ski = SKI_COLS.indexOf(it); GEAR.skiC = null; }
+  let fit; try { fit = hkFitFromLook(); } finally { LOOK = oL; GEAR.ski = oS; GEAR.skiC = oC; }
+  r.setOutfit(fit);
+  const pc = SRGB(hkHex(fitGet('poles'))); for (const p of r.poles) p.children[0].material.color.copy(pc);
+}
 
 /* ---------- Main loop ---------- */
 resetWorld();
