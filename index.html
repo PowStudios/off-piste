@@ -4333,6 +4333,8 @@ $('phSave').addEventListener('click',photoSave);
 $('phRider').addEventListener('click',()=>{ PHO.hide=!PHO.hide; $('phRider').textContent=PHO.hide?'Show rider':'Hide rider'; });
 
 
+// grabs the way real skiers do them: skis stay near parallel (a little tip splay at most), no legs-through-legs X
+for (const k in GRABDEF) { const g = GRABDEF[k]; g.cross = clamp(g.cross, -0.14, 0.14); g.roll = clamp(g.roll, -0.35, 0.35); if (g.twMax) g.twMax = 1.2; }
 // camera angle / height settings (Settings sheet)
 const HKCAM = { ang: [[0.14, 'Normal'], [0.32, 'High'], [0.5, 'Very high'], [0.0, 'Low']], ht: [[0, 'Normal'], [0.4, 'High'], [0.8, 'Very high'], [-0.3, 'Low']], a: 0, h: 0 };
 try { HKCAM.a = +localStorage.getItem('hk-camang') || 0; HKCAM.h = +localStorage.getItem('hk-camht') || 0; } catch (e) {}
@@ -4739,6 +4741,9 @@ function hkUpdate() {
     if (air) { const fl = (1 - ge) * Math.min(1, P.airT / 0.7) * (1 - Math.min(1, Math.abs(P.flipRateV || 0) / 4));
       f.q.multiply(_hqq.setFromAxisAngle(_hp.set(1, 0, 0), fl * (0.07 + 0.03 * Math.sin(now * 2.4 + i * 1.9)))); }
   }
+  // legs never cross: the feet always stay at least a stance-width apart (a grab pulls the ski up, it can't drag it across your other leg)
+  { const fl = HKP.feet.L, fr = HKP.feet.R, gap = fl.x - fr.x, min = 0.21;
+    if (gap < min) { const d = (min - gap) / 2; fl.x += d; fr.x -= d; if (HK.fd) { HK.fd.L.x += d; HK.fd.R.x -= d; } } }
   // hands and poles
   HK.pd = HK.pd || { L: hv(0, -0.7, -0.7), R: hv(0, -0.7, -0.7) }; HK.pv = HK.pv || { L: hv(), R: hv() };
   const pTgt = _hpt || (_hpt = hv());
@@ -4816,7 +4821,7 @@ function hkUpdate() {
     const wrist = g.gp.clone().addScaledVector(g.out, 0.035); wrist.y += 0.07;
     const err = hv().subVectors(hp, wrist);
     if (g.ge > 0.35) HK.cr = Math.max(0, Math.min(0.42, (HK.cr || 0) + (err.length() - 0.04) * dt * 4));
-    if (g.ge > 0.35) { const fo = HK.fo[grabSki[s]]; fo.addScaledVector(err, Math.min(1, dt * 12) * g.ge); if (fo.length() > 0.55) fo.setLength(0.55); fo.y = Math.max(-0.02, Math.min(fo.y, HK.fd[grabSki[s]].y + 0.02)); }
+    if (g.ge > 0.35) { const fo = HK.fo[grabSki[s]]; fo.addScaledVector(err, Math.min(1, dt * 12) * g.ge); if (fo.length() > 0.55) fo.setLength(0.55); fo.x = Math.max(-0.06, Math.min(0.06, fo.x)); fo.y = Math.max(-0.02, Math.min(fo.y, HK.fd[grabSki[s]].y + 0.02)); }
   }
 }
 
