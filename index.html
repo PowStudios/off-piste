@@ -6723,7 +6723,8 @@ HKRider.prototype.setOutfit = function (fit) {
     HoodUp: hoodUp, HoodDown: !puffer && !hoodUp,
     Pants: fit.pants === 'regular', PantsBaggy: fit.pants !== 'regular',
     GaiterUp: gaiter === 'up', GaiterDown: false, Eyes: false, Eyebrows: false,
-    Body: !hoodUp,   // hood up: no head at all, so no skin shows round the goggles
+    // hood up, or helmet + goggles + gaiter up: the head is fully covered, so drop it (no ears or cheeks poking out)
+    Body: !(hoodUp || (fit.head === 'helmet' && gaiter === 'up')),
     Helmet: fit.head === 'helmet', StrapHelmet: fit.head === 'helmet' && !hoodUp, Beanie: fit.head === 'beanie' && !hoodUp, StrapLow: fit.head !== 'helmet' && !hoodUp,
   };
   for (const k in this.parts) this.parts[k].visible = vis[k] !== undefined ? vis[k] : true;
@@ -6731,7 +6732,7 @@ HKRider.prototype.setOutfit = function (fit) {
     const c = SRGB(fit.col.Gaiter || '#121317');   // no skin anywhere: the face is a balaclava in the gaiter colour
     // solid fabric, no skin texture: a white coat used to tint the face white, which just showed the skin texture
     if (this.skinMat.map) { this.skinMat.map = null; this.skinMat.needsUpdate = true; }
-    const hc = fit.hood === 'up' && fit.top !== 'puffer' ? SRGB(fit.col.Hoodie || '#121317') : c; this.skinMat.color.copy(hc).multiplyScalar(0.85);
+    const hc = fit.hood === 'up' && fit.top !== 'puffer' ? SRGB(fit.col.Hoodie || '#121317') : fit.head === 'beanie' && gaiter === 'up' ? SRGB(fit.col.Beanie || '#121317') : c; this.skinMat.color.copy(hc).multiplyScalar(0.85);
   }
   for (const name in this.mats) {
     const m = this.mats[name];
