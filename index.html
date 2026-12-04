@@ -1631,6 +1631,7 @@ function evColor(x,z,ny,i,A){ if(LEVEL!=='everest') return lvColor(x,z,ny,i,A||t
   A[o]=r; A[o+1]=g; A[o+2]=b; }
 function evInSlot(d,x){ for(const f of EVF) if(f.k!=='cliff' && d>f.d+0.3 && d<f.d+f.w-0.3 && Math.abs(x-center(-d)-f.ox)>f.og+0.3) return f; return null; }
 function center(z){
+  if(LEVEL==='resort') return 0;
   if(LEVEL==='everest') return evC(z);
   if(LEVEL==='pipe'||LEVEL==='mega') return 0;
   if(LEVEL==='creek') return 26*Math.sin(z*0.008)+9*(Math.sin(z*0.022+0.7)-Math.sin(0.7));
@@ -1651,6 +1652,7 @@ function pipeWall(ax){ const d=ax-PIPE_F; if(d<=0) return 0;
   const dm=PIPE_R*0.985; if(d<dm) return PIPE_R-Math.sqrt(PIPE_R*PIPE_R-d*d);
   const top=PIPE_R-Math.sqrt(PIPE_R*PIPE_R-dm*dm), e=d-dm; return top + (e>5 ? (e-5)*(e-5)*0.03 : 0); }
 function baseH(x,z){
+  if(LEVEL==='resort') return rzH(x,z);
   if(LEVEL==='pipe') return z*0.36 + pipeWall(Math.abs(x)) + 0.12*Math.sin(z*0.05);
   if(LEVEL==='everest'){ const c=center(z);
     // broad ridges and gullies running down the face, plus wind-blown rolls
@@ -2032,6 +2034,7 @@ function spawnMega(c){
   spawnRail(-(c*MEGA_C+MEGA_LIP+150),false,-6); spawnRail(-(c*MEGA_C+MEGA_LIP+175),true,6);   // something to hit on the runout
 }
 function genChunk(z0,z1){
+  if(LEVEL==='resort') return;
   if(LEVEL==='mega'){ while(-(megaNext*MEGA_C) > z1-260){ spawnMega(megaNext); megaNext++; } }
   else if(LEVEL==='pipe'){ while(nextGateZ > z1 && !pastEnd(nextGateZ)){ spawnGate(nextGateZ); nextGateZ -= 160; } }
   else {
@@ -2077,6 +2080,7 @@ function genChunk(z0,z1){
 }
 function generateUntil(zt){ while(genZ>zt){ genChunk(genZ, genZ-20); genZ-=20; } }
 function recycle(){
+  if(LEVEL==='resort') return;
   const lim=Math.max(P.z+60, CP.z+45); let dirty=false;
   objs = objs.filter(o=>{
     const far = o.type==='kicker' ? o.z-o.L : o.type==='rail' ? o.zEnd : o.z;
@@ -3524,6 +3528,7 @@ function startRun(){ try{ const ae=document.activeElement; if(ae&&ae.tagName==='
 function pause(){ if(state!=='play') return; state='paused'; show('pause'); $('resumeBtn').focus(); keys.clear(); }
 function resume(){ if(state!=='paused') return; state='play'; show(null); last=performance.now(); }
 function endRun(){
+  if(RUNMODE==='resort'){ rzEndRun(); return; }
   bankCombo(); const runMode=RUNMODE, M=modeEnd(); state='results';
   { const n=coinEarn(runMode), cg=$('coinGain'); if(cg){ cg.hidden=!n; cg.textContent='+'+fmt(n)+' coins · '+fmt(STORE.coins)+' total'; } } show('results'); $('touch').hidden=true; $('hud').hidden=true; hudEls.fade.classList.remove('on');
   $('resEyebrow').textContent=M.eyebrow; $('resModeRow').hidden=!M.row; if(M.row){ $('resModeLbl').textContent=M.row[0]; $('resModeVal').textContent=M.row[1]; }
@@ -3717,6 +3722,7 @@ function buildFinish(z){
 }
 function modeWorld(){
   AV.on=false; AVW.m.visible=false; AVC.forEach(s=>s.visible=false); hutLamp.intensity=0; HUT=null;
+  if(RUNMODE==='resort'){ rzWorld(); rzSkiStart(); return; }
   if(COURSE_END==null) return;
   const z=COURSE_END, hz=z-34, hx=center(hz)+11;
   clears.push({x:hx,w:12,top:hz+16,bot:hz-14});
@@ -3928,11 +3934,13 @@ function modeGate(o){
 
 /* ---------- Mode flow: before / after the world resets, every frame, and at the end ---------- */
 const CD={t:0,last:0};
-function modeHold(){ return CD.t>0 || BA.wait>0 || BA.over>0; }
+function modeHold(){ return CD.t>0 || BA.wait>0 || BA.over>0 || rzHold(); }
 function restoreSky(){ if(SKY_HOLD){ const h=SKY_HOLD; SKY_HOLD=null; LIGHT=h.l; WEATHER=h.w; syncSky(); } }
 function modePre(){
   restoreSky(); ghostHide();
-  RUNMODE = RACE.pending ? 'race' : (window.__modeOv && MODES[window.__modeOv] ? window.__modeOv : MODE); window.__modeOv = null;
+  RUNMODE = RACE.pending ? 'race' : (window.__modeOv && (MODES[window.__modeOv] || window.__modeOv==='resort') ? window.__modeOv : MODE); window.__modeOv = null;
+  if(RUNMODE==='resort'){ LEVEL='resort'; COURSE_END=null; GENMOD.trees=1; GENMOD.feat=1; GENMOD.boss=null; GENMOD.rocks=1; SLOPE=SLOPE0; EV.on=false; return; }
+  RZ.on=false; RZ.ride=null;
   LEVEL = RUNMODE==='race' ? 'back' : (MODES[RUNMODE].level||USER_LEVEL);
   COURSE_END = RUNMODE==='avalanche'||RUNMODE==='race' ? -AV_LEN : null;
   if(RUNMODE==='night'){ SKY_HOLD={l:LIGHT,w:WEATHER}; LIGHT='night'; WEATHER='clear'; syncSky(); }
@@ -3982,6 +3990,7 @@ function modeHudUpdate(){
   el.hidden=!t&&!s; $('mhT').textContent=t; $('mhS').textContent=s; $('mhBar').parentNode.hidden=bar<0; $('mhBar').style.width=(bar*100)+'%'; el.classList.toggle('warn',warn);
 }
 function modeTick(rdt){
+  if(RUNMODE==='resort') rzPlayTick(rdt);
   const hold=modeHold();
   if(CD.t>0){ CD.t = RUNMODE==='race' ? (RACE.at-Date.now())/1000 : CD.t-rdt; const n=Math.ceil(CD.t);
     if(CD.t<=0){ CD.t=0; countShow('GO'); } else if(n!==CD.last){ CD.last=n; countShow(String(n)); } }
@@ -4825,7 +4834,7 @@ $('phRider').addEventListener('click',()=>{ PHO.hide=!PHO.hide; $('phRider').tex
 (function () {
   const T = document.getElementById('title'); if (!T) return;
   const menu = T.querySelector('.menu'); if (!menu) return;
-  const TABS = [['play', 'Play', null], ['locker', 'Locker', 'sheetFit'], ['gear', 'Gear', 'sheetRider'], ['challenges', 'Challenges', 'sheetChallenges'], ['shop', 'Shop', 'shop'], ['settings', 'Settings', 'sheetSettings']];
+  const TABS = [['play', 'Play', null], ['locker', 'Locker', 'sheetFit'], ['gear', 'Gear', 'sheetRider'], ['challenges', 'Challenges', 'sheetChallenges'], ['shop', 'Shop', 'shop'], ['settings', 'Settings', 'sheetSettings'], ['resort', 'Resort', 'resort']];
   const bar = document.createElement('header'); bar.className = 'lbBar';
   bar.innerHTML = '<div class="lbLogo">Off <span>Piste</span></div><nav class="lbTabs" aria-label="Lobby"><kbd class="lbKey">Q</kbd>' +
     TABS.map((t) => '<button type="button" class="lbTab" data-tab="' + t[0] + '">' + t[1] + '</button>').join('') +
@@ -4843,6 +4852,7 @@ $('phRider').addEventListener('click',()=>{ PHO.hide=!PHO.hide; $('phRider').tex
     const t = TABS.find((x) => x[0] === id); if (!t) return;
     closeSheet(true);
     if (t[2] === 'shop') { const b = document.getElementById('shopBtn'); if (b) b.click(); return; }
+    if (t[2] === 'resort') { rzEnter(); return; }
     if (t[2]) openSheet(t[2]);
     setActive(id);
   };
@@ -4850,7 +4860,7 @@ $('phRider').addEventListener('click',()=>{ PHO.hide=!PHO.hide; $('phRider').tex
   window.addEventListener('keydown', (e) => {
     if (T.hidden || e.repeat || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) return;
     if (e.code !== 'KeyQ' && e.code !== 'KeyE') return;
-    const tabs = TABS.filter((t) => t[2] !== 'shop'), i = Math.max(0, tabs.findIndex((t) => t[0] === cur));
+    const tabs = TABS.filter((t) => t[2] !== 'shop' && t[2] !== 'resort'), i = Math.max(0, tabs.findIndex((t) => t[0] === cur));
     go(tabs[(i + (e.code === 'KeyE' ? 1 : tabs.length - 1)) % tabs.length][0]);
   });
   setInterval(() => {
@@ -5070,6 +5080,7 @@ function mbObjs() { const o = [R.rider]; if (typeof HK !== 'undefined' && HK.roo
 function mbRender(rdt) {
   partyBeams();
   if (lobbyDraw(rdt)) return;
+  if (state === 'resort' && rzFrame(rdt)) return;
   R.body.updateWorldMatrix(true, false); MB.cm.copy(R.body.matrixWorld);
   let rate = 0;
   if (MB.has && rdt > 0) { MB.cm.decompose(MB.c, MB.q1, MB.sz3 || (MB.sz3 = new THREE.Vector3())); MB.pm.decompose(MB.T.v || (MB.T.v = new THREE.Vector3()), MB.q0, MB.sz3);
@@ -5366,7 +5377,7 @@ window.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') lkBackHome
 const sprayC = [1, 1, 1];
 function sprayTint() { const c = TRT.c; if (!c) return undefined; sprayC[0] = 1 - (1 - c[0]) * 0.7; sprayC[1] = 1 - (1 - c[1]) * 0.7; sprayC[2] = 1 - (1 - c[2]) * 0.7; return sprayC; }
 // ===== powder depth: the deeper the snow on a map, the deeper your legs sink (less when you're flying), packed on features =====
-const POW_D = { back: 0.24, glades: 0.34, alpine: 0.28, spines: 0.2, creek: 0.26, cattrack: 0.12, everest: 0.14, steep: 0.16, park: 0.03, mega: 0.03, pipe: 0.03 };
+const POW_D = { resort: 0.05, back: 0.24, glades: 0.34, alpine: 0.28, spines: 0.2, creek: 0.26, cattrack: 0.12, everest: 0.14, steep: 0.16, park: 0.03, mega: 0.03, pipe: 0.03 };
 function powSink() {
   const sp = Math.hypot(P.vx, P.vz); let d = (POW_D[LEVEL] != null ? POW_D[LEVEL] : 0.15) * (1 - 0.4 * Math.min(1, sp / 24));
   if (BOARD) d *= 0.8;
@@ -5423,6 +5434,7 @@ function floodPlace(f, k) {
 }
 function floodTick() {
   if (!FLOOD.list.length) return;
+  { const off = LEVEL === 'resort'; if (FLOOD.rzOff !== off) { FLOOD.rzOff = off; for (const f of FLOOD.list) { f.g.visible = f.cone.visible = f.pool.visible = !off; f.k = null; } } if (off) { for (const L of FLOOD.lights) L.intensity = 0; return; } }
   const k0 = Math.max(0, Math.floor((-30 - P.z - 60) / FLOOD.gap) + 1), want = new Set();
   for (let k = k0; k < k0 + FLOOD.n; k++) want.add(k);
   { const sig = LEVEL + ':' + center(-100).toFixed(2) + ':' + groundH(center(-170), -170).toFixed(2); if (FLOOD.sig !== sig) { FLOOD.sig = sig; for (const f of FLOOD.list) f.k = null; } }
@@ -5492,7 +5504,7 @@ function pvSpray(x, it) {
 })();
 // ===== accounts: username + password + email; your progress is saved to the server and follows you to any device =====
 const ACCT = { url: 'https://off-piste-accounts.rhlol.workers.dev', tok: null, user: null, ver: 0, last: '', mode: 'login', busy: false, err: '', msg: '' };
-const ACCT_KEYS = /^(op-gear|op-owned|op-look|op-coins|op-ch|op-ch-paid|op-career|op-back-refund|op-claim|op-everest|op-tut|op-daily-[\w-]{1,40}|violet-hour-best|violet-hour-name|off-piste-outfit)$/;
+const ACCT_KEYS = /^(op-gear|op-owned|op-look|op-coins|op-ch|op-ch-paid|op-career|op-back-refund|op-claim|op-everest|op-tut|op-resort|op-daily-[\w-]{1,40}|violet-hour-best|violet-hour-name|off-piste-outfit)$/;
 try { const a = JSON.parse(localStorage.getItem('op-acct') || 'null'); if (a && a.tok) { ACCT.tok = a.tok; ACCT.user = a.user; ACCT.ver = a.ver | 0; } } catch (e) {}
 function acctStore() { try { if (ACCT.tok) localStorage.setItem('op-acct', JSON.stringify({ tok: ACCT.tok, user: ACCT.user, ver: ACCT.ver })); else localStorage.removeItem('op-acct'); } catch (e) {} }
 function acctSnap() { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (ACCT_KEYS.test(k)) o[k] = localStorage.getItem(k); } } catch (e) {} return o; }
@@ -5507,9 +5519,12 @@ async function acctCall(path, body, keep) {
 function acctSignedOut() { ACCT.tok = null; ACCT.user = null; ACCT.ver = 0; acctStore(); acctChip(); }
 // load the account's save over this device's one, then restart the page so everything reads it fresh
 function acctLoadSave(save, ver) { ACCT.ver = ver | 0; acctStore(); acctApply(save); ACCT.last = JSON.stringify(acctSnap()); try { sessionStorage.setItem('op-acct-sync', '1'); } catch (e) {} location.reload(); }
+// resort cash ticks every second: when that's all that changed, only sync it every 10 minutes (KV writes are limited)
+function acctSig(s) { const c = Object.assign({}, s); if (c['op-resort']) try { const d = JSON.parse(c['op-resort']); delete d.cash; delete d.last; delete d.earned; c['op-resort'] = JSON.stringify(d); } catch (e) {} return JSON.stringify(c); }
 async function acctPush(keep) {
   if (!ACCT.tok) return; const s = acctSnap(), js = JSON.stringify(s); if (js === ACCT.last) return;
-  try { const r = await acctCall('/put', { token: ACCT.tok, save: s }, keep); ACCT.ver = r.ver | 0; ACCT.last = js; acctStore(); }
+  const sig = acctSig(s); if (!keep && sig === ACCT.lastSig && Date.now() - (ACCT.pushT || 0) < 600000) return;
+  try { const r = await acctCall('/put', { token: ACCT.tok, save: s }, keep); ACCT.ver = r.ver | 0; ACCT.last = js; ACCT.lastSig = sig; ACCT.pushT = Date.now(); acctStore(); }
   catch (e) { if (e.status === 401) acctSignedOut(); }
 }
 async function acctBoot() {
@@ -5585,6 +5600,877 @@ function acctRender() {
   box.querySelectorAll('input').forEach((i) => i.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') { const b = box.querySelector('button.go'); if (b) b.click(); } }));
 }
 setTimeout(acctBoot, 400);
+// ===== moving house: when NEW_HOME is set, the old github.io page says where the game lives now and carries your save there =====
+const NEW_HOME = '';   // e.g. 'https://skiing.uk/' once the domain is live
+function moveB64(s) { return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function moveUnB64(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return decodeURIComponent(escape(atob(s))); }
+(function () {
+  // arriving on the new site with a save from the old one
+  const m = /^#import=([A-Za-z0-9_-]{4,200000})$/.exec(location.hash);
+  if (m) {
+    history.replaceState(null, '', location.pathname + location.search);
+    let save = null; try { save = JSON.parse(moveUnB64(m[1])); } catch (e) {}
+    if (save && typeof save === 'object') {
+      const keys = Object.keys(save).filter((k) => ACCT_KEYS.test(k) && typeof save[k] === 'string');
+      if (keys.length && window.confirm('Bring your progress over from the old Off Piste page? This replaces any progress on this device.')) {
+        for (const k of keys) try { localStorage.setItem(k, save[k]); } catch (e) {}
+        location.reload(); return;
+      }
+    }
+  }
+  if (!NEW_HOME || location.hostname !== 'powstudios.github.io') return;
+  // the old page: a full-screen notice with the new link
+  const css = document.createElement('style');
+  css.textContent = '#moved{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:rgba(8,10,22,.92);color:#fff;font-family:var(--lbFont,"Barlow Condensed",sans-serif);text-align:center;padding:24px}' +
+    '#moved h1{font-style:italic;text-transform:uppercase;font-size:clamp(36px,7vw,72px);margin:0 0 6px;line-height:1}#moved h1 span{color:var(--lb,#ffd21f)}' +
+    '#moved p{font-family:system-ui,sans-serif;font-size:17px;max-width:460px;margin:10px auto 22px;color:#cfd3de}' +
+    '#moved a{display:inline-block;margin:6px;padding:14px 26px;background:var(--lb,#ffd21f);color:#101322;text-decoration:none;font-style:italic;font-weight:800;text-transform:uppercase;font-size:22px;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}' +
+    '#moved a.alt{background:none;color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.3);clip-path:none}';
+  document.head.appendChild(css);
+  const host = NEW_HOME.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  const d = document.createElement('div'); d.id = 'moved';
+  d.innerHTML = '<div><h1>We moved to <span></span></h1><p>Off Piste has a new home. Tap below to take your coins, items, outfit and resort with you. Signed in? Your account works there too.</p>' +
+    '<a class="go" href="#">Take my progress there</a><br><a class="alt" href="">Just go</a></div>';
+  d.querySelector('h1 span').textContent = host;
+  d.querySelector('a.alt').href = NEW_HOME;
+  d.querySelector('a.go').addEventListener('click', (e) => { e.preventDefault(); let s = {}; try { s = acctSnap(); } catch (er) {} location.href = NEW_HOME + '#import=' + moveB64(JSON.stringify(s)); });
+  document.body.appendChild(d);
+})();
+
+// ===================== RESORT: run your own ski hill =====================
+// Start with a little slope, expand it uphill and wider, build jumps, rails, lifts and buildings, set the ticket price,
+// and bots pay to ride. Resort cash only buys resort stuff (plus a small trade-in for coins). Signed-in players only.
+// You can ski your own resort and visit other people's. Build mode works like a Bloxburg-style placer:
+// pick an item, a ghost follows the mouse (green = ok, red = blocked), R rotates, click places, click a placed thing to move/sell it.
+const RZ_B = -700;                 // the foot of the slope; the base area is the flat below it
+const RZ_S = 0.34;                 // fall-line steepness
+const RZ_LENS = [150, 250, 350, 500, 650], RZ_LCOST = [0, 3000, 8000, 20000, 45000];
+const RZ_WIDS = [50, 70, 90, 110], RZ_WCOST = [0, 2500, 7000, 16000];
+const RZ_TRADE = { cash: 1000, coins: 15, day: 300 };
+const RZ = { d: null, cur: null, own: true, owner: '', on: false, mode: 'view', item: null, rot: 0, ghost: null, ghostKey: '', sel: null, lift1: null,
+  cam: { fx: 0, fz: 0, yaw: Math.PI, pitch: 0.55, dist: 260, tfx: 0, tfz: 0, tdist: 260 }, live: new Map(), meshes: [], bots: [], lifts: [], undo: [],
+  t: 0, ecoT: 0, uiT: 0, saveT: 0, pubT: 0, dirty: false, ride: null, ph: [0, 0, 0], keys: new Set(), grid: 1, stats: null, tut: 0 };
+// ---------- terrain ----------
+const RZ_T = (() => { const Z0 = 400, N = 1400, h = new Float32Array(N + 1); h[0] = Z0 * RZ_S;
+  for (let i = 0; i < N; i++) { const z = Z0 - i, t = Math.min(1, Math.max(0, (RZ_B + 30 - z) / 70)), s = RZ_S + (0.035 - RZ_S) * t * t * (3 - 2 * t); h[i + 1] = h[i] - s; }
+  const off = h[Z0]; for (let i = 0; i <= N; i++) h[i] -= off; return { Z0, N, h }; })();
+function rzH0(z) { const f = Math.min(RZ_T.N - 1, Math.max(0, RZ_T.Z0 - z)), i = Math.floor(f), t = f - i; return RZ_T.h[i] + (RZ_T.h[i + 1] - RZ_T.h[i]) * t; }
+function rzW() { const d = RZ.cur; return d ? RZ_WIDS[d.wi | 0] : 50; }
+function rzTop() { const d = RZ.cur; return RZ_B + (d ? RZ_LENS[d.li | 0] : 150); }
+function rzH(x, z) {
+  const p = RZ.ph, a = z > RZ_B ? 1 : Math.max(0.12, 1 + (z - RZ_B) / 35);
+  let h = rzH0(z) + a * (0.8 * Math.sin(x * 0.06 + z * 0.028 + p[0]) + 0.55 * Math.sin(z * 0.075 + p[1]) * Math.cos(x * 0.045 + p[2]) + 0.25 * Math.sin(x * 0.15 - z * 0.11 + p[0]));
+  const e = Math.abs(x) - rzW() / 2;
+  if (e > 0) { const s = Math.min(1, e / 30); h += e * e / (e + 12) * 0.42 + s * s * (4 * Math.sin(x * 0.03 + z * 0.02 + p[1]) + 2 * Math.sin(z * 0.05 - x * 0.04 + p[2])); }
+  if (z < RZ_B - 70) h += (RZ_B - 70 - z) * 0.25;   // the valley closes in behind the base
+  return h;
+}
+// ---------- catalog ----------
+// kind: kick (jump, always faces downhill), rail, lift (two clicks: bottom then top), bld (building), tree, deco
+const RZ_CAT = [
+  { id: 'k1', cat: 'Jumps', name: 'Small kicker', cost: 150, ap: 3, kind: 'kick', H: 1.7, L: 7, W: 6.5 },
+  { id: 'k2', cat: 'Jumps', name: 'Medium kicker', cost: 400, ap: 6, kind: 'kick', H: 2.7, L: 10, W: 8 },
+  { id: 'k3', cat: 'Jumps', name: 'Big kicker', cost: 900, ap: 10, kind: 'kick', H: 3.9, L: 13, W: 10 },
+  { id: 'k4', cat: 'Jumps', name: 'Huge booter', cost: 2200, ap: 16, kind: 'kick', H: 5.2, L: 17, W: 15, need: 2 },
+  { id: 'r1', cat: 'Rails', name: 'Box', cost: 250, ap: 4, kind: 'rail', len: 14, box: true },
+  { id: 'r2', cat: 'Rails', name: 'Flat rail', cost: 350, ap: 5, kind: 'rail', len: 18 },
+  { id: 'r3', cat: 'Rails', name: 'Long rail', cost: 650, ap: 7, kind: 'rail', len: 30 },
+  { id: 'l1', cat: 'Lifts', name: 'Rope tow', cost: 600, ap: 1, kind: 'lift', cap: 8, max: 180, sp: 3, up: 1, tow: true },
+  { id: 'l2', cat: 'Lifts', name: 'Chairlift', cost: 4000, ap: 4, kind: 'lift', cap: 24, max: 700, sp: 4, up: 4, seat: 0x2f4d6e },
+  { id: 'l3', cat: 'Lifts', name: 'Fast quad', cost: 9500, ap: 7, kind: 'lift', cap: 48, max: 700, sp: 5.5, up: 9, seat: 0xd6a51c, need: 2 },
+  { id: 'b1', cat: 'Buildings', name: 'Ticket booth', cost: 300, ap: 1, kind: 'bld', fp: [3.4, 2.8], ex: 0.5 },
+  { id: 'b2', cat: 'Buildings', name: 'Ski lodge', cost: 2500, ap: 8, kind: 'bld', fp: [14, 10], ex: 4, up: 2 },
+  { id: 'b3', cat: 'Buildings', name: 'Rental shop', cost: 1200, ap: 4, kind: 'bld', fp: [8, 6], ex: 2 },
+  { id: 'b4', cat: 'Buildings', name: 'Toilets', cost: 400, ap: 2, kind: 'bld', fp: [4, 3] },
+  { id: 'b5', cat: 'Buildings', name: 'First aid hut', cost: 600, ap: 2, kind: 'bld', fp: [5, 4] },
+  { id: 'n1', cat: 'Nature', name: 'Pine tree', cost: 30, ap: 0.3, kind: 'tree', s: 1 },
+  { id: 'n2', cat: 'Nature', name: 'Big pine', cost: 60, ap: 0.5, kind: 'tree', s: 1.55 },
+  { id: 'n3', cat: 'Nature', name: 'Boulder', cost: 40, ap: 0.2, kind: 'deco', fp: [2.6, 2.2] },
+  { id: 'd1', cat: 'Decor', name: 'Snow cannon', cost: 350, ap: 2, kind: 'deco', fp: [2.4, 2.4], up: 0.5 },
+  { id: 'd2', cat: 'Decor', name: 'Floodlight', cost: 500, ap: 2, kind: 'deco', fp: [1.4, 1.4], up: 0.5 },
+  { id: 'd3', cat: 'Decor', name: 'Banner flag', cost: 80, ap: 0.5, kind: 'deco', fp: [1.2, 1.2] },
+  { id: 'd4', cat: 'Decor', name: 'Trail sign', cost: 40, ap: 0.5, kind: 'deco', fp: [1.2, 0.8] },
+  { id: 'd5', cat: 'Decor', name: 'Fence', cost: 25, ap: 0.1, kind: 'deco', fp: [4.2, 0.6] },
+  { id: 'd6', cat: 'Decor', name: 'Bench', cost: 40, ap: 0.3, kind: 'deco', fp: [2, 0.9] },
+  { id: 'd7', cat: 'Decor', name: 'Fire pit', cost: 150, ap: 1, kind: 'deco', fp: [2.4, 2.4] }
+];
+const RZ_BY = Object.fromEntries(RZ_CAT.map((c) => [c.id, c]));
+const RZ_CATS = ['Jumps', 'Rails', 'Lifts', 'Buildings', 'Nature', 'Decor'];
+function rzNew(name) {
+  const seed = (Math.random() * 1e9) | 0;
+  return { v: 1, name: (name || 'My') + '\'s Resort', li: 0, wi: 0, seed, cash: 1500, price: 10, last: Date.now(), tradeDay: '', tradeN: 0, tut: 0, earned: 0,
+    items: [['b1', -12, RZ_B - 20, 0, 0, 0, 1], ['l1', 6, RZ_B - 8, 0, 6, RZ_B + 135, 1]] };   // free starter booth + rope tow (last field 1 = free, sells for 0)
+}
+// ---------- shared materials + small model builders ----------
+const RZM = {};
+function rzMats() { if (RZM.ok) return; RZM.ok = true;
+  const S = (c, r, m, e) => new THREE.MeshStandardMaterial({ color: L(c), roughness: r == null ? 0.8 : r, metalness: m || 0, emissive: e ? L(e) : undefined });
+  Object.assign(RZM, { wood: S(0x6b4a33, 0.85), woodL: S(0x9a7452, 0.8), log: S(0x5a3c28, 0.9), roof: S(0x2b2f38, 0.7), snow: S(0xf3f1f8, 0.9), stone: S(0x77777c, 0.95),
+    metal: S(0x7b828d, 0.45, 0.6), dark: S(0x1d2027, 0.6, 0.3), glass: S(0x1a1a20, 0.3, 0, 0xffc98a), red: S(0xc9302c, 0.6), gold: S(0xffd21f, 0.5), white: S(0xeef0f5, 0.6),
+    orange: S(0xff6a1a, 0.7), rock: S(0x6c6e74, 0.95), fire: new THREE.MeshBasicMaterial({ color: 0xffa23a }), lamp: new THREE.MeshBasicMaterial({ color: 0xfff1cf }) });
+  RZM.glass.emissiveIntensity = 0.7;
+  RZM.ghostOk = new THREE.MeshBasicMaterial({ color: 0x5dff8a, transparent: true, opacity: 0.42, depthWrite: false });
+  RZM.ghostNo = new THREE.MeshBasicMaterial({ color: 0xff4d4d, transparent: true, opacity: 0.42, depthWrite: false });
+  RZM.rope = new THREE.MeshBasicMaterial({ color: 0xff6a1a });
+}
+function rzBox(g, m, w, h, d, x, y, z, ry, rx) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); if (ry) o.rotation.y = ry; if (rx) o.rotation.x = rx; o.castShadow = true; o.receiveShadow = true; g.add(o); return o; }
+function rzCyl(g, m, r0, r1, h, x, y, z, n, rz2) { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, n || 10), m); o.position.set(x, y, z); if (rz2) o.rotation.z = rz2; o.castShadow = true; g.add(o); return o; }
+function rzGable(g, mRoof, mSnow, w, d, y, rise, over) {   // pitched roof along x with a snow layer
+  const hw = w / 2 + over, hd = d / 2 + over, sl = Math.hypot(hd, rise), a = Math.atan2(rise, hd);
+  for (const s of [-1, 1]) { const r = rzBox(g, mRoof, w + over * 2, 0.22, sl, 0, y + rise / 2, s * hd / 2, 0, s * a); const sn = rzBox(g, mSnow, w + over * 2 - 0.1, 0.16, sl - 0.1, 0, y + rise / 2 + 0.17, s * hd / 2, 0, s * a); sn.castShadow = false; }
+  const tri = new THREE.Shape(); tri.moveTo(-d / 2, 0); tri.lineTo(d / 2, 0); tri.lineTo(0, rise); tri.lineTo(-d / 2, 0);
+  for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.ShapeGeometry(tri), RZM.woodL); m.rotation.y = s * Math.PI / 2; m.position.set(s * w / 2, y, 0); m.material.side = THREE.DoubleSide; g.add(m); }
+}
+const RZ_TEX = {};
+function rzSignTex(text, bg, fg) { const k = text + bg + fg; if (RZ_TEX[k]) return RZ_TEX[k];
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
+  x.fillStyle = bg; x.fillRect(0, 0, 256, 64); x.fillStyle = fg; x.font = 'italic 800 40px "Barlow Condensed","Arial Narrow",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 128, 34);
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return (RZ_TEX[k] = t); }
+function rzSign(g, text, w, h, x, y, z, ry, bg, fg) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: rzSignTex(text, bg || '#101322', fg || '#ffd21f'), side: THREE.DoubleSide }));
+  m.position.set(x, y, z); m.rotation.y = ry || 0; g.add(m); return m; }
+// each builder makes a model in local space: ground at y=0, front facing -z (downhill)
+const RZ_MODEL = {
+  b1(g) { rzBox(g, RZM.woodL, 3.2, 2.4, 2.6, 0, 1.2, 0); rzBox(g, RZM.glass, 1.8, 0.9, 0.05, 0, 1.55, -1.31); rzBox(g, RZM.wood, 2.2, 0.12, 0.5, 0, 1.05, -1.5);
+    rzGable(g, RZM.roof, RZM.snow, 3.2, 2.6, 2.4, 0.9, 0.3); rzSign(g, 'TICKETS', 2.2, 0.55, 0, 2.15, -1.33, Math.PI); },
+  b2(g) { rzBox(g, RZM.stone, 14, 1.2, 10, 0, 0.6, 0); rzBox(g, RZM.wood, 13.4, 3.8, 9.4, 0, 3.1, 0);
+    for (let i = -2; i <= 2; i++) { rzBox(g, RZM.glass, 1.6, 1.5, 0.05, i * 2.5, 3.2, -4.72); rzBox(g, RZM.glass, 1.6, 1.5, 0.05, i * 2.5, 3.2, 4.72); }
+    rzBox(g, RZM.dark, 2, 2.6, 0.08, 0, 2.5, -4.74); rzGable(g, RZM.roof, RZM.snow, 13.4, 9.4, 5, 3.4, 0.6);
+    rzBox(g, RZM.stone, 1.2, 4, 1.2, 4.5, 7, 2); rzBox(g, RZM.woodL, 14, 0.25, 3, 0, 1.25, -6.4); rzSign(g, 'LODGE', 4, 1, 0, 6.2, -4.9, Math.PI); },
+  b3(g) { rzBox(g, RZM.white, 8, 3.4, 6, 0, 1.7, 0); rzBox(g, RZM.red, 8.05, 0.5, 6.05, 0, 2.9, 0); rzBox(g, RZM.glass, 3.2, 1.6, 0.05, -1.4, 1.6, -3.02);
+    rzBox(g, RZM.dark, 1.4, 2.4, 0.05, 2.4, 1.2, -3.02); rzBox(g, RZM.roof, 8.6, 0.3, 6.6, 0, 3.55, 0); rzBox(g, RZM.snow, 8.4, 0.18, 6.4, 0, 3.78, 0);
+    for (let i = 0; i < 6; i++) rzBox(g, i % 2 ? RZM.gold : RZM.red, 0.1, 1.7, 0.05, -3.6 + i * 0.25, 0.95, -3.4); rzBox(g, RZM.wood, 1.8, 0.1, 0.2, -2.98, 1.2, -3.45); rzSign(g, 'RENTALS', 3, 0.7, 0, 2.9, -3.06, Math.PI, '#c9302c', '#fff'); },
+  b4(g) { rzBox(g, RZM.woodL, 4, 2.6, 3, 0, 1.3, 0); rzBox(g, RZM.dark, 0.9, 2, 0.05, -0.9, 1, -1.52); rzBox(g, RZM.dark, 0.9, 2, 0.05, 0.9, 1, -1.52);
+    rzBox(g, RZM.roof, 4.5, 0.25, 3.5, 0, 2.75, 0); rzBox(g, RZM.snow, 4.3, 0.16, 3.3, 0, 2.95, 0); rzSign(g, 'WC', 1, 0.45, 0, 2.3, -1.53, Math.PI, '#2f4d6e', '#fff'); },
+  b5(g) { rzBox(g, RZM.white, 5, 2.8, 4, 0, 1.4, 0); rzBox(g, RZM.red, 1.2, 0.35, 0.05, 0, 2.1, -2.02); rzBox(g, RZM.red, 0.35, 1.2, 0.05, 0, 2.1, -2.02);
+    rzBox(g, RZM.dark, 1, 2, 0.05, 1.5, 1, -2.02); rzGable(g, RZM.red, RZM.snow, 5, 4, 2.8, 1.2, 0.3); },
+  n3(g) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1.4, 1), RZM.rock); m.scale.set(1, 0.65, 0.85); m.position.y = 0.45; m.rotation.y = 0.7; m.castShadow = true; g.add(m);
+    const c = new THREE.Mesh(new THREE.IcosahedronGeometry(1.1, 1), RZM.snow); c.scale.set(1, 0.35, 0.75); c.position.y = 1.05; g.add(c); },
+  d1(g) { for (let i = 0; i < 3; i++) { const a = i * 2.09; rzBox(g, RZM.dark, 0.08, 2.2, 0.08, Math.sin(a) * 0.7, 1, Math.cos(a) * 0.7, 0, 0).rotation.set(Math.cos(a) * 0.3, 0, -Math.sin(a) * 0.3); }
+    const tube = new THREE.Group(); tube.position.set(0, 2.1, 0); tube.rotation.x = -0.6; g.add(tube); rzCyl(tube, RZM.white, 0.55, 0.42, 1.4, 0, 0, 0, 16).rotation.x = Math.PI / 2;
+    rzCyl(tube, RZM.gold, 0.57, 0.57, 0.2, 0, 0, 0.5, 16).rotation.x = Math.PI / 2; g.userData.nozzle = new THREE.Vector3(0, 2.7, -1.1); },
+  d2(g) { rzCyl(g, RZM.dark, 0.12, 0.18, 8, 0, 4, 0, 8); rzBox(g, RZM.dark, 1.6, 0.12, 0.12, 0, 7.9, 0); for (const s of [-0.5, 0.5]) { rzBox(g, RZM.dark, 0.5, 0.4, 0.3, s, 8.1, -0.1, 0, -0.4); const l = rzBox(g, RZM.lamp, 0.42, 0.32, 0.02, s, 8.06, -0.26, 0, -0.4); l.castShadow = false; } g.userData.lamp = true; },
+  d3(g) { rzCyl(g, RZM.dark, 0.05, 0.06, 4.6, 0, 2.3, 0, 6); const f = rzBox(g, RZM.gold, 0.04, 2.4, 0.9, 0, 3.2, -0.48); f.castShadow = false; },
+  d4(g) { rzBox(g, RZM.wood, 0.12, 2.2, 0.12, 0, 1.1, 0); const s = rzSign(g, 'RUN', 1, 0.5, 0, 1.9, -0.08, Math.PI, '#1d3f8a', '#fff');
+    const dm = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), new THREE.MeshBasicMaterial({ color: 0x111111, side: THREE.DoubleSide })); dm.rotation.set(0, Math.PI, Math.PI / 4); dm.position.set(-0.34, 1.9, -0.09); g.add(dm); },
+  d5(g) { for (const x of [-2, 0, 2]) rzCyl(g, RZM.dark, 0.04, 0.04, 1.3, x, 0.6, 0, 6); const n = rzBox(g, RZM.orange, 4, 0.9, 0.03, 0, 0.75, 0); n.castShadow = false; },
+  d6(g) { rzBox(g, RZM.woodL, 1.8, 0.08, 0.45, 0, 0.45, 0); rzBox(g, RZM.woodL, 1.8, 0.4, 0.06, 0, 0.75, 0.22, 0, -0.15); for (const x of [-0.75, 0.75]) rzBox(g, RZM.dark, 0.08, 0.45, 0.4, x, 0.22, 0); },
+  d7(g) { for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; rzBox(g, RZM.stone, 0.4, 0.3, 0.3, Math.sin(a) * 1, 0.15, Math.cos(a) * 1, a); }
+    for (let i = 0; i < 3; i++) rzCyl(g, RZM.log, 0.09, 0.09, 1.2, 0, 0.25, 0, 6, Math.PI / 2).rotation.y = i * 1.05; const f = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.9, 7), RZM.fire); f.position.y = 0.6; g.add(f); g.userData.fire = f; }
+};
+// simple stand-ins for the catalog thumbnails of things the engine builds on the snow
+const RZ_THUMB_MODEL = {
+  kick(g, c) { const s = new THREE.Shape(); s.moveTo(0, 0); for (let i = 0; i <= 10; i++) { const t = i / 10; s.lineTo(-t * c.L, t * t * c.H); } s.lineTo(-c.L, 0); s.lineTo(0, 0);
+    const geo = new THREE.ExtrudeGeometry(s, { depth: c.W, bevelEnabled: false }); geo.translate(c.L / 2, 0, -c.W / 2); const m = new THREE.Mesh(geo, RZM.snow); m.rotation.y = Math.PI / 2; g.add(m);
+    const lip = rzBox(g, new THREE.MeshStandardMaterial({ color: L(0x2f56c9) }), c.W, 0.12, 0.25, 0, c.H - 0.05, -c.L / 2); },
+  rail(g, c) { const len = c.len * 0.5; if (c.box) rzBox(g, new THREE.MeshStandardMaterial({ color: L(0x2f6fe0) }), 0.62, 0.14, len, 0, 0.8, 0); else rzCyl(g, RZM.metal, 0.06, 0.06, len, 0, 0.9, 0, 10).rotation.x = Math.PI / 2;
+    for (let i = 0; i < 4; i++) rzCyl(g, RZM.dark, 0.05, 0.05, 0.9, 0, 0.45, -len / 2 + i * len / 3, 6); },
+  lift(g, c) { if (c.tow) { rzCyl(g, RZM.dark, 0.08, 0.1, 3.2, 0, 1.6, 0, 8); rzBox(g, RZM.dark, 1.4, 0.1, 0.1, 0, 3.1, 0); rzCyl(g, RZM.rope, 0.03, 0.03, 8, 0.6, 3.0, 0, 5).rotation.x = Math.PI / 2; return; }
+    const t = new THREE.Mesh(towerG, LIFTM.steel); t.scale.setScalar(0.6); g.add(t); const ch = new THREE.Mesh(chairG, LIFTM.steel); ch.position.set(1.4, 6.1, 0); ch.scale.setScalar(0.6); g.add(ch);
+    const se = new THREE.Mesh(seatG, new THREE.MeshStandardMaterial({ color: L(c.seat) })); se.position.copy(ch.position); se.scale.setScalar(0.6); g.add(se); },
+  tree(g, c) { rzCyl(g, RZM.log, 0.15, 0.2, 1.2, 0, 0.6, 0, 6); const m = new THREE.MeshStandardMaterial({ color: L(0x1f4a35), roughness: 0.9 });
+    for (let i = 0; i < 4; i++) { const k = new THREE.Mesh(new THREE.ConeGeometry(1.6 - i * 0.32, 1.6, 9), m); k.position.y = 1.4 + i * 0.95; g.add(k); const sn = new THREE.Mesh(new THREE.ConeGeometry(1.2 - i * 0.26, 0.6, 9), RZM.snow); sn.position.y = 1.85 + i * 0.95; g.add(sn); } }
+};
+function rzModel(c) { rzMats(); const g = new THREE.Group(); if (RZ_MODEL[c.id]) RZ_MODEL[c.id](g); else if (RZ_THUMB_MODEL[c.kind]) RZ_THUMB_MODEL[c.kind](g, c); return g; }
+
+// ---------- resort world: footprints, placement rules, items on the snow, lifts, bots ----------
+// item = [id, x, z, r, x2, z2, free]   (r: rotation; for rails it's the heading; lifts use x2/z2 as the top station)
+function rzFP(it) {
+  const c = RZ_BY[it[0]], x = it[1], z = it[2];
+  if (c.kind === 'kick') return { x, z: z + 4 - (c.L + 20) / 2, hw: c.W / 2 + 1, hd: (c.L + 20) / 2, a: 0 };
+  if (c.kind === 'rail') { const a = it[3], n = (c.len + 5) / 2; return { x: x + Math.sin(a) * n, z: z - Math.cos(a) * n, hw: 1.7, hd: n + 2, a: -a }; }
+  if (c.kind === 'lift') { const dx = it[4] - x, dz = it[5] - z, l = Math.hypot(dx, dz); return { x: (x + it[4]) / 2, z: (z + it[5]) / 2, hw: c.tow ? 1.4 : 3, hd: l / 2 + 3, a: Math.atan2(dx, dz) }; }
+  if (c.kind === 'tree') return { x, z, hw: c.s, hd: c.s, a: 0 };
+  return { x, z, hw: c.fp[0] / 2, hd: c.fp[1] / 2, a: it[3] };
+}
+function rzCorners(f) { const c = Math.cos(f.a), s = Math.sin(f.a), out = [];
+  for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const lx = u * f.hw, lz = v * f.hd; out.push([f.x + lx * c + lz * s, f.z - lx * s + lz * c]); } return out; }
+function rzOverlap(a, b) {
+  if (Math.hypot(a.x - b.x, a.z - b.z) > Math.hypot(a.hw, a.hd) + Math.hypot(b.hw, b.hd)) return false;
+  const A = rzCorners(a), B = rzCorners(b);
+  for (const f of [a, b]) for (const [ax, az] of [[Math.cos(f.a), -Math.sin(f.a)], [Math.sin(f.a), Math.cos(f.a)]]) {
+    let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9;
+    for (const p of A) { const d = p[0] * ax + p[1] * az; a0 = Math.min(a0, d); a1 = Math.max(a1, d); }
+    for (const p of B) { const d = p[0] * ax + p[1] * az; b0 = Math.min(b0, d); b1 = Math.max(b1, d); }
+    if (a1 < b0 || b1 < a0) return false;
+  }
+  return true;
+}
+function rzInPlot(x, z, pad) { const W = rzW() / 2 - (pad || 0); return Math.abs(x) <= W && z <= rzTop() && z >= RZ_B - 62; }
+// why an item can't go here (empty string = fine)
+function rzWhy(it, skip) {
+  const d = RZ.cur, c = RZ_BY[it[0]]; if (!c) return 'Unknown item';
+  if (c.need && (d.li | 0) < c.need) return 'Expand your resort to unlock this';
+  const f = rzFP(it);
+  if (c.kind === 'lift') {
+    const dx = it[4] - it[1], dz = it[5] - it[2], l = Math.hypot(dx, dz);
+    if (!rzInPlot(it[1], it[2], 2) || !rzInPlot(it[4], it[5], 2)) return 'Both stations must be inside your land';
+    if (dz < 25) return 'The top station has to be further up the hill';
+    if (l > c.max) return 'Too long: a ' + c.name.toLowerCase() + ' can be ' + c.max + ' m at most';
+    if (dz < l * 0.6) return 'Point the lift up the hill';
+  } else {
+    for (const p of rzCorners(f)) if (!rzInPlot(p[0], p[1], 0.3)) return 'Outside your land';
+    if (c.kind === 'kick' && it[2] - c.L - 10 < RZ_B - 30) return 'Jumps need some slope below them';
+  }
+  for (const o of RZ.cur.items) { if (o === skip) continue; if (rzOverlap(f, rzFP(o))) return 'Something\'s in the way'; }
+  return '';
+}
+// ---------- putting items on the snow ----------
+function rzGroundMin(f) { let y = groundH(f.x, f.z); for (const p of rzCorners(f)) y = Math.min(y, groundH(p[0], p[1])); return y; }
+function rzRail(x, zTop, c, ang) {
+  const H = c.box ? 0.62 : 0.9, FL = 5, lipZ = zTop - FL, z0 = lipZ - 0.15, x0 = x, len = c.len;
+  const x1 = x0 + Math.sin(ang) * len, z1 = z0 - Math.cos(ang) * len; let y0 = groundH(x0, z0) + H, y1 = groundH(x1, z1) + H, lift = 0;
+  for (let i = 1; i < 20; i++) { const t = i / 20; lift = Math.max(lift, groundH(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t) + 0.45 - (y0 + (y1 - y0) * t)); }
+  if (lift > 0) { y0 += lift; y1 += lift; }
+  const kH = Math.max(0.45, y0 - groundH(x0, lipZ) + 0.03);
+  return { k: { type: 'kicker', x: x0, z: zTop, feeder: true, H: kH, L: FL, W: 2.2 }, r: { type: 'rail', x0, z0, x1, z1, y0, y1, len, dx: (x1 - x0) / len, dz: (z1 - z0) / len, heading: ang, z: z0, zEnd: z1, box: !!c.box } };
+}
+function rzSpawn(it) {
+  const c = RZ_BY[it[0]]; if (!c) return; const rec = { objs: [] };
+  if (c.kind === 'kick') rec.objs.push(makeKicker(it[1], it[2], { H: c.H, L: c.L, W: c.W }, false));
+  else if (c.kind === 'rail') { const p = rzRail(it[1], it[2], c, it[3]); kickers.push(p.k); objs.push(p.k); buildKicker(p.k); rails.push(p.r); objs.push(p.r); buildRail(p.r); rec.objs.push(p.k, p.r); }
+  else if (c.kind === 'tree') { if (freeT.length) { const s = c.s * (0.9 + 0.2 * Math.abs(Math.sin(it[1] * 7.1 + it[2]))), slot = freeT.pop(), y = rzGroundMin({ x: it[1], z: it[2], hw: 0.5 * s, hd: 0.5 * s, a: 0 });
+    setTree(slot, it[1], y, it[2], s); const o = { type: 'tree', x: it[1], z: it[2], y, r: 0.45 * s, h: 7 * s, slot }; objs.push(o); rec.objs.push(o); rec.slot = slot; } }
+  else if (c.kind === 'lift') rec.lift = rzLiftBuild(it, c);
+  else {
+    const g = rzModel(c), f = rzFP(it), y = rzGroundMin(f); g.position.set(it[1], y, it[2]); g.rotation.y = it[3];
+    if (c.kind === 'bld') { const fd = new THREE.Mesh(new THREE.BoxGeometry(c.fp[0] + 0.3, 4, c.fp[1] + 0.3), RZM.stone); fd.position.y = -1.98; g.add(fd); }
+    scene.add(g); rec.mesh = g; RZ.meshes.push(g);
+    if (c.kind === 'bld' || it[0] === 'n3' || it[0] === 'd1') { const o = { type: 'tree', x: it[1], z: it[2], y, r: Math.min(f.hw, f.hd) * 0.9, h: 6, slot: -1 }; objs.push(o); rec.objs.push(o); }
+  }
+  RZ.live.set(it, rec);
+}
+function rzUnspawn(it) {
+  const rec = RZ.live.get(it); if (!rec) return; RZ.live.delete(it);
+  for (const o of rec.objs) { if (o.type === 'tree' && o.slot >= 0) { clearTree(o.slot); freeT.push(o.slot); } else disposeMesh(o); }
+  if (rec.objs.length) { const s = new Set(rec.objs); objs = objs.filter((o) => !s.has(o)); kickers = kickers.filter((o) => !s.has(o)); rails = rails.filter((o) => !s.has(o)); markPools(); }
+  if (rec.mesh) { scene.remove(rec.mesh); RZ.meshes = RZ.meshes.filter((m) => m !== rec.mesh); }
+  if (rec.lift) { scene.remove(rec.lift.g); RZ.lifts = RZ.lifts.filter((l) => l !== rec.lift); RZ.meshes = RZ.meshes.filter((m) => m !== rec.lift.g); }
+}
+// ---------- lifts: stations, towers, sagging cables, chairs (or tow handles) running round the loop ----------
+const RZ_O = new THREE.Object3D(), RZ_V = new THREE.Vector3(), RZ_V2 = new THREE.Vector3();
+function rzLiftBuild(it, c) {
+  rzMats(); const ax = it[1], az = it[2], tx = it[4], tz = it[5], dx = tx - ax, dz = tz - az, len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len, px = uz, pz = -ux;
+  const g = new THREE.Group(), L = { c, it, ax, az, tx, tz, len, ux, uz, px, pz, g, t: Math.random() * 50, arm: c.tow ? 0.55 : LIFT_ARM, sup: [] };
+  const HT = c.tow ? 2.7 : LIFT_HT - 0.32, st = c.tow ? 4.2 : 4.6, gap = c.tow ? 26 : 46, yaw = Math.atan2(ux, uz);
+  const nT = Math.max(1, Math.round(len / gap));
+  L.sup.push({ d: 0, y: groundH(ax, az) + (c.tow ? 2.5 : st) });
+  for (let i = 1; i < nT; i++) { const d = len * i / nT, x = ax + ux * d, z = az + uz * d, gy = groundH(x, z); L.sup.push({ d, y: gy + HT });
+    if (c.tow) { rzCyl(g, RZM.dark, 0.07, 0.1, 3, x, gy + 1.5, z, 7); const b = rzBox(g, RZM.dark, 1.5, 0.08, 0.08, x, gy + 2.75, z); b.rotation.y = yaw; }
+    else { const t = new THREE.Mesh(towerG, LIFTM.steel); t.position.set(x, gy - 0.1, z); t.rotation.y = yaw; t.castShadow = true; g.add(t); } }
+  L.sup.push({ d: len, y: groundH(tx, tz) + (c.tow ? 2.5 : st) });
+  for (const [x, z, top] of [[ax, az, 0], [tx, tz, 1]]) {   // stations: a hut + the bullwheel
+    const gy = groundH(x, z), s = new THREE.Group(); s.position.set(x, gy, z); s.rotation.y = yaw; g.add(s);
+    if (c.tow) { rzBox(s, RZM.woodL, 2, 2, 2, 1.8, 1, top ? 1 : -1); rzBox(s, RZM.roof, 2.4, 0.2, 2.4, 1.8, 2.1, top ? 1 : -1); rzCyl(s, RZM.dark, 0.6, 0.6, 0.12, 0, 2.5, 0, 14); }
+    else { const seat = c.seat === 0xd6a51c ? RZM.gold : RZM.red;
+      rzBox(s, RZM.stone, 6, 0.6, 7, 0, 0.3, 0); for (const sx of [-2.2, 2.2]) rzBox(s, RZM.metal, 0.4, 4.6, 0.4, sx, 2.6, 0); rzBox(s, seat, 5.6, 0.9, 6, 0, 5.1, 0);
+      rzCyl(s, RZM.dark, LIFT_ARM + 0.2, LIFT_ARM + 0.2, 0.3, 0, st, 0, 20); rzBox(s, RZM.woodL, 2.4, 2.4, 2.4, 3.6, 1.2, top ? 2 : -2); rzBox(s, RZM.roof, 2.8, 0.2, 2.8, 3.6, 2.5, top ? 2 : -2); }
+    if (!top) rzSign(s, c.name.toUpperCase(), 3, 0.6, c.tow ? 1.8 : 3.6, c.tow ? 1.4 : 2.0, -3.25 - (c.tow ? 0 : 0), Math.PI, '#101322', '#ffd21f');
+  }
+  // cables: straight pieces with a little sag between supports, both sides of the loop
+  const pieces = []; for (let i = 0; i < L.sup.length - 1; i++) for (let k = 0; k < 6; k++) pieces.push([L.sup[i].d + (L.sup[i + 1].d - L.sup[i].d) * k / 6, L.sup[i].d + (L.sup[i + 1].d - L.sup[i].d) * (k + 1) / 6]);
+  const ropes = new THREE.InstancedMesh(ropeG, c.tow ? RZM.rope : LIFTM.rope, pieces.length * 2); ropes.castShadow = false;
+  let n = 0; for (const s of [1, -1]) for (const [d0, d1] of pieces) { rzLiftPt(L, d0, s, RZ_V); rzLiftPt(L, d1, s, RZ_V2); RZ_O.position.copy(RZ_V); RZ_O.quaternion.setFromUnitVectors(UP, RZ_V2.clone().sub(RZ_V).normalize()); RZ_O.scale.set(1, RZ_V.distanceTo(RZ_V2), 1); RZ_O.updateMatrix(); ropes.setMatrixAt(n++, RZ_O.matrix); }
+  g.add(ropes);
+  // carriers
+  L.sp = c.tow ? 7 : 15; L.n = Math.min(c.tow ? 70 : 96, Math.floor(2 * len / L.sp));
+  if (c.tow) { const hg = new THREE.CylinderGeometry(0.025, 0.025, 1.6, 5); hg.translate(0, -0.8, 0); L.ch = new THREE.InstancedMesh(hg, RZM.dark, L.n); L.ch.frustumCulled = false; g.add(L.ch); }
+  else { L.ch = new THREE.InstancedMesh(chairG, LIFTM.steel, L.n); L.se = new THREE.InstancedMesh(seatG, c.seat === 0xd6a51c ? RZM.gold : LIFTM.seat, L.n); for (const m of [L.ch, L.se]) { m.frustumCulled = false; m.castShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.add(m); } }
+  scene.add(g); RZ.lifts.push(L); RZ.meshes.push(g); rzLiftTick(L, 0); return L;
+}
+function rzCableY(L, d) { const S = L.sup; let i = 0; while (i < S.length - 2 && S[i + 1].d < d) i++; const a = S[i], b = S[i + 1], f = Math.min(1, Math.max(0, (d - a.d) / (b.d - a.d || 1)));
+  return a.y + (b.y - a.y) * f - (b.d - a.d) * 0.025 * 4 * f * (1 - f); }
+function rzLiftPt(L, d, side, out) { return out.set(L.ax + L.ux * d + L.px * side * L.arm, rzCableY(L, d), L.az + L.uz * d + L.pz * side * L.arm); }
+function rzLiftTick(L, dt) {
+  L.t += dt * L.c.sp; const loop = 2 * L.len, yU = Math.atan2(-L.ux, -L.uz), yD = Math.atan2(L.ux, L.uz);
+  for (let i = 0; i < L.n; i++) { let s = (L.t + i * loop / L.n) % loop; const up = s < L.len, d = up ? s : loop - s;
+    rzLiftPt(L, d, up ? 1 : -1, RZ_O.position); RZ_O.rotation.set(0, up ? yU : yD, 0); RZ_O.scale.set(1, 1, 1); RZ_O.updateMatrix();
+    L.ch.setMatrixAt(i, RZ_O.matrix); if (L.se) L.se.setMatrixAt(i, RZ_O.matrix); }
+  L.ch.instanceMatrix.needsUpdate = true; if (L.se) L.se.instanceMatrix.needsUpdate = true;
+}
+// ---------- the edge of your land: orange rope on poles; the forest past it ----------
+function rzBoundary() {
+  rzMats(); const pts = [], W = rzW() / 2, top = rzTop(), bot = RZ_B - 62;
+  for (let z = bot; z <= top; z += 7) pts.push([-W, z]); for (let x = -W; x <= W; x += 7) pts.push([x, top]); for (let z = top; z >= bot; z -= 7) pts.push([W, z]);
+  const pg = new THREE.CylinderGeometry(0.05, 0.05, 1.4, 5); pg.translate(0, 0.7, 0);
+  const poles = new THREE.InstancedMesh(pg, RZM.dark, pts.length), rope = new THREE.InstancedMesh(ropeG, RZM.rope, pts.length);
+  let pv = null; pts.forEach((p, i) => { const y = groundH(p[0], p[1]); RZ_O.position.set(p[0], y - 0.1, p[1]); RZ_O.rotation.set(0, 0, 0); RZ_O.scale.set(1, 1, 1); RZ_O.updateMatrix(); poles.setMatrixAt(i, RZ_O.matrix);
+    const v = new THREE.Vector3(p[0], y + 1.15, p[1]); if (pv && pv.distanceTo(v) < 12) { RZ_O.position.copy(pv); RZ_O.quaternion.setFromUnitVectors(UP, v.clone().sub(pv).normalize()); RZ_O.scale.set(1.3, pv.distanceTo(v), 1.3); RZ_O.updateMatrix(); rope.setMatrixAt(i, RZ_O.matrix); }
+    else rope.setMatrixAt(i, ZERO); pv = v; });
+  const g = new THREE.Group(); g.add(poles, rope); scene.add(g); RZ.meshes.push(g); RZ.bound = g;
+}
+function rzForest() {
+  const r = mulberry((RZ.cur.seed | 0) + 77), W = rzW() / 2, top = rzTop(), want = isTouch ? 190 : 260;
+  for (let i = 0, n = 0; i < want * 3 && n < want && freeT.length > 60; i++) {
+    const side = r() < 0.5 ? -1 : 1, x = side * (W + 4 + Math.pow(r(), 0.8) * 75), z = RZ_B - 75 + r() * (top - RZ_B + 260);
+    if (z > top + 6 && Math.abs(x) < W - 6 && r() < 0.7) continue;
+    const s = 0.9 + r() * 0.8, slot = freeT.pop(), y = Math.min(groundH(x + 0.5, z), groundH(x - 0.5, z), groundH(x, z + 0.5), groundH(x, z - 0.5));
+    setTree(slot, x, y, z, s); objs.push({ type: 'tree', x, z, y, r: 0.45 * s, h: 7 * s, slot }); n++;
+  }
+  // a scattering above your land too (not yours yet)
+  for (let i = 0; i < 40 && freeT.length > 60; i++) { const x = (r() - 0.5) * (W * 2 - 6), z = top + 8 + r() * 140, s = 0.9 + r() * 0.6, slot = freeT.pop(), y = groundH(x, z);
+    setTree(slot, x, y, z, s); objs.push({ type: 'tree', x, z, y, r: 0.45 * s, h: 7 * s, slot }); }
+}
+function rzClear() {
+  for (const m of RZ.meshes) scene.remove(m); RZ.meshes = []; RZ.lifts = []; RZ.live.clear(); RZ.bound = null;
+  for (const b of RZ.bots) b.r.root.visible = false;
+  rzGhostOff();
+}
+// everything for the resort being shown (yours or a visit): terrain shape, forest, rope, items
+function rzWorld() {
+  rzMats(); rzClear();
+  const r = mulberry(RZ.cur.seed | 0); RZ.ph = [r() * 6.28, r() * 6.28, r() * 6.28];
+  for (const o of objs) disposeMesh(o); objs = []; kickers = []; rails = []; clears = []; buckets.clear(); resetPools();
+  WR = mulberry((RZ.cur.seed | 0) + 5);
+  rzForest(); rzBoundary(); for (const it of RZ.cur.items) rzSpawn(it); markPools();
+  farKey = ''; updateTerrain(true); updateFar();
+}
+// ---------- bots: they buy a ticket, ride a lift, ski down (hitting your jumps), repeat ----------
+function rzBotMax() { return GFX.level === 'low' ? 3 : isTouch ? 5 : 8; }
+function rzBotMake(i) {
+  const r = new HKRider({ scene: hkClone(HK.src) }); r.setOutfit(PRESETS[1 + (i % (PRESETS.length - 1))].fit);
+  r.root.traverse((o) => { if (o.isMesh) o.frustumCulled = false; }); r.root.visible = false; scene.add(r.root);
+  const p = { hip: hv(), hipYaw: 0, hipRoll: 0, hipPitch: 0, spine: 0, twist: 0, lean: 0, look: { x: 0, y: 0 },
+    feet: { L: { x: 0, y: 0, z: 0, q: hq() }, R: { x: 0, y: 0, z: 0, q: hq() } }, hands: { L: hv(), R: hv() }, poleDir: { L: hv(), R: hv() } };
+  return { r, p, mode: 'wait', wait: 0.5 + i * 1.3, g: false, hand: 'L', foot: 'L', lean: 0 };
+}
+function rzBotSit(b) { lobbyPose(b, 0); const p = b.p; p.hip.y -= 0.42; p.hip.z -= 0.12; for (const s of ['L', 'R']) { p.feet[s].y += 0.42; p.feet[s].z += 0.45; p.hands[s].y -= 0.1; } p.spine = 0.05; b.r.pose(p); }
+function rzBotLift(b) {   // pick a lift (bigger lifts get more riders)
+  const ls = RZ.lifts; if (!ls.length) return false; let tot = 0; for (const l of ls) tot += l.c.cap; let k = Math.random() * tot;
+  for (const l of ls) { k -= l.c.cap; if (k <= 0) { b.L = l; break; } } if (!b.L) b.L = ls[0]; b.mode = 'lift'; b.d = 0; return true;
+}
+function rzBotsTick(dt) {
+  if (!HK.ready || !HK.src || !RZ.cur) return;
+  const want = Math.min(rzBotMax(), Math.round((RZ.stats ? RZ.stats.gpm : 0) * 0.6) + (RZ.lifts.length ? 1 : 0));
+  while (RZ.bots.length < want) RZ.bots.push(rzBotMake(RZ.bots.length));
+  RZ.bots.forEach((b, i) => {
+    const R0 = b.r.root;
+    if (i >= want) { R0.visible = false; b.mode = 'wait'; b.wait = 1; return; }
+    if (b.mode === 'wait') { R0.visible = false; b.wait -= dt; if (b.wait <= 0 && !rzBotLift(b)) b.wait = 2; return; }
+    if (b.mode === 'lift') {
+      const L = b.L; if (!RZ.lifts.includes(L)) { b.mode = 'wait'; b.wait = 1; return; }
+      b.d += dt * L.c.sp * (L.c.tow ? 1 : 1);
+      if (b.d >= L.len) { b.mode = 'ski'; b.x = L.tx + L.px * 3; b.z = L.tz - 4; b.sp = 7 + Math.random() * 5; b.vx = 0; b.tx = b.x; b.retgt = 0; b.air = false; b.y = physH(b.x, b.z); return; }
+      R0.visible = true;
+      if (L.c.tow) { const x = L.ax + L.ux * b.d + L.px * 0.9, z = L.az + L.uz * b.d + L.pz * 0.9; R0.position.set(x, groundH(x, z) + 0.02, z); R0.rotation.set(0, Math.atan2(L.ux, L.uz), 0); lobbyPose(b, 0); }
+      else { rzLiftPt(L, b.d, 1, R0.position); R0.position.y -= 2.98; R0.rotation.set(0, Math.atan2(L.ux, L.uz), 0); rzBotSit(b); }
+      return;
+    }
+    // skiing down: carve toward a target line, often lining up one of your jumps
+    R0.visible = true; b.retgt -= dt;
+    if (b.retgt <= 0) { b.retgt = 2.5 + Math.random() * 3; const W = rzW() / 2 - 5; b.tx = (Math.random() * 2 - 1) * W;
+      if (Math.random() < 0.6) { const ks = kickers.filter((k) => !k.feeder && k.z < b.z - 8 && k.z > b.z - 90); if (ks.length) { const k = ks[(Math.random() * ks.length) | 0]; b.tx = k.x; b.retgt = 6; } } }
+    if (b.air) {
+      b.vy -= 9.8 * dt; b.y += b.vy * dt; b.z -= b.sp * dt; b.x += b.vx * dt; b.at += dt; const gy = physH(b.x, b.z);
+      if (b.y <= gy && b.vy < 0) { b.air = false; b.y = gy; }
+      R0.position.set(b.x, b.y, b.z); R0.rotation.set(0, Math.atan2(b.vx, -b.sp), 0); lobbyPose(b, Math.min(0.99, b.at / b.T));
+    } else {
+      const wob = Math.sin(b.z * 0.09 + i) * 2.2; b.vx += ((b.tx + wob - b.x) * 0.9 - b.vx) * Math.min(1, dt * 1.6); b.vx = Math.max(-7, Math.min(7, b.vx));
+      const kOn = kickerH(b.x, b.z); b.x += b.vx * dt; b.z -= b.sp * dt; b.sp += ((b.z > RZ_B ? 11 : 3) - b.sp) * dt * 0.3;
+      const kNow = kickerH(b.x, b.z), gy = physH(b.x, b.z);
+      if (kOn > 0.6 && kNow < 0.05) { const k = kickers.find((q) => Math.abs(b.x - q.x) < q.W / 2 + 0.5 && b.z < q.z - q.L && b.z > q.z - q.L - 2);
+        if (k && !k.feeder) { b.air = true; b.vy = b.sp * (2 * k.H / k.L) * 0.8; b.at = 0; b.T = 2 * b.vy / 9.8 + 0.3; b.g = Math.random() < 0.5; b.hand = Math.random() < 0.5 ? 'L' : 'R'; b.foot = b.hand; b.y = b.y; } }
+      if (!b.air) b.y = gy;
+      b.lean += (Math.max(-0.6, Math.min(0.6, -b.vx * 0.07)) - b.lean) * Math.min(1, dt * 5);
+      R0.position.set(b.x, b.y + 0.02, b.z); R0.rotation.set(0, Math.atan2(b.vx, -b.sp), 0); R0.rotateZ(b.lean); lobbyPose(b, 0, b.lean);
+      if (b.z < RZ_B - 40) { b.mode = 'wait'; b.wait = 0.6 + Math.random() * 1.5; R0.visible = false; }
+    }
+  });
+}
+function rzBotsHide() { for (const b of RZ.bots) b.r.root.visible = false; }
+
+// ---------- resort economy ----------
+function rzStats(d) {
+  let ap = 0, cap = 0, ex = 0, up = 0; const cats = new Set();
+  for (const it of d.items) { const c = RZ_BY[it[0]]; if (!c) continue; ap += c.ap; cats.add(c.cat); if (c.kind === 'lift') cap += c.cap; ex += c.ex || 0; up += c.up || 0; }
+  ex = Math.min(ex, 10);
+  const Ae = 60 * (1 - Math.exp(-ap / 60)) + cats.size * 1.5, rating = Math.min(5, Math.max(1, 1 + 4 * (1 - Math.exp(-Ae / 24)))), fair = 6 + rating * 5;
+  const pf = Math.min(1.4, Math.max(0.05, 1.6 - 0.8 * d.price / fair)), demand = (3 + Ae * 0.5) * pf, gpm = Math.min(demand, cap);
+  return { ap, rating, fair, demand, cap, gpm, ppm: gpm * (d.price + ex) - up, ex, up, full: demand > cap + 0.5 };
+}
+function rzEco(dt) {
+  const d = RZ.d; if (!d) return; const s = rzStats(d); if (RZ.cur === d) RZ.stats = s; RZ.myStats = s;
+  const g = s.ppm / 60 * dt; d.cash = Math.max(0, d.cash + g); if (g > 0) d.earned = (d.earned || 0) + g; d.last = Date.now(); RZ.saveDirty = true;
+}
+function rzOffline(d) { const s = rzStats(d), mins = Math.min(240, Math.max(0, (Date.now() - (d.last || Date.now())) / 60000)), g = Math.max(0, s.ppm) * mins * 0.5;
+  d.last = Date.now(); if (g >= 1) { d.cash += g; d.earned = (d.earned || 0) + g; return g; } return 0; }
+function rzLoad() { try { const d = JSON.parse(localStorage.getItem('op-resort') || 'null'); if (d && Array.isArray(d.items)) { d.items = d.items.filter((it) => RZ_BY[it[0]]); return d; } } catch (e) {} return null; }
+function rzSave() { if (!RZ.d) return; try { localStorage.setItem('op-resort', JSON.stringify(RZ.d)); } catch (e) {} RZ.saveDirty = false; }
+function rzDirty() { RZ.saveDirty = true; if (!RZ.pubDirty) { RZ.pubDirty = true; RZ.pubT = 40; } rzSave(); }
+async function rzPublish() {
+  const d = RZ.d; if (!d || !ACCT.tok) return; RZ.pubDirty = false; const s = rzStats(d);
+  try { await acctCall('/resort/save', { token: ACCT.tok, resort: { name: d.name, li: d.li, wi: d.wi, seed: d.seed, price: d.price, items: d.items, rating: Math.round(s.rating * 10) / 10 } }); } catch (e) { RZ.pubDirty = true; RZ.pubT = 60; }
+}
+setInterval(() => {
+  if (!RZ.d && ACCT.tok) { const d = rzLoad(); if (d) { rzOffline(d); RZ.d = d; } }
+  if (!ACCT.tok && RZ.d && !RZ.on && RUNMODE !== 'resort' && state !== 'resort') RZ.d = null;
+  rzEco(1); RZ.saveT += 1; if (RZ.saveDirty && RZ.saveT >= 10) { RZ.saveT = 0; rzSave(); }
+  if (RZ.pubDirty && (RZ.pubT -= 1) <= 0) rzPublish();
+  if (RZ.on) rzHud();
+}, 1000);
+// ---------- camera ----------
+function rzCamFit() { const C = RZ.cam, top = rzTop(); C.tfx = C.fx = 0; C.tfz = C.fz = (top + RZ_B - 40) / 2; C.tdist = C.dist = Math.min(520, Math.max(170, (top - RZ_B + 60) * 0.85)); C.yaw = Math.PI * 1.08; C.pitch = 0.5; }
+function rzCamTick(dt) {
+  const C = RZ.cam, k = RZ.keys, sp = C.dist * 0.9 * dt, fx = -Math.sin(C.yaw), fz = -Math.cos(C.yaw), rx = -fz, rz = fx;
+  let mx = 0, mz = 0; if (k.has('KeyW') || k.has('ArrowUp')) mz += 1; if (k.has('KeyS') || k.has('ArrowDown')) mz -= 1; if (k.has('KeyD') || k.has('ArrowRight')) mx += 1; if (k.has('KeyA') || k.has('ArrowLeft')) mx -= 1;
+  C.tfx += (fx * mz + rx * mx) * sp; C.tfz += (fz * mz + rz * mx) * sp;
+  if (k.has('KeyQ')) C.yaw += dt * 1.3; if (k.has('KeyE')) C.yaw -= dt * 1.3; if (k.has('KeyZ')) C.tdist *= 1 - dt * 1.2; if (k.has('KeyX')) C.tdist *= 1 + dt * 1.2;
+  const W = rzW() / 2 + 40; C.tfx = Math.max(-W, Math.min(W, C.tfx)); C.tfz = Math.max(RZ_B - 90, Math.min(rzTop() + 40, C.tfz)); C.tdist = Math.max(18, Math.min(560, C.tdist));
+  const e = Math.min(1, dt * 7); C.fx += (C.tfx - C.fx) * e; C.fz += (C.tfz - C.fz) * e; C.dist += (C.tdist - C.dist) * e;
+  const fy = groundH(C.fx, C.fz), cp = Math.cos(C.pitch);
+  camera.position.set(C.fx + Math.sin(C.yaw) * cp * C.dist, fy + Math.sin(C.pitch) * C.dist, C.fz + Math.cos(C.yaw) * cp * C.dist);
+  const gy = groundH(camera.position.x, camera.position.z) + 4; if (camera.position.y < gy) camera.position.y = gy;
+  camera.lookAt(C.fx, fy, C.fz); if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }
+  P.x = C.fx; P.z = C.fz + 105 - Math.min(80, C.dist * 0.25); P.y = fy;   // the fine terrain grid follows what you're looking at
+}
+// the resort view takes over drawing while you're in it
+function rzFrame(rdt) {
+  if (!RZ.on) return false; const dt = Math.min(0.05, rdt || 0.016); RZ.t += dt;
+  rzCamTick(dt); updateTerrain(false); updateFar(); floodTick();
+  if (RZ.kb && RZ.mode === 'build' && RZ.own) { const a = rzAim(); rzPointer(a[0], a[1]); }
+  for (const L of RZ.lifts) rzLiftTick(L, dt); rzBotsTick(dt); rzFx(dt);
+  if (R.rider) R.rider.visible = false; if (typeof HK !== 'undefined' && HK.root) HK.root.visible = false;
+  if (scene.fog.density > 0.0018) scene.fog.density = 0.0018;
+  renderer.render(scene, camera); return true;
+}
+function rzFx(dt) {   // snow cannons blow, fire pits flicker
+  for (const [it, rec] of RZ.live) { const m = rec.mesh; if (!m) continue;
+    if (m.userData.nozzle && Math.random() < dt * 22) { const v = m.localToWorld(RZ_V.copy(m.userData.nozzle)), a = m.rotation.y; emit(v.x, v.y, v.z, -Math.sin(a) * 7 + (Math.random() - 0.5), 2 + Math.random(), -Math.cos(a) * 7 + (Math.random() - 0.5), 0.7 + Math.random() * 0.6, 1.6 + Math.random()); }
+    if (m.userData.fire) m.userData.fire.scale.set(1, 0.8 + 0.3 * Math.sin(RZ.t * 13 + it[1]), 1); }
+}
+// ---------- pointing at the snow ----------
+const RZ_RC = new THREE.Raycaster(), RZ_NDC = new THREE.Vector2();
+function rzRay(cx, cy) {
+  const r = renderer.domElement.getBoundingClientRect(); RZ_NDC.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); RZ_RC.setFromCamera(RZ_NDC, camera);
+  const o = RZ_RC.ray.origin, dv = RZ_RC.ray.direction; let t0 = 0, t = 0;
+  for (let i = 0; i < 500; i++) { t += 1 + t * 0.012; const x = o.x + dv.x * t, y = o.y + dv.y * t, z = o.z + dv.z * t;
+    if (y < groundH(x, z)) { for (let k = 0; k < 12; k++) { const m = (t0 + t) / 2; if (o.y + dv.y * m < groundH(o.x + dv.x * m, o.z + dv.z * m)) t = m; else t0 = m; } return { x: o.x + dv.x * t, z: o.z + dv.z * t }; }
+    t0 = t; if (t > 1400) break; }
+  return null;
+}
+const rzSnap = (v) => RZ.grid ? Math.round(v / RZ.grid) * RZ.grid : Math.round(v * 10) / 10;
+// ---------- the ghost (what you're about to place) ----------
+function rzGhostOff() { const g = RZ.ghost; if (!g) return; for (const o of g.parts) { if (o.mesh) disposeMesh(o); else scene.remove(o); } RZ.ghost = null; RZ.ghostKey = ''; }
+function rzTint(o, ok) { o.traverse((m) => { if (m.isMesh) { m.material = ok ? RZM.ghostOk : RZM.ghostNo; m.castShadow = false; } }); }
+function rzOutline(f, col) { const pts = rzCorners(f).map((p) => new THREE.Vector3(p[0], groundH(p[0], p[1]) + 0.15, p[1]));
+  const g = new THREE.BufferGeometry().setFromPoints(pts.concat([pts[0]])); return new THREE.Line(g, new THREE.LineBasicMaterial({ color: col, depthTest: false, transparent: true })); }
+function rzGhostShow(it, ok) {
+  const key = it.join(',') + ok; if (key === RZ.ghostKey) return; rzGhostOff(); RZ.ghostKey = key; const c = RZ_BY[it[0]], parts = [];
+  if (c.kind === 'kick') { const k = { type: 'kicker', x: it[1], z: it[2], feeder: false, H: c.H, L: c.L, W: c.W }; buildKicker(k); rzTint(k.mesh, ok); parts.push(k); }
+  else if (c.kind === 'rail') { const p = rzRail(it[1], it[2], c, it[3]); buildKicker(p.k); buildRail(p.r); rzTint(p.k.mesh, ok); rzTint(p.r.mesh, ok); parts.push(p.k, p.r); }
+  else if (c.kind === 'lift') {
+    const g = new THREE.Group(), a = [it[1], it[2]], b = it[4] != null && RZ.lift1 ? [it[4], it[5]] : null, m = ok ? RZM.ghostOk : RZM.ghostNo;
+    for (const p of b ? [a, b] : [a]) { const s = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 3, 16), m); s.position.set(p[0], groundH(p[0], p[1]) + 1.5, p[1]); g.add(s); }
+    if (b) { const n = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 8)); let pv = null;
+      for (let i = 0; i <= n; i++) { const x = a[0] + (b[0] - a[0]) * i / n, z = a[1] + (b[1] - a[1]) * i / n, v = new THREE.Vector3(x, groundH(x, z) + 6, z);
+        if (pv) { const s = new THREE.Mesh(ropeG, m); s.position.copy(pv); s.quaternion.setFromUnitVectors(UP, v.clone().sub(pv).normalize()); s.scale.set(4, pv.distanceTo(v), 4); g.add(s); } pv = v; } }
+    scene.add(g); parts.push(g);
+  } else { const g = rzModel(c); if (c.kind === 'tree') g.scale.setScalar(c.s); g.position.set(it[1], rzGroundMin(rzFP(it)), it[2]); g.rotation.y = it[3]; rzTint(g, ok); scene.add(g); parts.push(g); }
+  if (c.kind !== 'lift' || RZ.lift1) { const ol = rzOutline(rzFP(it), ok ? 0x5dff8a : 0xff4d4d); ol.renderOrder = 9; scene.add(ol); parts.push(ol); }
+  RZ.ghost = { parts, it, ok };
+}
+function rzHoverItem(x, z) { const f = { x, z, hw: 0.4, hd: 0.4, a: 0 }; let best = null;
+  for (const it of RZ.cur.items) if (rzOverlap(f, rzFP(it))) { const c = RZ_BY[it[0]]; if (!best || (c.kind !== 'lift' && RZ_BY[best[0]].kind === 'lift')) best = it; } return best; }
+function rzPointer(cx, cy) {   // mouse moved over the snow in build mode
+  if (RZ.mode !== 'build' || !RZ.own) return; const p = rzRay(cx, cy); RZ.hover = p; if (!p) { rzGhostOff(); return; }
+  const c = RZ.item, x = rzSnap(p.x), z = rzSnap(p.z);
+  if (!c) { const h = rzHoverItem(p.x, p.z); if (h !== RZ.hl) { RZ.hl = h; rzSelOutline(h, 0xffd21f, 'hl'); } return; }
+  let it; if (c.kind === 'lift') it = RZ.lift1 ? [c.id, RZ.lift1[0], RZ.lift1[1], 0, x, z] : [c.id, x, z, 0, x, z + 60];
+  else it = [c.id, x, z, c.kind === 'kick' ? 0 : RZ.rot, 0, 0];
+  let why = c.kind === 'lift' && !RZ.lift1 ? (rzInPlot(x, z, 2) ? '' : 'Inside your land, please') : rzWhy(it, null);
+  const cost = RZ.moving ? 0 : c.cost; if (!why && RZ.d.cash < cost) why = 'Not enough cash';
+  rzGhostShow(it, !why); RZ.ghost.why = why; rzMsg(why || rzHint(), !!why);
+}
+function rzAim() { const cat = document.querySelector('.rzCat'), h = cat && !cat.hidden ? cat.offsetHeight : 0; return [innerWidth / 2, (innerHeight - h) / 2 + 30]; }
+function rzHint() { const k = RZ.kb, c = RZ.item, P1 = k ? 'Enter' : 'Click';
+  if (!c) return k ? '1-6 picks a group, [ ] picks an item · aim at something you built and press Enter to change it' : 'Pick something from the bar, or click a placed thing to move or sell it';
+  if (c.kind === 'lift') return RZ.lift1 ? P1 + ' where the TOP station goes (up the hill) · Esc to cancel' : P1 + ' where the BOTTOM station goes';
+  return P1 + ' to place · ' + (c.kind === 'kick' ? 'jumps always face downhill' : 'R to turn') + ' · Esc to stop'; }
+function rzClick(cx, cy) {
+  if (RZ.mode !== 'build' || !RZ.own) return; rzPointer(cx, cy); const p = RZ.hover; if (!p) return; const c = RZ.item;
+  if (!c) { const h = rzHoverItem(p.x, p.z); rzSelect(h); return; }
+  if (c.kind === 'lift' && !RZ.lift1) { if (!rzInPlot(rzSnap(p.x), rzSnap(p.z), 2)) return rzToast('Put it inside your land'); RZ.lift1 = [rzSnap(p.x), rzSnap(p.z)]; rzGhostOff(); rzPointer(cx, cy); return; }
+  const g = RZ.ghost; if (!g) return; if (!g.ok) { rzToast(g.why || 'Can\'t go there'); sfxNo(); return; }
+  const it = g.it.slice(); if (RZ.moving) { const m = RZ.moving; RZ.undo.push({ op: 'move', it: m, from: m.slice(1, 6) }); for (let i = 1; i <= 5; i++) m[i] = it[i]; rzSpawn(m); RZ.moving = null; RZ.item = null; RZ.lift1 = null; rzGhostOff(); rzSelect(m); }
+  else { RZ.d.cash -= c.cost; RZ.d.items.push(it); rzSpawn(it); RZ.undo.push({ op: 'add', it, cost: c.cost }); if (c.kind === 'lift') { RZ.lift1 = null; } rzGhostOff(); rzTut(2); }
+  if (RZ.undo.length > 40) RZ.undo.shift(); rzDirty(); rzHud(); sfxPlace();
+}
+function sfxPlace() { try { if (typeof sfxBank === 'function') sfxBank(); } catch (e) {} }
+function sfxNo() {}
+function rzSell(it) { if (!it) return; const c = RZ_BY[it[0]], back = it[6] ? 0 : Math.round(c.cost * 0.75);
+  rzUnspawn(it); RZ.d.items = RZ.d.items.filter((o) => o !== it); RZ.d.cash += back; RZ.undo.push({ op: 'sell', it, back }); rzSelect(null); rzDirty(); rzHud(); rzToast(back ? 'Sold for $' + fmt(back) : 'Removed'); }
+function rzTurn(it, dir) { const c = RZ_BY[it[0]]; if (c.kind === 'kick' || c.kind === 'lift' || c.kind === 'tree') return rzToast(c.kind === 'kick' ? 'Jumps always face downhill' : 'This one doesn\'t turn');
+  const old = it[3]; it[3] = c.kind === 'rail' ? Math.max(-0.52, Math.min(0.52, old + dir * 0.13)) : old + dir * Math.PI / 4;
+  if (rzWhy(it, it)) { it[3] = old; return rzToast('No room to turn it'); } rzUnspawn(it); rzSpawn(it); RZ.undo.push({ op: 'move', it, from: [it[1], it[2], old, it[4], it[5]] }); rzDirty(); rzSelOutline(it, 0xffd21f, 'sel'); }
+function rzUndo() { const u = RZ.undo.pop(); if (!u) return rzToast('Nothing to undo'); const it = u.it;
+  if (u.op === 'add') { rzUnspawn(it); RZ.d.items = RZ.d.items.filter((o) => o !== it); RZ.d.cash += u.cost; }
+  else if (u.op === 'sell') { RZ.d.items.push(it); rzSpawn(it); RZ.d.cash = Math.max(0, RZ.d.cash - u.back); }
+  else if (u.op === 'move') { rzUnspawn(it); for (let i = 0; i < 5; i++) it[i + 1] = u.from[i]; rzSpawn(it); }
+  rzSelect(null); rzDirty(); rzHud(); rzToast('Undone'); }
+function rzMove(it) { if (!it) return; rzSelect(null); rzUnspawn(it); RZ.moving = it; RZ.item = RZ_BY[it[0]]; RZ.rot = it[3]; RZ.lift1 = null; rzMsg(rzHint()); rzCatRender(); }
+function rzCancel() {
+  if (RZ.lift1) { RZ.lift1 = null; rzGhostOff(); return true; }
+  if (RZ.moving) { rzSpawn(RZ.moving); RZ.moving = null; RZ.item = null; rzGhostOff(); rzCatRender(); rzMsg(rzHint()); return true; }
+  if (RZ.item) { RZ.item = null; rzGhostOff(); rzCatRender(); rzMsg(rzHint()); return true; }
+  if (RZ.sel) { rzSelect(null); return true; }
+  return false;
+}
+function rzSelOutline(it, col, slot) { if (RZ[slot]) { scene.remove(RZ[slot]); RZ[slot] = null; } if (!it) return; const o = rzOutline(rzFP(it), col); o.renderOrder = 9; scene.add(o); RZ[slot] = o; }
+function rzSelect(it) {
+  RZ.sel = it; rzSelOutline(it, 0xffd21f, 'sel'); const b = $('rzSel'); if (!b) return; b.hidden = !it; if (!it) return; const c = RZ_BY[it[0]], back = it[6] ? 0 : Math.round(c.cost * 0.75);
+  b.querySelector('b').textContent = c.name; b.querySelector('[data-a=sell]').textContent = back ? 'Sell +$' + fmt(back) : 'Remove';
+  b.querySelector('[data-a=turn]').hidden = c.kind === 'kick' || c.kind === 'lift' || c.kind === 'tree';
+}
+// ---------- input ----------
+(function () {
+  const cv = renderer.domElement; let down = null;
+  cv.addEventListener('pointerdown', (e) => { if (!RZ.on) return; down = { x: e.clientX, y: e.clientY, b: e.button, moved: false, fx: RZ.cam.tfx, fz: RZ.cam.tfz, yaw: RZ.cam.yaw, pitch: RZ.cam.pitch }; });
+  window.addEventListener('pointermove', (e) => { if (!RZ.on) return;
+    if (down && (down.moved || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6)) { down.moved = true; const C = RZ.cam, dx = e.clientX - down.x, dy = e.clientY - down.y;
+      if (down.b === 2 || e.shiftKey) { C.yaw = down.yaw - dx * 0.005; C.pitch = Math.max(0.18, Math.min(1.35, down.pitch + dy * 0.004)); }
+      else { const k = C.dist / 700, fx = -Math.sin(C.yaw), fz = -Math.cos(C.yaw); C.tfx = down.fx - (-fz * dx) * k + fx * dy * k * 1.6; C.tfz = down.fz - (fx * dx) * k + fz * dy * k * 1.6; }
+      return; }
+    if (e.target === cv) { if (RZ.kb && Math.hypot(e.movementX || 0, e.movementY || 0) > 2) rzKb(false); if (!RZ.kb) rzPointer(e.clientX, e.clientY); } });
+  window.addEventListener('pointerup', (e) => { if (!RZ.on || !down) return; rzKb(false); const d = down; down = null; if (d.moved || e.target !== cv) return; if (d.b === 2) { rzCancel(); return; } rzClick(e.clientX, e.clientY); });
+  cv.addEventListener('contextmenu', (e) => { if (RZ.on) e.preventDefault(); });
+  cv.addEventListener('wheel', (e) => { if (!RZ.on) return; e.preventDefault(); RZ.cam.tdist *= Math.exp(Math.sign(e.deltaY) * 0.14); }, { passive: false });
+  const mine = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyZ', 'KeyX', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+  window.addEventListener('keydown', (e) => { if (!RZ.on || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) return;
+    if ($('rzModal') && !$('rzModal').hidden) { if (e.code === 'Escape') { rzModal(null); e.stopImmediatePropagation(); } return; }
+    let used = true; const btn = e.target && e.target.tagName === 'BUTTON' && e.target !== document.body, bld = RZ.mode === 'build' && RZ.own;
+    if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey)) { RZ.keys.delete('KeyZ'); rzUndo(); }
+    else if (mine.includes(e.code)) { RZ.keys.add(e.code); if (bld && !RZ.kb && /Key[WASD]|Arrow/.test(e.code)) rzKb(true); }
+    else if ((e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') && !btn) { if (!bld) { used = false; } else { if (!RZ.kb) rzKb(true); const a = rzAim(); rzClick(a[0], a[1]); } }
+    else if (bld && /^Digit[1-6]$/.test(e.code)) { RZ.tab = RZ_CATS[+e.code.slice(5) - 1]; rzPickItem(0); }
+    else if (bld && (e.code === 'BracketLeft' || e.code === 'BracketRight' || e.code === 'Comma' || e.code === 'Period')) rzPickItem(e.code === 'BracketLeft' || e.code === 'Comma' ? -1 : 1);
+    else if (e.code === 'KeyM' && RZ.sel) rzMove(RZ.sel);
+    else if (!bld && !btn && e.code === 'KeyK') rzSki();
+    else if (!bld && RZ.own && e.code === 'KeyL') rzExpandOpen();
+    else if (!bld && e.code === 'KeyV') rzVisitOpen();
+    else if (!bld && RZ.own && e.code === 'KeyT') rzTradeOpen();
+    else if (!bld && !RZ.own && e.code === 'KeyH') rzHome();
+    else if (e.code === 'Escape') { if (RZ.sel) rzSelect(null); else if (!rzCancel()) { if (RZ.mode === 'build') rzMode('view'); else rzLeave(); } }
+    else if (e.code === 'KeyR' && RZ.item) { RZ.rot += (e.shiftKey ? -1 : 1) * (RZ.item.kind === 'rail' ? 0.13 : Math.PI / 4); if (RZ.item.kind === 'rail') RZ.rot = Math.max(-0.52, Math.min(0.52, RZ.rot)); RZ.ghostKey = ''; if (RZ.hover) rzPointer(RZ.mx || 0, RZ.my || 0); }
+    else if (e.code === 'KeyR' && RZ.sel) rzTurn(RZ.sel, e.shiftKey ? -1 : 1);
+    else if ((e.code === 'Delete' || e.code === 'Backspace') && RZ.sel) rzSell(RZ.sel);
+    else if (e.code === 'KeyB' && RZ.own) rzMode(RZ.mode === 'build' ? 'view' : 'build');
+    else if (e.code === 'KeyG') { RZ.grid = RZ.grid === 1 ? 2 : RZ.grid === 2 ? 0 : 1; rzToast('Grid: ' + (RZ.grid ? RZ.grid + ' m' : 'off')); }
+    else used = false;
+    if (used) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  window.addEventListener('keyup', (e) => { RZ.keys.delete(e.code); }, true);
+  window.addEventListener('mousemove', (e) => { RZ.mx = e.clientX; RZ.my = e.clientY; });
+  window.addEventListener('blur', () => RZ.keys.clear());
+})();
+
+function rzKb(on) { RZ.kb = on; const a = $('rzAim'); if (a) a.hidden = !on || RZ.mode !== 'build'; if (!on) return; rzMsg(rzHint()); }
+function rzPickItem(step) {   // keyboard: pick the next / previous thing in the current group
+  const list = RZ_CAT.filter((x) => x.cat === (RZ.tab || 'Jumps') && !(x.need && (RZ.d.li | 0) < x.need)); if (!list.length) return;
+  let i = list.indexOf(RZ.item); i = step === 0 ? 0 : i < 0 ? (step > 0 ? 0 : list.length - 1) : (i + step + list.length) % list.length;
+  if (RZ.moving) rzCancel(); RZ.item = list[i]; RZ.lift1 = null; rzSelect(null); rzGhostOff(); rzKb(true); rzCatRender(); rzMsg(rzHint()); rzTut(1);
+  const b = document.querySelector('.rzItem[aria-pressed=true]'); if (b) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  rzToast(RZ.item.name + ' · $' + fmt(RZ.item.cost));
+}
+
+// ---------- resort screens ----------
+(function () {
+  const css = document.createElement('style');
+  css.textContent = `
+#rz{position:fixed;inset:0;z-index:40;pointer-events:none;font-family:var(--lbFont);color:#fff}
+#rz>*{pointer-events:auto}
+#rz button{font-family:var(--lbFont);cursor:pointer}
+.rzTop{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:14px;padding:12px 18px;background:linear-gradient(180deg,rgba(8,10,22,.85),rgba(8,10,22,0));pointer-events:none}
+.rzTop>*{pointer-events:auto}
+.rzBack{border:0;background:none;color:#cfd3de;font-style:italic;font-weight:800;text-transform:uppercase;font-size:18px;padding:6px 8px}
+.rzBack:hover{color:#fff}
+.rzName{display:flex;flex-direction:column;line-height:1;margin-right:auto;min-width:0}
+.rzName b{font-style:italic;font-weight:800;text-transform:uppercase;font-size:30px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42vw}
+.rzName b.own{cursor:text}
+.rzName span{color:var(--lb);font-size:18px;letter-spacing:2px;margin-top:3px}
+.rzName span small{color:#9aa1b4;letter-spacing:0;font-size:14px;margin-left:8px;font-style:italic}
+.rzChip{background:var(--lbGlass);box-shadow:inset 0 0 0 1px var(--lbLine);padding:6px 12px 7px;line-height:1;display:flex;flex-direction:column;min-width:92px;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.rzChip small{color:#9aa1b4;font-size:13px;text-transform:uppercase;font-style:italic}
+.rzChip b{font-size:24px;font-style:italic}
+.rzChip.cash b{color:var(--lb)}
+.rzChip.neg b{color:#ff6b6b}
+.rzPrice{display:flex;align-items:center;gap:6px}
+.rzPrice button{width:26px;height:26px;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:20px;line-height:1;font-weight:800}
+.rzPrice button:hover{background:var(--lb);color:var(--lbInk)}
+.rzSide{position:absolute;left:18px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
+.rzBtn{display:flex;align-items:center;gap:10px;min-width:170px;padding:10px 16px;border:0;background:var(--lbGlass);box-shadow:inset 0 0 0 1px var(--lbLine);color:#fff;font-style:italic;font-weight:800;text-transform:uppercase;font-size:21px;text-align:left;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+.rzBtn kbd{margin-left:auto;background:none;box-shadow:none;font:600 12px system-ui;color:#9aa1b4;border:1px solid rgba(255,255,255,.25);padding:1px 5px;border-radius:3px}
+.rzBtn:hover,.rzBtn[aria-pressed=true]{background:var(--lb);color:var(--lbInk)}
+.rzBtn:hover kbd,.rzBtn[aria-pressed=true] kbd{color:var(--lbInk);border-color:rgba(0,0,0,.3)}
+.rzBtn.go{background:var(--lb);color:var(--lbInk)}
+.rzCat{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(0deg,rgba(8,10,22,.94),rgba(8,10,22,.82));box-shadow:0 -1px 0 var(--lbLine);padding:8px 14px 12px}
+.rzTabs{display:flex;gap:2px;align-items:center;margin-bottom:8px}
+.rzTabs button{border:0;background:none;color:#9aa1b4;font-style:italic;font-weight:800;text-transform:uppercase;font-size:18px;padding:4px 12px;position:relative}
+.rzTabs button[aria-selected=true]{color:#fff}
+.rzTabs button[aria-selected=true]::after{content:'';position:absolute;left:10px;right:10px;bottom:-2px;height:3px;background:var(--lb);transform:skewX(-14deg)}
+.rzTools{margin-left:auto;display:flex;gap:6px}
+.rzTools button{border:0;background:rgba(255,255,255,.1);color:#fff;font-style:italic;font-weight:800;text-transform:uppercase;font-size:15px;padding:5px 12px}
+.rzTools button:hover{background:var(--lb);color:var(--lbInk)}
+.rzItems{display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px}
+.rzItem{flex:0 0 128px;position:relative;border:0;padding:0;background:linear-gradient(180deg,#3a4152,#1d2129);box-shadow:inset 0 0 0 2px rgba(255,255,255,.1);color:#fff;text-align:left;overflow:hidden;border-radius:4px}
+.rzItem img{display:block;width:128px;height:84px;object-fit:cover}
+.rzItem .n{display:block;padding:4px 8px 0;font-style:italic;font-weight:800;text-transform:uppercase;font-size:15px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rzItem .p{display:block;padding:0 8px 6px;color:var(--lb);font-size:15px;font-style:italic;font-weight:800}
+.rzItem:hover{box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}
+.rzItem[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--lb)}
+.rzItem.poor .p{color:#ff6b6b}
+.rzItem.lock{opacity:.5}
+.rzItem .lk{position:absolute;inset:0 0 auto 0;height:84px;display:grid;place-items:center;background:rgba(8,10,22,.55);font-size:13px;text-transform:uppercase;font-style:italic;font-weight:800;padding:0 8px;text-align:center}
+.rzMsg{position:absolute;left:50%;transform:translateX(-50%);bottom:186px;background:rgba(8,10,22,.8);padding:6px 14px;font-size:17px;font-style:italic;white-space:nowrap;pointer-events:none}
+.rzMsg.bad{color:#ff8a8a}
+.rzSel{position:absolute;left:50%;transform:translateX(-50%);bottom:226px;display:flex;align-items:center;gap:8px;background:var(--lbGlass);box-shadow:inset 0 0 0 1px var(--lbLine);padding:8px 10px 8px 16px}
+.rzSel b{font-style:italic;text-transform:uppercase;font-size:20px;margin-right:6px}
+.rzSel button{border:0;background:rgba(255,255,255,.12);color:#fff;font-style:italic;font-weight:800;text-transform:uppercase;font-size:16px;padding:6px 12px}
+.rzSel button:hover{background:var(--lb);color:var(--lbInk)}
+.rzSel button[data-a=sell]:hover{background:#ff6b6b;color:#fff}
+.rzCam{position:absolute;right:16px;bottom:190px;display:grid;grid-template-columns:repeat(3,38px);gap:4px}
+.rzCam button{height:38px;border:0;background:var(--lbGlass);box-shadow:inset 0 0 0 1px var(--lbLine);color:#fff;font-size:18px;font-weight:800}
+.rzCam button:hover{background:var(--lb);color:var(--lbInk)}
+#rz.view .rzCam{bottom:18px}
+#rz.view .rzMsg{display:none}
+.rzAim{position:absolute;left:50%;top:calc(50% - var(--rzCatH,0px) / 2 + 30px);width:34px;height:34px;margin:-17px 0 0 -17px;pointer-events:none;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
+.rzAim::after{content:'';position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;background:var(--lb);border-radius:50%}
+.rzToast{position:absolute;left:50%;top:84px;transform:translateX(-50%);background:var(--lb);color:var(--lbInk);font-style:italic;font-weight:800;text-transform:uppercase;font-size:20px;padding:8px 18px;opacity:0;transition:opacity .2s;pointer-events:none;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+.rzToast.on{opacity:1}
+.rzModal{position:absolute;inset:0;display:grid;place-items:center;background:rgba(6,8,18,.55)}
+.rzCard{width:min(520px,92vw);max-height:84vh;overflow:auto;background:#141828;box-shadow:inset 0 0 0 1px var(--lbLine),0 20px 60px rgba(0,0,0,.5);padding:20px 22px}
+.rzCard h2{margin:0 0 4px;font-style:italic;text-transform:uppercase;font-size:34px}
+.rzCard h2::after{content:'';display:block;width:54px;height:4px;margin-top:6px;background:var(--lb);transform:skewX(-14deg)}
+.rzCard p{font-family:system-ui,sans-serif;color:#cfd3de;font-size:15px;line-height:1.45}
+.rzRow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--lbLine)}
+.rzRow .t{flex:1;min-width:0}
+.rzRow .t b{display:block;font-style:italic;text-transform:uppercase;font-size:20px}
+.rzRow .t small{color:#9aa1b4;font-family:system-ui,sans-serif;font-size:13px}
+.rzRow button,.rzCard .go2{border:0;background:var(--lb);color:var(--lbInk);font-style:italic;font-weight:800;text-transform:uppercase;font-size:17px;padding:8px 14px;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.rzRow button:disabled{background:rgba(255,255,255,.12);color:#9aa1b4;cursor:default}
+.rzCard input{width:100%;box-sizing:border-box;margin:8px 0;padding:10px 12px;background:#0b0e1a;border:1px solid var(--lbLine);color:#fff;font:600 17px system-ui}
+.rzCard .x{float:right;border:0;background:none;color:#9aa1b4;font-size:26px;line-height:1}
+.rzTut{position:absolute;right:16px;top:84px;width:300px;background:var(--lbGlass);box-shadow:inset 0 0 0 1px var(--lbLine);padding:12px 14px}
+.rzTut small{color:var(--lb);font-style:italic;text-transform:uppercase;font-size:14px}
+.rzTut p{margin:4px 0 8px;font-family:system-ui,sans-serif;font-size:14px;line-height:1.4;color:#e6e8ef}
+.rzTut button{border:0;background:rgba(255,255,255,.12);color:#fff;font-style:italic;font-weight:800;text-transform:uppercase;padding:4px 10px}
+#rzPlay{position:fixed;right:18px;top:18px;z-index:30;display:flex;gap:8px;align-items:center;font-family:var(--lbFont)}
+#rzPlay span{background:var(--lbGlass);padding:6px 12px;font-style:italic;text-transform:uppercase;color:#fff;font-size:17px}
+#rzPlay button{border:0;background:var(--lb);color:var(--lbInk);font-family:var(--lbFont);font-style:italic;font-weight:800;text-transform:uppercase;font-size:16px;padding:6px 12px;cursor:pointer}
+@media (max-width:760px){.rzBtn{min-width:0;font-size:16px;padding:8px 10px}.rzBtn kbd{display:none}.rzChip{min-width:0}.rzChip b{font-size:18px}.rzName b{font-size:22px}.rzItem{flex-basis:104px}.rzItem img{width:104px;height:68px}.rzSide{top:auto;bottom:16px;transform:none}#rz.build .rzSide{display:none}}
+`;
+  document.head.appendChild(css);
+  const el = document.createElement('div'); el.id = 'rz'; el.hidden = true; el.className = 'view';
+  el.innerHTML = `
+<header class="rzTop"><button class="rzBack" data-a="leave">‹ Lobby</button>
+ <div class="rzName"><b></b><span></span></div>
+ <div class="rzChip cash"><small>Cash</small><b id="rzCash">$0</b></div>
+ <div class="rzChip"><small>Guests / min</small><b id="rzGpm">0</b></div>
+ <div class="rzChip" id="rzProfitC"><small>Profit / min</small><b id="rzPpm">$0</b></div>
+ <div class="rzChip"><small>Lift ticket</small><div class="rzPrice"><button data-a="p-">−</button><b id="rzPriceV">$0</b><button data-a="p+">+</button></div></div>
+</header>
+<nav class="rzSide"></nav>
+<div class="rzCat" hidden><div class="rzTabs" role="tablist"></div><div class="rzItems"></div></div>
+<div class="rzSel" id="rzSel" hidden><b></b><button data-a="move">Move <small>M</small></button><button data-a="turn">Turn <small>R</small></button><button data-a="sell">Sell</button><button data-a="unsel">✕</button></div>
+<div class="rzMsg" id="rzMsg"></div>
+<div class="rzCam"><button data-c="rl" title="Turn left (Q)">↺</button><button data-c="f" title="Move forward (W)">▲</button><button data-c="rr" title="Turn right (E)">↻</button>
+ <button data-c="l" title="Move left (A)">◀</button><button data-c="b" title="Move back (S)">▼</button><button data-c="r" title="Move right (D)">▶</button>
+ <button data-c="in" title="Zoom in">+</button><button data-c="fit" title="See it all">⤢</button><button data-c="out" title="Zoom out">−</button></div>
+<div class="rzToast" id="rzToast"></div>
+<div class="rzAim" id="rzAim" hidden></div>
+<div class="rzTut" id="rzTut" hidden><small></small><p></p><button data-a="tutnext">Got it</button></div>
+<div class="rzModal" id="rzModal" hidden><div class="rzCard"></div></div>`;
+  document.body.appendChild(el);
+  const play = document.createElement('div'); play.id = 'rzPlay'; play.hidden = true; play.innerHTML = '<span></span><button data-a="exit">Back to resort</button>'; document.body.appendChild(play);
+  play.querySelector('button').addEventListener('click', () => { if (state === 'play' || state === 'paused') endRun(); });
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a, c = b.dataset.c;
+    if (c) { const C = RZ.cam, fx = -Math.sin(C.yaw), fz = -Math.cos(C.yaw), st = C.dist * 0.35;
+      if (c === 'rl') C.yaw += 0.4; if (c === 'rr') C.yaw -= 0.4; if (c === 'in') C.tdist *= 0.75; if (c === 'out') C.tdist *= 1.33; if (c === 'fit') rzCamFit();
+      if (c === 'f') { C.tfx += fx * st; C.tfz += fz * st; } if (c === 'b') { C.tfx -= fx * st; C.tfz -= fz * st; } if (c === 'l') { C.tfx += fz * st; C.tfz -= fx * st; } if (c === 'r') { C.tfx -= fz * st; C.tfz += fx * st; } return; }
+    if (!a) return;
+    if (a === 'leave') rzLeave();
+    else if (a === 'p-' || a === 'p+') { if (!RZ.own) return; RZ.d.price = Math.max(0, Math.min(80, RZ.d.price + (a === 'p+' ? 1 : -1) * (e.shiftKey ? 5 : 1))); rzDirty(); rzHud(); }
+    else if (a === 'build') rzMode(RZ.mode === 'build' ? 'view' : 'build');
+    else if (a === 'ski') rzSki();
+    else if (a === 'expand') rzExpandOpen();
+    else if (a === 'visit') rzVisitOpen();
+    else if (a === 'trade') rzTradeOpen();
+    else if (a === 'home') rzHome();
+    else if (a === 'move') rzMove(RZ.sel);
+    else if (a === 'turn') rzTurn(RZ.sel, 1);
+    else if (a === 'sell') rzSell(RZ.sel);
+    else if (a === 'unsel') rzSelect(null);
+    else if (a === 'undo') rzUndo();
+    else if (a === 'grid') { RZ.grid = RZ.grid === 1 ? 2 : RZ.grid === 2 ? 0 : 1; b.textContent = 'Grid ' + (RZ.grid ? RZ.grid + 'm' : 'off'); }
+    else if (a === 'done') rzMode('view');
+    else if (a === 'tutnext') rzTut(-1);
+  });
+  el.querySelector('.rzName b').addEventListener('click', () => { if (RZ.own) rzRenameOpen(); });
+})();
+function rzToast(t) { const e = $('rzToast'); if (!e) return; e.textContent = t; e.classList.add('on'); clearTimeout(RZ.toastT); RZ.toastT = setTimeout(() => e.classList.remove('on'), 1800); }
+function rzMsg(t, bad) { const e = $('rzMsg'); if (!e) return; e.textContent = t || ''; e.classList.toggle('bad', !!bad); e.hidden = !t; }
+const rzMoney = (v) => (v < 0 ? '−$' : '$') + fmt(Math.abs(v));
+function rzStars(r) { let s = ''; for (let i = 1; i <= 5; i++) s += r >= i - 0.25 ? '★' : r >= i - 0.75 ? '⯪' : '☆'; return s; }
+function rzHud() {
+  const d = RZ.cur; if (!d) return; const s = RZ.stats || rzStats(d), own = RZ.own && !!RZ.d;
+  const nm = document.querySelector('.rzName b'); nm.textContent = d.name; nm.classList.toggle('own', own); nm.title = own ? 'Click to rename' : '';
+  const sp = document.querySelector('.rzName span'); sp.textContent = rzStars(s.rating); const sm = document.createElement('small');
+  sm.textContent = own ? (s.cap <= 0 ? 'Build a lift so guests can come' : s.full ? 'Lifts are full: add another lift' : RZ.d.price > s.fair * 1.5 ? 'Tickets cost too much' : (d.li < RZ_LENS.length - 1 ? 'Land: ' + RZ_LENS[d.li] + ' m × ' + RZ_WIDS[d.wi] + ' m' : 'Full size')) : 'Visiting ' + RZ.owner; sp.appendChild(sm);
+  $('rzCash').textContent = own ? rzMoney(RZ.d.cash) : '—'; $('rzGpm').textContent = s.gpm.toFixed(1); $('rzPpm').textContent = own ? rzMoney(Math.round(s.ppm)) : '—';
+  $('rzProfitC').classList.toggle('neg', s.ppm < 0); $('rzPriceV').textContent = '$' + d.price;
+  document.querySelectorAll('.rzPrice button').forEach((b) => { b.hidden = !own; });
+  if (RZ.mode === 'build') document.querySelectorAll('.rzItem').forEach((b) => { const c = RZ_BY[b.dataset.id]; b.classList.toggle('poor', RZ.d.cash < c.cost); });
+}
+function rzSideRender() {
+  const n = document.querySelector('.rzSide'); n.textContent = '';
+  const add = (a, t, k, go) => { const b = document.createElement('button'); b.className = 'rzBtn' + (go ? ' go' : ''); b.dataset.a = a; b.textContent = t; if (k) { const kb = document.createElement('kbd'); kb.textContent = k; b.appendChild(kb); } n.appendChild(b); return b; };
+  if (RZ.own) { add('build', 'Build', 'B').setAttribute('aria-pressed', String(RZ.mode === 'build')); add('ski', 'Ski it', 'K', true); add('expand', 'Expand land', 'L'); add('visit', 'Visit resorts', 'V'); add('trade', 'Trade in cash', 'T'); }
+  else { add('ski', 'Ski it', 'K', true); add('visit', 'Visit another', 'V'); add('home', 'My resort', 'H'); }
+}
+function rzCatRender() {
+  const cat = document.querySelector('.rzCat'), tabs = cat.querySelector('.rzTabs'), box = cat.querySelector('.rzItems'); RZ.tab = RZ.tab || 'Jumps';
+  tabs.textContent = ''; for (const t of RZ_CATS) { const b = document.createElement('button'); b.type = 'button'; b.textContent = (RZ_CATS.indexOf(t) + 1) + ' ' + t; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(RZ.tab === t)); b.addEventListener('click', () => { RZ.tab = t; rzCatRender(); }); tabs.appendChild(b); }
+  const tools = document.createElement('div'); tools.className = 'rzTools'; tools.innerHTML = '<button data-a="undo">Undo</button><button data-a="grid">Grid ' + (RZ.grid ? RZ.grid + 'm' : 'off') + '</button><button data-a="done">Done</button>'; tabs.appendChild(tools);
+  requestAnimationFrame(() => $('rz').style.setProperty('--rzCatH', cat.offsetHeight + 'px'));
+  box.textContent = '';
+  for (const c of RZ_CAT.filter((x) => x.cat === RZ.tab)) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'rzItem'; b.dataset.id = c.id; b.setAttribute('aria-pressed', String(RZ.item === c));
+    const im = document.createElement('img'); im.alt = ''; im.src = rzThumb(c); const n = document.createElement('span'); n.className = 'n'; n.textContent = c.name; const p = document.createElement('span'); p.className = 'p'; p.textContent = '$' + fmt(c.cost);
+    b.append(im, n, p); const locked = c.need && (RZ.d.li | 0) < c.need; if (locked) { b.classList.add('lock'); const l = document.createElement('span'); l.className = 'lk'; l.textContent = 'Expand land to ' + RZ_LENS[c.need] + ' m'; b.appendChild(l); }
+    b.title = c.kind === 'lift' ? 'Carries ' + c.cap + ' guests a minute · up to ' + c.max + ' m · $' + c.up + '/min to run' : (c.ex ? '+$' + c.ex + ' per guest · ' : '') + 'Appeal +' + c.ap;
+    b.addEventListener('click', () => { if (locked) return rzToast('Expand your land to unlock this'); if (RZ.moving) rzCancel(); RZ.item = RZ.item === c ? null : c; RZ.lift1 = null; rzSelect(null); rzGhostOff(); rzCatRender(); rzMsg(rzHint()); rzTut(1); });
+    box.appendChild(b);
+  }
+  rzHud();
+}
+function rzThumb(c) {
+  if (c._th) return c._th; rzMats();
+  const S = new THREE.Scene(); S.add(new THREE.HemisphereLight(0xffffff, 0x3a4152, 1.2)); const dl = new THREE.DirectionalLight(0xffffff, 1.1); dl.position.set(-6, 9, -7); S.add(dl);
+  const g = rzModel(c); if (c.kind === 'tree') g.scale.setScalar(c.s); S.add(g); const bx = new THREE.Box3().setFromObject(g), ctr = bx.getCenter(new THREE.Vector3()), sz = bx.getSize(new THREE.Vector3()).length();
+  const cam = new THREE.PerspectiveCamera(30, 128 / 84, 0.1, 500); cam.position.set(ctr.x - sz * 1.05, ctr.y + sz * 0.6, ctr.z - sz * 1.25); cam.lookAt(ctr);
+  const W = 256, H = 168, rt = new THREE.WebGLRenderTarget(W, H), px = new Uint8Array(W * H * 4), ex = renderer.toneMappingExposure;
+  try { renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(S, cam); renderer.readRenderTargetPixels(rt, 0, 0, W, H, px); } finally { renderer.setRenderTarget(null); renderer.toneMappingExposure = ex; }
+  rt.dispose(); const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'), img = x.createImageData(W, H);
+  for (let y = 0; y < H; y++) for (let i = 0; i < W; i++) { const s = ((H - 1 - y) * W + i) * 4, t = (y * W + i) * 4; for (let k = 0; k < 3; k++) img.data[t + k] = Math.round(255 * Math.pow(px[s + k] / 255, 1 / 2.2)); img.data[t + 3] = px[s + 3]; }
+  x.putImageData(img, 0, 0); return (c._th = cv.toDataURL());
+}
+function rzMode(m) {
+  if (m === 'build' && !RZ.own) return; RZ.mode = m; rzCancel(); rzCancel(); rzSelect(null); rzGhostOff(); rzSelOutline(null, 0, 'hl'); RZ.hl = null;
+  const el = $('rz'); el.className = m; el.querySelector('.rzCat').hidden = m !== 'build'; if (m !== 'build') el.style.setProperty('--rzCatH', '0px'); $('rzAim').hidden = !(RZ.kb && m === 'build'); rzMsg(m === 'build' ? rzHint() : '');
+  if (m === 'build') { rzCatRender(); if ((RZ.d.tut | 0) < 4) rzTut(0); } else $('rzTut').hidden = true;
+  rzSideRender();
+}
+const RZ_TUT = [['Build mode', 'Pick something from the bar at the bottom. Jumps, rails, lifts, buildings, trees.'],
+  ['Placing', 'Move over the snow: green means it fits, red means it doesn\'t. R turns it. Click to place. Lifts take two clicks: bottom station, then top.'],
+  ['Changing things', 'Click anything you\'ve built to move, turn or sell it (you get 75% back). Ctrl+Z undoes.'],
+  ['Getting around', 'WASD or arrows move, Q / E turn, scroll or Z / X zoom. The buttons bottom right do the same.'],
+  ['No mouse?', 'Move with WASD and a crosshair shows up. 1-6 picks a group, [ and ] pick an item, Enter places it. Aim at something you built and press Enter to pick it: M moves, R turns, Delete sells.']];
+function rzTut(step) {
+  const d = RZ.d, b = $('rzTut'); if (!d || !b) return; let t = d.tut | 0;
+  if (step === -1) t++; else if (step > t) t = step; else if (step < t && step !== 0) return;
+  d.tut = t; RZ.saveDirty = true; if (t >= RZ_TUT.length || RZ.mode !== 'build') { b.hidden = true; return; }
+  b.hidden = false; b.querySelector('small').textContent = (t + 1) + ' / ' + RZ_TUT.length + ' · ' + RZ_TUT[t][0]; b.querySelector('p').textContent = RZ_TUT[t][1];
+}
+// ---------- modals ----------
+function rzModal(fill) { const m = $('rzModal'); if (!fill) { m.hidden = true; return; } const c = m.querySelector('.rzCard'); c.textContent = ''; const x = document.createElement('button'); x.className = 'x'; x.textContent = '×'; x.addEventListener('click', () => rzModal(null)); c.appendChild(x); fill(c); m.hidden = false; setTimeout(() => { const f = c.querySelector('input,.rzRow button:not(:disabled),.go2') || x; f.focus(); }, 40); }
+function rzH2(c, t, p) { const h = document.createElement('h2'); h.textContent = t; c.appendChild(h); if (p) { const q = document.createElement('p'); q.textContent = p; c.appendChild(q); } }
+function rzRow(c, title, sub, btn, ok, fn) { const r = document.createElement('div'); r.className = 'rzRow'; const t = document.createElement('div'); t.className = 't'; const b = document.createElement('b'); b.textContent = title; const s = document.createElement('small'); s.textContent = sub; t.append(b, s);
+  r.appendChild(t); if (btn) { const k = document.createElement('button'); k.textContent = btn; k.disabled = !ok; k.addEventListener('click', fn); r.appendChild(k); } c.appendChild(r); return r; }
+function rzExpandOpen() {
+  const d = RZ.d; rzModal((c) => {
+    rzH2(c, 'Expand land', 'More land means room for more runs, longer lifts and bigger jumps. Longer land opens up the Huge booter and the Fast quad.');
+    const li = d.li | 0, wi = d.wi | 0;
+    if (li < RZ_LENS.length - 1) rzRow(c, 'Further up the hill', RZ_LENS[li] + ' m → ' + RZ_LENS[li + 1] + ' m long', '$' + fmt(RZ_LCOST[li + 1]), d.cash >= RZ_LCOST[li + 1], () => { d.cash -= RZ_LCOST[li + 1]; d.li = li + 1; rzDirty(); rzWorld(); rzCamFit(); rzModal(null); rzHud(); rzToast('Your land is now ' + RZ_LENS[d.li] + ' m long'); });
+    else rzRow(c, 'Further up the hill', 'Maxed out at ' + RZ_LENS[li] + ' m');
+    if (wi < RZ_WIDS.length - 1) rzRow(c, 'Wider', RZ_WIDS[wi] + ' m → ' + RZ_WIDS[wi + 1] + ' m wide', '$' + fmt(RZ_WCOST[wi + 1]), d.cash >= RZ_WCOST[wi + 1], () => { d.cash -= RZ_WCOST[wi + 1]; d.wi = wi + 1; rzDirty(); rzWorld(); rzModal(null); rzHud(); rzToast('Your land is now ' + RZ_WIDS[d.wi] + ' m wide'); });
+    else rzRow(c, 'Wider', 'Maxed out at ' + RZ_WIDS[wi] + ' m');
+  });
+}
+function rzTradeOpen() {
+  const d = RZ.d, day = new Date().toISOString().slice(0, 10); if (d.tradeDay !== day) { d.tradeDay = day; d.tradeN = 0; }
+  rzModal((c) => {
+    rzH2(c, 'Trade in cash', 'Swap resort cash for a few coins for the shop. The rate is rough on purpose, and you can only trade ' + RZ_TRADE.day + ' coins worth a day.');
+    const left = RZ_TRADE.day - (d.tradeN | 0);
+    const row = rzRow(c, '$' + fmt(RZ_TRADE.cash) + ' → ' + RZ_TRADE.coins + ' coins', 'Left today: ' + left + ' coins', 'Trade', d.cash >= RZ_TRADE.cash && left >= RZ_TRADE.coins, () => {
+      if (d.cash < RZ_TRADE.cash || (d.tradeN | 0) + RZ_TRADE.coins > RZ_TRADE.day) return; d.cash -= RZ_TRADE.cash; d.tradeN = (d.tradeN | 0) + RZ_TRADE.coins;
+      STORE.coins += RZ_TRADE.coins; coinSave(); coinSync(); rzDirty(); rzHud(); rzToast('+' + RZ_TRADE.coins + ' coins'); rzTradeOpen(); });
+  });
+}
+function rzRenameOpen() {
+  rzModal((c) => { rzH2(c, 'Name your resort', 'Everyone visiting will see it. Keep it friendly.');
+    const i = document.createElement('input'); i.maxLength = 28; i.value = RZ.d.name; c.appendChild(i);
+    const b = document.createElement('button'); b.className = 'go2'; b.textContent = 'Save'; c.appendChild(b);
+    const go = () => { const v = i.value.replace(/[^\w '’!.&-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 28); if (v.length < 3) return rzToast('At least 3 letters'); RZ.d.name = v; rzDirty(); rzHud(); rzModal(null); };
+    b.addEventListener('click', go); i.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') go(); }); setTimeout(() => i.focus(), 30); });
+}
+function rzClean(r) {   // someone else's resort from the server: only known items, sane numbers
+  if (!r || !Array.isArray(r.items)) return null; const n = (v, a, b) => Math.max(a, Math.min(b, +v || 0));
+  return { name: String(r.name || 'Resort').slice(0, 28), li: n(r.li, 0, RZ_LENS.length - 1) | 0, wi: n(r.wi, 0, RZ_WIDS.length - 1) | 0, seed: r.seed | 0, price: n(r.price, 0, 80) | 0, cash: 0,
+    items: r.items.slice(0, 400).filter((it) => Array.isArray(it) && RZ_BY[it[0]]).map((it) => [it[0], n(it[1], -80, 80), n(it[2], -800, 0), n(it[3], -7, 7), n(it[4], -80, 80), n(it[5], -800, 0), it[6] ? 1 : 0]) };
+}
+function rzVisitOpen() {
+  rzModal(async (c) => {
+    rzH2(c, 'Visit resorts', 'Ski other players\' resorts. Every visit tips the owner.');
+    const i = document.createElement('input'); i.placeholder = 'Find a player by username'; i.maxLength = 16; c.appendChild(i);
+    i.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && i.value.trim()) rzVisit(i.value.trim()); });
+    const list = document.createElement('div'); list.textContent = 'Loading…'; c.appendChild(list);
+    try { const r = await acctCall('/resort/list', {}); list.textContent = ''; const rows = (r.list || []).filter((x) => !ACCT.user || x.u.toLowerCase() !== ACCT.user.toLowerCase());
+      if (!rows.length) list.textContent = 'No other resorts yet. Be the first to share yours.';
+      for (const x of rows.slice(0, 40)) rzRow(list, x.name, 'by ' + x.u + ' · ' + rzStars(x.rating || 1) + ' · ' + fmt(x.visits || 0) + ' visits', 'Visit', true, () => rzVisit(x.u)); }
+    catch (e) { list.textContent = 'Can\'t load resorts right now.'; }
+  });
+}
+async function rzVisit(user) {
+  try { const r = await acctCall('/resort/get', { user }); const d = rzClean(r.resort); if (!d) return rzToast('No resort found');
+    rzModal(null); RZ.cur = d; RZ.own = false; RZ.owner = r.user || user; rzMode('view'); RZ.stats = rzStats(d); rzWorld(); rzCamFit(); rzSideRender(); rzHud();
+    if (ACCT.tok) acctCall('/resort/visit', { token: ACCT.tok, user }).catch(() => {}); }
+  catch (e) { rzToast(e.status === 404 ? 'No resort found' : 'Can\'t load that resort'); }
+}
+function rzHome() { RZ.cur = RZ.d; RZ.own = true; RZ.owner = ACCT.user; RZ.stats = rzStats(RZ.d); rzMode('view'); rzWorld(); rzCamFit(); rzSideRender(); rzHud(); }
+// ---------- in and out ----------
+function rzEnter() {
+  if (!ACCT.tok) { ACCT.mode = 'signup'; ACCT.err = ''; ACCT.msg = 'Make an account (or log in) to run your own ski resort.'; acctOpen(); return; }
+  if (!RZ.d) { RZ.d = rzLoad() || rzNew(ACCT.user); const g = rzOffline(RZ.d); if (g >= 1) setTimeout(() => rzToast('While you were away: +$' + fmt(g)), 900); }
+  RZ.cur = RZ.d; RZ.own = true; RZ.owner = ACCT.user; rzShow(); rzSave(); RZ.pubDirty = true; RZ.pubT = 3;
+  acctCall('/resort/tips', { token: ACCT.tok }).then((r) => { if (r && r.tips > 0) { RZ.d.cash += r.tips; rzDirty(); rzHud(); rzToast(fmt(r.visits || 0) + ' visits tipped you $' + fmt(r.tips)); } }).catch(() => {});
+}
+function rzShow() {
+  try { closeSheet(true); } catch (e) {} show(null); state = 'resort'; LEVEL = 'resort'; RZ.on = true; $('rz').hidden = false; $('rzPlay').hidden = true;
+  RZ.stats = rzStats(RZ.cur); rzWorld(); rzCamFit(); rzMode('view'); rzHud();
+}
+function rzLeave() {
+  RZ.on = false; RZ.mode = 'view'; $('rz').hidden = true; rzModal(null); rzClear(); rzBotsHide(); rzSelOutline(null, 0, 'sel'); rzSelOutline(null, 0, 'hl');
+  if (RZ.saveDirty) rzSave(); LEVEL = USER_LEVEL; state = 'title'; show('title'); resetWorld();
+}
+// ---------- skiing a resort ----------
+function rzSki() { rzModal(null); rzMode('view'); RZ.on = false; $('rz').hidden = true; window.__modeOv = 'resort'; startRun(); }
+function rzSkiStart() {
+  let best = null; for (const L of RZ.lifts) if (!best || L.tz > best.tz) best = L;
+  const x = best ? best.tx + best.px * 4 : 0, z = best ? best.tz - 6 : rzTop() - 8;
+  P.x = x; P.z = z; P.y = physH(x, z); P.vz = -2; P.vx = 0; CP.x = x; CP.z = z;
+  camera.position.set(P.x, P.y + 4, P.z + 9); camLook.set(P.x, P.y, P.z - 6); camFocus.set(P.x, P.y + 1.7, P.z);
+  updateTerrain(true); farKey = ''; updateFar();
+  const pl = $('rzPlay'); pl.hidden = false; pl.querySelector('span').textContent = (RZ.own ? '' : 'Visiting · ') + RZ.cur.name;
+}
+function rzHold() { return !!RZ.ride; }
+function rzPlayTick(rdt) {
+  for (const L of RZ.lifts) rzLiftTick(L, rdt); rzBotsTick(rdt); rzFx(rdt);
+  if (RZ.ride) { RZ.ride.t += rdt; const t = RZ.ride.t;
+    if (t > 0.6 && !RZ.ride.moved) { RZ.ride.moved = true; const L = RZ.ride.L; resetPlayer(); const x = L ? L.tx + L.px * 4 : 0, z = L ? L.tz - 6 : rzTop() - 8; P.x = x; P.z = z; P.y = physH(x, z); P.vz = -2; CP.x = x; CP.z = z;
+      camera.position.set(P.x, P.y + 4, P.z + 9); camLook.set(P.x, P.y, P.z - 6); camFocus.set(P.x, P.y + 1.7, P.z); updateTerrain(true); }
+    if (t > 1.0) hudEls.fade.classList.remove('on'); if (t > 1.3) RZ.ride = null; return; }
+  if (P.z < RZ_B - 25 && !(P.crash > 0)) {   // made it to the base: ride the nearest lift back up
+    const sp = Math.hypot(P.vx, P.vz); RZ.baseT = (RZ.baseT || 0) + (sp < 5 || P.z < RZ_B - 52 ? rdt : 0);
+    if (RZ.baseT > 0.7) { RZ.baseT = 0; let L = null, bd = 1e9; for (const l of RZ.lifts) { const dd = Math.hypot(l.ax - P.x, l.az - P.z); if (dd < bd) { bd = dd; L = l; } }
+      RZ.ride = { t: 0, L }; hudEls.fade.classList.add('on'); try { showTrick(L ? L.c.name : 'Hike up', 'Back to the top'); } catch (e) {} }
+  } else RZ.baseT = 0;
+}
+function rzEndRun() {
+  try { bankCombo(); } catch (e) {} let n = 0; try { n = coinEarn('free'); } catch (e) {}
+  RZ.ride = null; hudEls.fade.classList.remove('on'); $('rzPlay').hidden = true; $('hud').hidden = true; $('touch').hidden = true;
+  try { modeExit(); } catch (e) {} show(null);
+  state = 'resort'; LEVEL = 'resort'; RZ.on = true; $('rz').hidden = false; RZ.stats = rzStats(RZ.cur); rzWorld(); rzMode('view'); rzHud(); if (n) rzToast('+' + fmt(n) + ' coins from that run');
+  const C = RZ.cam; C.tfx = C.fx = P.x; C.tfz = C.fz = P.z; C.tdist = C.dist = 90;
+}
+
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
   '#3b5bdb', '#2f9bd6', '#5fd3c6', '#2f7a5a', '#5d7a3e', '#a7c957', '#e9d758', '#c8a27a', '#8a5a3c', '#5b3a2e'];
