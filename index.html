@@ -7469,6 +7469,8 @@ function hkRemote(r, A, B, f) {
   const pr = rd.parts; if (pr.SkiL) pr.SkiL.visible = !r.board; if (pr.SkiR) pr.SkiR.visible = !r.board; for (const q of rd.poles) q.visible = !r.board;
 }
 function hkRemoteDrop(r) { if (r && r.hk) { scene.remove(r.hk.rd.root); r.hk = null; } }
+// first person used to switch the old rider's jacket bits back on every frame (after we hid them), leaving a pale lump on your back
+setFPVis = function (fp) { for (const o of fpParts()) o.visible = !fp && !(o.userData && o.userData.hkHid); };
 
 /* ---------- Main loop ---------- */
 resetWorld();
