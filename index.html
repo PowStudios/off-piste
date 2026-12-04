@@ -6668,6 +6668,134 @@ function passOpen() { passSheet(); passRender(); openSheet('sheetPass'); }
   '.passK{font:12px system-ui,sans-serif;color:#aeb4c2}.passS{margin-top:auto;font:700 12px system-ui,sans-serif;color:#cfd3de}.passCard.can .passS{color:var(--acc,#ffd21f)}';
   document.head.appendChild(st); }
 
+// ===== Emotes: press 1-8 (or the Emotes button) in the lobby or on the snow. Your party sees them too
+// (sent in your presence, played on your rider in their lobby and on the hill). Upper body only, so you can emote mid-run.
+const EMOTES = [
+  { id: 'wave', name: 'Wave', icon: '👋', dur: 2.4 },
+  { id: 'hype', name: 'Hype', icon: '🙌', dur: 2.8 },
+  { id: 'dab', name: 'Dab', icon: '😎', dur: 1.8 },
+  { id: 'flex', name: 'Flex', icon: '💪', dur: 2.4 },
+  { id: 'point', name: 'Number 1', icon: '☝️', dur: 2.2 },
+  { id: 'clap', name: 'Clap', icon: '👏', dur: 2.2 },
+  { id: 'shrug', name: 'Shrug', icon: '🤷', dur: 1.8 },
+  { id: 'bow', name: 'Bow', icon: '🙇', dur: 2.2 },
+];
+const EM = { cur: null, t0: 0, seq: 0, open: false };
+const emNow = () => performance.now() / 1000;
+const emDef = (id) => EMOTES.find((e) => e.id === id);
+function emPlay(id) {
+  const d = emDef(id); if (!d) return;
+  if (state !== 'title' && state !== 'play') return;
+  if (state === 'play' && (P.air || P.crash > 0)) return;
+  EM.cur = id; EM.t0 = emNow(); EM.seq = (EM.seq + 1) % 1000; emClose();
+  emBubble(d.icon);
+}
+const emActive = () => EM.cur && emNow() - EM.t0 < emDef(EM.cur).dur;
+// ---- the pose: hands, spine and head on top of whatever the rider is doing (root space: +Z forward, +Y up)
+function emApply(rd, p, id, t) {
+  const d = emDef(id); if (!d || t < 0 || t > d.dur) return false;
+  const sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  const k = sm(Math.min(t / 0.25, (d.dur - t) / 0.3));
+  const W = rd.restW, Lf = HK_LIFT, hp = W.hips.p, hd = W.head.p;
+  const dy = p.hip.y - (hp.y - Lf), shY = hd.y - Lf - 0.18 + dy;
+  const sgL = Math.sign(W.handL.p.x - hp.x) || 1, sg = { L: sgL, R: -sgL };
+  const tgt = {};
+  const H = (s, x, y, z) => { tgt[s] = hv(hp.x + sg[s] * x, y, hp.z + z); };
+  let spine = 0, lookX = 0, lookY = 0, twist = 0, hipY = 0;
+  const w = Math.sin(t * 9), u = Math.sin(t * 8);
+  if (id === 'wave') { H('R', 0.38 + w * 0.08, shY + 0.26, 0.1); lookX = sg.R * 0.25; }
+  else if (id === 'hype') { H('L', 0.27, shY + 0.42 + 0.05 * u, 0.06); H('R', 0.27, shY + 0.42 - 0.05 * u, 0.06); hipY = 0.035 * Math.abs(Math.sin(t * 8)); spine = -0.12; lookY = -0.25; }
+  else if (id === 'dab') { H('R', 0.58, shY + 0.24, 0.14); H('L', -0.12, shY + 0.06, 0.24); spine = 0.1; lookY = 0.32; lookX = sg.L * 0.55; twist = sg.R * 0.15; }
+  else if (id === 'flex') { const b = 0.03 * Math.sin(t * 6); H('L', 0.36, shY + 0.1 + b, 0.04); H('R', 0.36, shY + 0.1 + b, 0.04); spine = -0.06; lookY = -0.1; }
+  else if (id === 'point') { H('R', 0.2, shY + 0.46, 0.1); spine = -0.1; lookY = -0.45; }
+  else if (id === 'clap') { const c = 0.5 + 0.5 * Math.sin(t * 15); H('L', 0.03 + 0.08 * c, shY - 0.16, 0.34); H('R', 0.03 + 0.08 * c, shY - 0.16, 0.34); spine = 0.05; }
+  else if (id === 'shrug') { H('L', 0.4, shY - 0.26, 0.2); H('R', 0.4, shY - 0.26, 0.2); lookX = 0.25 * Math.sin(t * 3); lookY = -0.05; hipY = 0.02; }
+  else if (id === 'bow') { const b = sm(t / 0.6) * sm((d.dur - t) / 0.6); spine = 0.95 * b; lookY = 0.35 * b; H('L', 0.24, hp.y - Lf + dy + 0.05 - 0.15 * b, 0.12 + 0.25 * b); H('R', 0.24, hp.y - Lf + dy + 0.05 - 0.15 * b, 0.12 + 0.25 * b); }
+  for (const s of ['L', 'R']) if (tgt[s]) p.hands[s].lerp(tgt[s], k);
+  p.spine += spine * k; p.look.x += lookX * k; p.look.y += lookY * k; p.twist += twist * k; p.hip.y += hipY * k;
+  return k > 0.15;
+}
+// play an emote for a remote rider: their presence carries [id, seq]; a new seq starts it here
+function emFromPeer(r) {
+  const e = r && r.pres && r.pres.em; if (!Array.isArray(e) || !emDef(e[0])) return null;
+  if (r._emSeq !== e[1]) { r._emSeq = e[1]; r._emT0 = emNow(); }
+  return { id: e[0], t0: r._emT0 };
+}
+setTimeout(() => {
+  if (typeof HKRider === 'undefined') return;
+  const _pose = HKRider.prototype.pose;
+  HKRider.prototype.pose = function (p) {
+    const e = this._em, on = e && emApply(this, p, e.id, emNow() - e.t0);
+    _pose.call(this, p);
+    // poles stay out of the way while the hands are up
+    if (on) { for (const pl of this.poles) if (pl.visible) { pl.visible = false; this._emPoles = true; } }
+    else if (this._emPoles) { this._emPoles = false; if (!BOARD || this !== HK.rider) for (const pl of this.poles) pl.visible = true; }
+  };
+  if (typeof netExtra === 'function') { const _ne = netExtra; netExtra = function () { const o = _ne(); if (emActive()) o.em = [EM.cur, EM.seq]; return o; }; }
+}, 0);
+// every frame: who is emoting (you, your lobby mates, riders on the hill)
+(function emLoop() {
+  requestAnimationFrame(emLoop);
+  if (typeof HK === 'undefined' || !HK.rider) return;
+  if (EM.cur && state === 'play' && (P.air || P.crash > 0)) EM.cur = null;   // airborne or bailing cancels it
+  HK.rider._em = emActive() ? { id: EM.cur, t0: EM.t0 } : null;
+  if (typeof NET === 'undefined' || !NET.peers) return;
+  for (const [id, r] of NET.peers) {
+    const e = emFromPeer(r);
+    if (r.hk && r.hk.rd) r.hk.rd._em = e;
+    const m = typeof LOBBY !== 'undefined' && LOBBY && LOBBY.mates && LOBBY.mates.get(id); if (m) m.r._em = e;
+    if (e && r._emShown !== r._emSeq && emNow() - e.t0 < 0.2) { r._emShown = r._emSeq; }
+  }
+})();
+// ---- UI: Emotes button + picker, keys 1-8
+function emBubble(icon) {
+  const b = document.createElement('div'); b.className = 'emPop'; b.textContent = icon; document.body.appendChild(b);
+  setTimeout(() => b.remove(), 1400);
+}
+function emClose() { EM.open = false; const w = document.getElementById('emWheel'); if (w) w.hidden = true; }
+function emToggle() {
+  let w = document.getElementById('emWheel');
+  if (!w) {
+    w = document.createElement('div'); w.id = 'emWheel'; w.className = 'emWheel'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Emotes'); w.hidden = true;
+    w.innerHTML = '<p class="emHead">Emotes <small>press 1-8</small></p>';
+    const g = document.createElement('div'); g.className = 'emGrid'; w.append(g);
+    EMOTES.forEach((e, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'emB';
+      b.innerHTML = '<span class="emI"></span><b></b><kbd></kbd>'; b.querySelector('.emI').textContent = e.icon; b.querySelector('b').textContent = e.name; b.querySelector('kbd').textContent = i + 1;
+      b.addEventListener('click', () => emPlay(e.id)); g.append(b); });
+    document.body.appendChild(w);
+  }
+  EM.open = w.hidden; w.hidden = !w.hidden;
+  if (EM.open) { const f = w.querySelector('.emB'); if (f) f.focus(); }
+}
+(function () {
+  const b = document.createElement('button'); b.type = 'button'; b.id = 'emBtn'; b.className = 'emBtn'; b.setAttribute('aria-label', 'Emotes (keys 1 to 8)'); b.textContent = '😀';
+  b.addEventListener('click', (e) => { e.stopPropagation(); emToggle(); }); document.body.appendChild(b);
+  setInterval(() => { const on = state === 'title' || state === 'play'; b.hidden = !on; if (!on) emClose(); }, 250);
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) return;
+    const m = /^Digit([1-8])$/.exec(e.code);
+    if (m) { emPlay(EMOTES[+m[1] - 1].id); return; }
+    if (e.key === 'Escape' && EM.open) { emClose(); e.stopPropagation(); }
+  }, true);
+  document.addEventListener('click', (e) => { if (EM.open && !e.target.closest('#emWheel') && !e.target.closest('#emBtn')) emClose(); });
+})();
+{ const st = document.createElement('style'); st.textContent =
+  '.emBtn{position:fixed;left:14px;bottom:96px;z-index:40;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(16,19,34,.72);font-size:22px;line-height:1;cursor:pointer;backdrop-filter:blur(6px)}' +
+  '.emBtn:hover,.emBtn:focus-visible{background:rgba(16,19,34,.9);outline:2px solid var(--acc,#ffd21f);outline-offset:2px}' +
+  'body.lobby .emBtn{bottom:auto;top:84px}' +
+  '.emWheel{position:fixed;left:14px;bottom:150px;z-index:41;background:rgba(16,19,34,.92);border:1px solid rgba(255,255,255,.14);padding:10px;backdrop-filter:blur(8px);animation:emIn .16s ease-out}' +
+  'body.lobby .emWheel{bottom:auto;top:138px}' +
+  '@keyframes emIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}' +
+  '.emHead{margin:0 0 8px;font:800 italic 16px "Barlow Condensed",sans-serif;text-transform:uppercase;color:#fff;letter-spacing:.04em}.emHead small{font:500 12px system-ui,sans-serif;color:#9aa0b0;text-transform:none;margin-left:6px}' +
+  '.emGrid{display:grid;grid-template-columns:repeat(4,72px);gap:5px}' +
+  '.emB{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px 6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#fff;cursor:pointer}' +
+  '.emB:hover,.emB:focus-visible{background:rgba(255,210,31,.16);border-color:var(--acc,#ffd21f);outline:none}' +
+  '.emI{font-size:24px;line-height:1.1}.emB b{font:700 11px system-ui,sans-serif}.emB kbd{position:absolute;top:3px;right:5px;font:700 10px system-ui,sans-serif;color:#9aa0b0}' +
+  '.emPop{position:fixed;left:50%;top:14%;z-index:39;font-size:40px;pointer-events:none;transform:translate(-50%,0);animation:emPop 1.4s ease-out forwards}' +
+  '@keyframes emPop{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}15%{opacity:1;transform:translate(-50%,0) scale(1.1)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-40px) scale(1)}}' +
+  '@media (prefers-reduced-motion:reduce){.emPop,.emWheel{animation:none}}';
+  document.head.appendChild(st); }
+
 // ===== Admin (account based): only accounts the server lists as admin (Rauley) get this. Every player action
 // (coins, ban, delete, resort reset) goes through the account server, which checks the admin's token itself, so
 // showing this panel to someone else would do nothing for them. The ride toggles only change your own game. =====
