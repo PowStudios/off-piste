@@ -6723,6 +6723,7 @@ HKRider.prototype.setOutfit = function (fit) {
     HoodUp: hoodUp, HoodDown: !puffer && !hoodUp,
     Pants: fit.pants === 'regular', PantsBaggy: fit.pants !== 'regular',
     GaiterUp: gaiter === 'up', GaiterDown: false, Eyes: false, Eyebrows: false,
+    Body: !hoodUp,   // hood up: no head at all, so no skin shows round the goggles
     Helmet: fit.head === 'helmet', StrapHelmet: fit.head === 'helmet' && !hoodUp, Beanie: fit.head === 'beanie' && !hoodUp, StrapLow: fit.head !== 'helmet' && !hoodUp,
   };
   for (const k in this.parts) this.parts[k].visible = vis[k] !== undefined ? vis[k] : true;
