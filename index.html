@@ -3204,7 +3204,7 @@ function updateCamera(dt,now){
   if(!CAM.drag && CAM.held<=0 && sp>2 && P.crash<=0){
     const dy=wrap(behindYaw()-CAM.yaw); CAM.yaw+=dy*Math.min(1,(CAM.snap>0?6:P.air?1.2:2.6)*dt); }
   { const sf=state==='play' && !reduceMotion ? clamp((sp-8)/26,0,1) : 0; CAM.dist+=(CAM.zoom*(1-0.18*sf)-CAM.dist)*Math.min(1,(sf>0?3:12)*dt); camLow+=(sf*0.07-camLow)*Math.min(1,3*dt); }
-  const fy=P.y+0.62+1.05+(CAM.hOff||0);                          // focus: about the rider's neck
+  const fy=camGy(dt)+0.62+1.05+(CAM.hOff||0);                          // focus: about the rider's neck
   // follow with a little lag, but never let the lag grow past ~1.5 m (scaled down smoothly, never snapped)
   { let ex=camFocus.x-P.x, ey=camFocus.y-fy, ez=camFocus.z-P.z; CAM.lagCap=(CAM.lagCap||1.5)+((P.air&&P.airT>0.2?3.4:1.5)-(CAM.lagCap||1.5))*Math.min(1,dt*(P.air?1.6:2.2));
     CAM.kxS=(CAM.kxS||25)+((P.air?5:25)-(CAM.kxS||25))*Math.min(1,dt*(P.air?6:2.5)); CAM.kyS=(CAM.kyS||7)+((P.air?3.5:7)-(CAM.kyS||7))*Math.min(1,dt*(P.air?6:2.5));
@@ -3216,13 +3216,13 @@ function updateCamera(dt,now){
   const pe=clamp(CAM.pitch-camLow+camSlope*(LEVEL==='everest'?0.6:LEVEL==='steep'?0.32:0.75),-0.4,1.45), cp=Math.cos(pe), ox=hx*cp, oy=Math.sin(pe), oz=hz*cp;
   // pull in if the slope or a ramp is between the camera and the rider, so it never looks through the snow
   // (found exactly, then eased: pull in fast, ease back out slowly, so it doesn't step or flicker on steep faces)
-  let dT=CAM.dist; const blk=t=>{ const x=camFocus.x+ox*t, y=camFocus.y+oy*t, z=camFocus.z+oz*t; return y<physH(x,z)+0.3; };
+  let dT=CAM.dist; const blk=t=>{ const x=camFocus.x+ox*t, y=camFocus.y+oy*t, z=camFocus.z+oz*t; return y<physH(x,z)+0.12; };
   for(let k=1;k<=10;k++){ const t=k/10*CAM.dist; if(blk(t)){ let a=(k-1)/10*CAM.dist, b=t; for(let i=0;i<5;i++){ const m=(a+b)/2; if(blk(m)) b=m; else a=m; } dT=Math.max(0.8,a); break; } }
   if(!isFinite(camOcc) || camOcc<=0) camOcc=dT;
   camOcc+=(dT-camOcc)*Math.min(1,(dT<camOcc?(camOcc-dT>0.8?9:3):1.3)*dt); let d=Math.min(CAM.dist,camOcc);
   camera.position.set(camFocus.x+ox*d, camFocus.y+oy*d, camFocus.z+oz*d);
-  { const cx=camera.position.x, cz=camera.position.z, cg=Math.max(physH(cx,cz),physH(cx+0.6,cz),physH(cx-0.6,cz),physH(cx,cz+0.6),physH(cx,cz-0.6))+0.32;
-    if(CAM.fl==null || Math.abs(CAM.fl-cg)>4) CAM.fl=cg; CAM.fl+=(cg-CAM.fl)*Math.min(1,(cg>CAM.fl?7:2.5)*dt); if(camera.position.y<CAM.fl) camera.position.y=CAM.fl; }
+  { const cx=camera.position.x, cz=camera.position.z, cg=(physH(cx,cz)*2+physH(cx+1.2,cz)+physH(cx-1.2,cz)+physH(cx,cz+1.2)+physH(cx,cz-1.2))/6+0.38;
+    if(CAM.fl==null || Math.abs(CAM.fl-cg)>4) CAM.fl=cg; CAM.fl+=(cg-CAM.fl)*Math.min(1,(cg>CAM.fl?3.5:2)*dt); if(camera.position.y<CAM.fl) camera.position.y=CAM.fl; }
   camLook.copy(camFocus); camLook.y+=0.22;
   { if(!CAM.aim) CAM.aim=new THREE.Vector3().copy(camLook);
     const air=P.air&&P.airT>0.12; if(air) CAM.loose=1; else CAM.loose=Math.max(0,(CAM.loose||0)-dt*1.4);
@@ -5145,6 +5145,15 @@ function avMates() {
     if (!a.dead) { o.alive = true; if (r.sp) o.front = Math.min(o.front, r.sp.z); }
     if (!a.dead && Math.abs(a.z - AV.z) < 140 && a.t > AV.t + 0.25 && (!o.host || a.t > o.host.t)) o.host = a; }
   return o;
+}
+// ===== camera height ignores bumps: it follows a wide average of the ground under you, plus your height over it (eased) =====
+function camGy(dt) {
+  const sp = Math.hypot(P.vx, P.vz), dx = sp > 1 ? P.vx / sp : 0, dz = sp > 1 ? P.vz / sp : -1; let g = 0, n = 0;
+  for (const t of [-2.6, -1.3, 0, 1.3, 2.6]) for (const sd of [-1, 1]) { g += physH(P.x + dx * t - dz * sd, P.z + dz * t + dx * sd); n++; }
+  g /= n; const want = P.y - g;
+  if (CAM.cl == null || (state !== 'play' && state !== 'paused') || Math.abs(want - CAM.cl) > 4) CAM.cl = want;
+  CAM.cl += (want - CAM.cl) * Math.min(1, (P.air || P.grind ? 9 : 3) * Math.min(0.05, dt || 0.016));
+  return g + CAM.cl;
 }
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
