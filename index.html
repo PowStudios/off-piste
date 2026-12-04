@@ -1471,11 +1471,13 @@ const FARN=64, FARW=1600, farGeo=new THREE.PlaneGeometry(FARW,FARW,FARN,FARN); f
 const farBase=new Float32Array(farGeo.attributes.position.count*2); for(let i=0;i<farGeo.attributes.position.count;i++){ farBase[i*2]=farGeo.attributes.position.getX(i); farBase[i*2+1]=farGeo.attributes.position.getZ(i); }
 const farT=new THREE.Mesh(farGeo,new THREE.MeshStandardMaterial({color:L(0xf4eeff),roughness:0.9,metalness:0})); farT.frustumCulled=false; farT.receiveShadow=true; scene.add(farT);
 let farKey='';
+const FAR_NB=[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1],[-0.5,0],[0.5,0],[0,0.5],[0,-0.5]];
 function updateFar(){ const st=FARW/FARN, ox=Math.round(P.x/st)*st, oz=Math.round(P.z/st)*st, key=ox+','+oz+'|'+LEVEL+'|'+COURSE_END;
   if(key===farKey) return; farKey=key; farT.position.set(ox,0,oz); const p=farGeo.attributes.position;
   for(let i=0;i<p.count;i++){ const x=ox+farBase[i*2], z=oz+farBase[i*2+1];
     const nx=Math.max(0,Math.abs(x-P.x)-80), nz=Math.max(0, z>P.z ? z-P.z-45 : P.z-z-255), out=Math.min(1,Math.hypot(nx,nz)/40);   // tucked under the fine grid, rising to meet the real slope past it
-    p.setY(i, baseH(x,z)-1.5*(1-out)); }
+    let h=baseH(x,z); if(out<1){ const hs=st*0.55; for(const [dx,dz] of FAR_NB) h=Math.min(h,baseH(x+dx*hs,z+dz*hs)); }
+    p.setY(i, h-(1.5+6*(LEVEL==='alpine'||lvTint(LEVEL)?1:0.4))*(1-out)); }
   p.needsUpdate=true; farGeo.computeVertexNormals(); }
 /* ---------- chairlift (High Alpine): towers, sagging haul ropes, and chairs that actually run up and down the line ---------- */
 const LIFT_SP=64, LIFT_N=12, LIFT_OFF=34, LIFT_HT=10.5, LIFT_ARM=2.3, CHAIR_SP=16, CHAIR_V=2.6, LIFT_SEG=6, MAXCH=96;
@@ -1804,7 +1806,7 @@ function genChunk(z0,z1){
     const slot=freeT.pop(), y=Math.min(gA,gB,gC,gD,groundH(x,z));
     setTree(slot,x,y,z,s); objs.push({type:'tree',x,z,y,r:0.45*s,h:7*s,slot});
   }
-  for(let i=0;i<Math.round((LEVEL==='back'||LEVEL==='glades'?2:LEVEL==='creek'?4:LEVEL==='spines'?3:LEVEL==='everest'?2:0)*GENMOD.rocks);i++){
+  for(let i=0;i<Math.round(0*GENMOD.rocks);i++){
     const z=wrand(z1,z0), x=center(z)+wrand(-28,28)*(LEVEL==='everest'?1.5:1);
     if(z>(LEVEL==='everest'?-120:-50) || (LEVEL==='everest' && EVF.some(f=>-z>f.d-25 && -z<f.d+(f.w||0)+25)) || inClear(x,z) || !freeR.length) continue;
     const s=wrand(0.5,1.3)*(LEVEL==='everest'?wrand(1.2,2.4):1), slot=freeR.pop(), y=groundH(x,z);
@@ -2329,9 +2331,9 @@ function updateFlakes(dt){
 // cross-section: a smooth rounded trough (soft lip, curved walls, rounded floor), sampled at 11 points
 const TROUGH_W=0.075, TROUGH_D=0.17, PROF=[], PH=[], SH=[], NT=[], NU=[];
 for(let j=0;j<11;j++){ const t=-1+2*j/10, a=Math.abs(t);
-  const h=-TROUGH_D*Math.pow(Math.max(0,1-a*a),0.85);            // depth: flat-ish rounded floor easing up to the lip
+  const h=-TROUGH_D*Math.sqrt(Math.max(0,1-a*a));            // depth: flat-ish rounded floor easing up to the lip
   PROF.push(t*TROUGH_W); PH.push(h);
-  const e=0.01, a2=Math.min(1,a+e), h2=-TROUGH_D*Math.pow(Math.max(0,1-a2*a2),0.85), sl=(h2-h)/(e*TROUGH_W)*Math.sign(t||1);
+  const e=0.01, a2=Math.min(1,a+e), h2=-TROUGH_D*Math.sqrt(Math.max(0.0004,1-a2*a2)), sl=(h2-h)/(e*TROUGH_W)*Math.sign(t||1);
   NT.push(-sl*0.9); NU.push(1);                                    // normal from the slope across the groove
   const f=-h/TROUGH_D; SH.push([0.95-0.5*f,0.95-0.5*f,1-0.32*f]); } // lit lip, cool shadow toward the floor
 const TN=440, NPV=PROF.length*2;
@@ -2383,20 +2385,20 @@ function trailPush(on,live){
     if(trDir){ fx=trDir.x; fz=trDir.z; } }
   const gx=(groundH(P.x+0.5,P.z)-groundH(P.x-0.5,P.z)), gz=(groundH(P.x,P.z+0.5)-groundH(P.x,P.z-0.5));
   const nl=Math.hypot(gx,1,gz);
-  const off=BOARD?0:SKI_OFF*(1-0.5*(RS.narrow||0)), pw=BOARD?2.75:1;   // board: one groove ~30 cm wide (board 27 cm + about an inch)
+  const off=BOARD?0:SKI_OFF*(1-0.5*(RS.narrow||0)), pw=(BOARD?2.75:1)*trPW(), dk=trDK();   // board: one groove ~30 cm wide (board 27 cm + about an inch)
   const cc0=trailCentres({fx,fz,o:off});
   const hs=new Float32Array(NPV); for(let s2=0;s2<2;s2++) for(let j=0;j<PROF.length;j++){ const o=PROF[j]*pw; hs[s2*PROF.length+j]=groundH(cc0[s2*2]-fz*o,cc0[s2*2+1]+fx*o)+0.03; }
   const gy=groundH(P.x,P.z), brk=!!(trLast && (Math.hypot(P.x-trLast.x,P.z-trLast.z)>2.5 || Math.abs(gy-(trLast.y==null?gy:trLast.y))>1.6));
-  trPts.push({x:P.x,z:P.z,c:cc0,hs,sx:-fz,sz:fx,nx:-gx/nl,ny:1/nl,nz:-gz/nl,on,live:!!live,brk}); if(trPts.length>TN) trPts.shift();
+  trPts.push({x:P.x,z:P.z,c:cc0,hs,pw,dk,sx:-fz,sz:fx,nx:-gx/nl,ny:1/nl,nz:-gz/nl,on,live:!!live,brk}); if(trPts.length>TN) trPts.shift();
   const n=trPts.length, last=PROF.length-1, from=(live && n===wasN) ? n-1 : 0;
   for(let i=from;i<n;i++){ const p=trPts[i];
     for(let s=0;s<2;s++){ const cx=p.c[s*2], cz=p.c[s*2+1];
-      for(let j=0;j<PROF.length;j++){ const v=(i*NPV+s*PROF.length+j)*3, o=PROF[j]*pw;
-        trPos[v]=cx+p.sx*o; trPos[v+1]=p.hs[s*PROF.length+j]+PH[j]; trPos[v+2]=cz+p.sz*o;
+      for(let j=0;j<PROF.length;j++){ const v=(i*NPV+s*PROF.length+j)*3, o=PROF[j]*p.pw;
+        trPos[v]=cx+p.sx*o; trPos[v+1]=p.hs[s*PROF.length+j]+PH[j]*p.dk; trPos[v+2]=cz+p.sz*o;
         let nx=p.nx*NU[j]+p.sx*NT[j], ny=p.ny*NU[j], nz=p.nz*NU[j]+p.sz*NT[j]; const l=Math.hypot(nx,ny,nz);
         trNor[v]=nx/l; trNor[v+1]=ny/l; trNor[v+2]=nz/l; }
       // cap edges sit exactly on the groove lips
-      for(let e=0;e<2;e++){ const j=e?last:0, o=PROF[j]*pw, v=(i*4+s*2+e)*3;
+      for(let e=0;e<2;e++){ const j=e?last:0, o=PROF[j]*p.pw, v=(i*4+s*2+e)*3;
         capPos[v]=cx+p.sx*o; capPos[v+1]=p.hs[s*PROF.length+j]; capPos[v+2]=cz+p.sz*o; } } }
   let c=0, cc=0;
   for(let i=0;i<n-1;i++){ if(!trPts[i].on||!trPts[i+1].on||trPts[i+1].brk) continue;
@@ -2543,10 +2545,10 @@ try{ CAM.fp=localStorage.getItem('off-piste-fp')==='1'; }catch(e){}
 const FOVS=[[0,'Normal'],[10,'Wide'],[20,'Ultra wide']];
 let FOVX=0; try{ const f=localStorage.getItem('off-piste-fov2'); if(f!==null && FOVS.some(v=>v[0]===+f)) FOVX=+f; }catch(e){}
 function syncFov(){ const f=FOVS.find(v=>v[0]===FOVX)||FOVS[0]; document.querySelectorAll('.fovBtn').forEach(e=>e.textContent=f[1]); }
-const ZOOM0=3.4, ZMIN=0.5, ZMAX=22, FP_IN=1.25;   // default: pretty close behind; under FP_IN you're in first person
+const ZOOM0=1.9, ZMIN=0.5, ZMAX=22, FP_IN=1.25;   // default: pretty close behind; under FP_IN you're in first person
 const DISTS=[[2.4,'Very close'],[3.4,'Close'],[6.5,'Medium'],[10,'Far'],[15,'Very far']];
 const PITCH0=0.14;
-CAM.zoom=ZOOM0; try{ const z=+localStorage.getItem('off-piste-zoom3'); if(z) CAM.zoom=clamp(z,FP_IN+0.1,ZMAX); }catch(e){}
+CAM.zoom=ZOOM0; try{ const z=+localStorage.getItem('off-piste-zoom4'); if(z) CAM.zoom=clamp(z,FP_IN+0.1,ZMAX); }catch(e){}
 CAM.dist=CAM.zoom;
 function syncDist(){ let b=DISTS[0]; for(const d of DISTS) if(Math.abs(d[0]-CAM.zoom)<Math.abs(b[0]-CAM.zoom)) b=d;
   document.querySelectorAll('.distBtn').forEach(e=>e.textContent=b[1]); }
@@ -2556,7 +2558,7 @@ function setZoom(z){
     if(!CAM.fp && z<FP_IN){ setFP(true); return; }                      // scrolled all the way in: first person
     if(CAM.fp){ if(z>CAM.zoom+0.01){ setFP(false); CAM.zoom=Math.max(FP_IN+0.6,2); CAM.dist=CAM.zoom; syncDist(); } return; }
   }
-  CAM.zoom=Math.max(z,FP_IN+0.1); try{ localStorage.setItem('off-piste-zoom3',CAM.zoom.toFixed(2)); }catch(e){} syncDist(); }
+  CAM.zoom=Math.max(z,FP_IN+0.1); try{ localStorage.setItem('off-piste-zoom4',CAM.zoom.toFixed(2)); }catch(e){} syncDist(); }
 function behindYaw(){ return Math.atan2(-camDir.x,-camDir.z); }
 function resetCam(){ CAM.yaw=behindYaw(); CAM.pitch=PITCH0; CAM.held=0; if(CAM.fp) setFP(false); setZoom(ZOOM0); }
 window.addEventListener('wheel',e=>{ if(state!=='play'&&state!=='title') return; if(state==='title'&&e.target.closest('.screen')) return;
@@ -3054,7 +3056,8 @@ function updateRider(dt,now){
       for(const sd of ['L','R']){ const sk=R.skiParts[sd]; if(!sk||!sk.visible) continue; sk.getWorldPosition(tmpV); lo=Math.min(lo,tmpV.y-groundH(tmpV.x,tmpV.z)); }
       if(lo<9) want=clamp(0.015-lo,-0.3,0.3); R.rider.position.y+= (P.skiFix||0); }
     P.skiFix=(P.skiFix||0)+(want-(P.skiFix||0))*Math.min(1,dt*(want>(P.skiFix||0)?14:10));
-    R.rider.position.y=P.y+lift+P.skiFix; }
+    { const sk=(!P.air && !P.grind && P.crash<=0) ? powSink() : 0; P.skD=(P.skD||0)+(sk-(P.skD||0))*Math.min(1,dt*(sk>(P.skD||0)?6:12)); }
+    R.rider.position.y=P.y+lift+P.skiFix-P.skD; }
   hkUpdate();
 }
 // first person hides your own helmet, jacket and sleeves (gloves, poles, legs and skis stay in view)
@@ -4807,11 +4810,11 @@ function mbRender(rdt) {
 for (const k in GRABDEF) { const g = GRABDEF[k]; g.cross = clamp(g.cross, -0.14, 0.14); g.roll = clamp(g.roll, -0.35, 0.35); if (g.twMax) g.twMax = 1.2; }
 // camera angle / height settings (Settings sheet)
 const HKCAM = { ang: [[0.14, 'Normal'], [0.32, 'High'], [0.5, 'Very high'], [0.0, 'Low']], ht: [[0, 'Normal'], [0.4, 'High'], [0.8, 'Very high'], [-0.3, 'Low']], a: 0, h: 0 };
-try { HKCAM.a = +localStorage.getItem('hk-camang') || 0; HKCAM.h = +localStorage.getItem('hk-camht') || 0; } catch (e) {}
+HKCAM.a = 3; HKCAM.h = 3; try { const a = localStorage.getItem('hk-camang2'), h = localStorage.getItem('hk-camht2'); if (a != null) HKCAM.a = +a || 0; if (h != null) HKCAM.h = +h || 0; } catch (e) {}
 function hkCamSync() { const a = HKCAM.ang[HKCAM.a] || HKCAM.ang[0], h = HKCAM.ht[HKCAM.h] || HKCAM.ht[0]; CAM.pitch0 = a[0]; CAM.hOff = h[0];
   document.querySelectorAll('.camAngBtn').forEach((b) => b.textContent = a[1]); document.querySelectorAll('.camHtBtn').forEach((b) => b.textContent = h[1]); }
-document.querySelectorAll('.camAngBtn').forEach((b) => b.addEventListener('click', () => { HKCAM.a = (HKCAM.a + 1) % HKCAM.ang.length; try { localStorage.setItem('hk-camang', HKCAM.a); } catch (e) {} hkCamSync(); }));
-document.querySelectorAll('.camHtBtn').forEach((b) => b.addEventListener('click', () => { HKCAM.h = (HKCAM.h + 1) % HKCAM.ht.length; try { localStorage.setItem('hk-camht', HKCAM.h); } catch (e) {} hkCamSync(); }));
+document.querySelectorAll('.camAngBtn').forEach((b) => b.addEventListener('click', () => { HKCAM.a = (HKCAM.a + 1) % HKCAM.ang.length; try { localStorage.setItem('hk-camang2', HKCAM.a); } catch (e) {} hkCamSync(); }));
+document.querySelectorAll('.camHtBtn').forEach((b) => b.addEventListener('click', () => { HKCAM.h = (HKCAM.h + 1) % HKCAM.ht.length; try { localStorage.setItem('hk-camht2', HKCAM.h); } catch (e) {} hkCamSync(); }));
 hkCamSync();
 const HQ = { X: new THREE.Vector3(1, 0, 0), Y: new THREE.Vector3(0, 1, 0), Z: new THREE.Vector3(0, 0, 1),
   a: new THREE.Quaternion(), b: new THREE.Quaternion(), c: new THREE.Quaternion(), d: new THREE.Quaternion() };
@@ -4841,6 +4844,15 @@ function chPay(id) { if (CH_PAID.has(id)) return 0; CH_PAID.add(id); try { local
 setTimeout(() => { let n = 0; for (const id of CH_DONE) n += chPay(id);
   if (n) { $('chTxt').textContent = 'Challenge rewards · +' + fmt(n) + ' coins'; restart($('chToast'), 'show'); }
   renderChallenges(); }, 1500);
+// ===== powder depth: the deeper the snow on a map, the deeper your legs sink (less when you're flying), packed on features =====
+const POW_D = { back: 0.24, glades: 0.34, alpine: 0.28, spines: 0.2, creek: 0.26, cattrack: 0.12, everest: 0.14, steep: 0.16, park: 0.03, mega: 0.03, pipe: 0.03 };
+function powSink() {
+  const sp = Math.hypot(P.vx, P.vz); let d = (POW_D[LEVEL] != null ? POW_D[LEVEL] : 0.15) * (1 - 0.4 * Math.min(1, sp / 24));
+  if (BOARD) d *= 0.8;
+  if (state === 'title' || pillowH(P.x, P.z) > 0.05 || P.y - groundH(P.x, P.z) > 0.08 || (LEVEL === 'cattrack' && lvNoTree(P.x, P.z) && Math.abs(ctQ(P.x, P.z) - 24) < 4)) d = 0;
+  P.sinkS = (P.sinkS || 0) + (d - (P.sinkS || 0)) * 0.12; return P.sinkS;
+}
+const trDK = () => (0.12 + (P.skD || 0)) / TROUGH_D, trPW = () => 1 + (P.skD || 0) * 2.2;
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
   '#3b5bdb', '#2f9bd6', '#5fd3c6', '#2f7a5a', '#5d7a3e', '#a7c957', '#e9d758', '#c8a27a', '#8a5a3c', '#5b3a2e'];
@@ -5412,8 +5424,8 @@ function lobbyTrees() {
   if (LOBBY.trees || !ART.tree) return; LOBBY.trees = true;
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const list = [];
-  for (let i = 0; i < 120; i++) { const z = 15 + Math.pow(rnd(), 0.8) * 75, x = (rnd() * 2 - 1) * (40 + z * 0.6); list.push([x, z, (z < 34 ? 0.72 + rnd() * 0.4 : 0.9 + rnd() * 0.7) * (z > 45 ? 1.3 : 1)]); }
-  for (let i = 0; i < 16; i++) { const sd = i % 2 ? 1 : -1; list.push([sd * (8 + rnd() * 16), -3 + rnd() * 17, 0.85 + rnd() * 0.45]); }
+  for (let i = 0; i < 120; i++) { const z = 19 + Math.pow(rnd(), 0.8) * 71, x = (rnd() * 2 - 1) * (40 + z * 0.6); list.push([x, z, (z < 34 ? 0.72 + rnd() * 0.4 : 0.9 + rnd() * 0.7) * (z > 45 ? 1.3 : 1)]); }
+  for (let i = 0; i < 16; i++) { const sd = i % 2 ? 1 : -1; list.push([sd * (8 + rnd() * 16), -3 + rnd() * 13, 0.85 + rnd() * 0.45]); }
   const n = list.length, F = new THREE.InstancedMesh(foliage.geometry, foliage.material, n), T = new THREE.InstancedMesh(trunks.geometry, trunks.material, n), C = new THREE.InstancedMesh(caps.geometry, caps.material, n);
   const d = new THREE.Object3D(); let nc = 0;
   list.forEach(([x, z, s], i) => {
@@ -5437,9 +5449,24 @@ function lobbyBot(i) {
   r.root.visible = false; LOBBY.set.add(r.root);
   const p = { hip: hv(), hipYaw: 0, hipRoll: 0, hipPitch: 0, spine: 0, twist: 0, lean: 0, look: { x: 0, y: 0 },
     feet: { L: { x: 0, y: 0, z: 0, q: hq() }, R: { x: 0, y: 0, z: 0, q: hq() } }, hands: { L: hv(), R: hv() }, poleDir: { L: hv(), R: hv() } };
-  return { r, p, wait: 0.4 + i * 1.2, t: 0, T: 1 };
+  return { r, p, wait: 0.3 + i * 0.7, t: 0, T: 1 };
 }
 function lobbyLaunch(b) {
+  const c = b.crew; b.crew = null;
+  if (c && c.mode === 'ski' && c.t / c.T < 0.4) {   // follow a mate across, a few metres back and off to one side
+    Object.assign(b, { mode: 'ski', dir: c.dir, t: 0, x0: c.x0, x1: c.x1, amp: c.amp * (0.8 + Math.random() * 0.4), per: c.per, ph: c.ph + 0.9 + Math.random(), lean: 0 });
+    b.z = Math.max(13.6, Math.min(17.4, c.z + (Math.random() < 0.5 ? -1 : 1) * (0.9 + Math.random() * 0.9))); b.sp = c.sp * (0.95 + Math.random() * 0.1); b.T = Math.abs(b.x1 - b.x0) / b.sp;
+    return;
+  }
+  // most of the time someone just skis past (a carving traverse through the clear lane), sometimes in a little crew
+  if (Math.random() < 0.55) {
+    b.mode = 'ski'; b.dir = Math.random() < 0.5 ? 1 : -1; b.z = 13.8 + Math.random() * 3.4; b.t = 0;
+    b.sp = 9 + Math.random() * 6; b.x0 = -b.dir * 46; b.x1 = -b.x0; b.T = Math.abs(b.x1 - b.x0) / b.sp;
+    b.amp = 0.7 + Math.random() * 1.1; b.per = 1.3 + Math.random() * 0.8; b.ph = Math.random() * 6.28; b.lean = 0;
+    for (const o of LOBBY.bots) if (o !== b && o.wait > 0 && Math.random() < 0.45) { o.wait = 0.35 + Math.random() * 0.9; o.crew = b; break; }
+    return;
+  }
+  b.mode = 'air';
   const tr = LB_TRICKS[Math.floor(Math.random() * LB_TRICKS.length)];
   b.dir = Math.random() < 0.5 ? 1 : -1; b.z = 19 + Math.random() * 12;
   b.T = 2.1 + Math.random() * 0.5; b.H = 4 + Math.random() * 1.6; b.t = 0;
@@ -5448,7 +5475,7 @@ function lobbyLaunch(b) {
   b.x0 = -b.dir * (30 + b.z * 0.3); b.x1 = -b.x0;
   const g = lobbyH(0, b.z); b.y0 = g + 3.6; b.y1 = g + 1.6;
 }
-function lobbyPose(b, u) {
+function lobbyPose(b, u, carve) {
   const sm = (a, c, x) => { const t = Math.min(1, Math.max(0, (x - a) / (c - a))); return t * t * (3 - 2 * t); };
   const tuck = sm(0.04, 0.22, u) * (1 - sm(0.82, 0.98, u)), gr = b.g ? sm(0.2, 0.36, u) * (1 - sm(0.7, 0.86, u)) : 0;
   const r = b.r, W = r.restW, p = b.p, Lf = HK_LIFT, hp = W.hips.p, sgL = Math.sign(W.handL.p.x - hp.x) || 1;
@@ -5460,7 +5487,8 @@ function lobbyPose(b, u) {
     if (gr > 0 && s === b.hand) { const F = p.feet[b.foot]; _lv.set(F.x + (b.foot === s ? sg * 0.09 : 0), F.y + 0.07, F.z + 0.12); h.lerp(_lv, gr); }
     p.poleDir[s].set(sg * 0.2, -0.5, -0.85).normalize();
   }
-  p.spine = 0.25 + 0.3 * tuck + 0.6 * gr;
+  p.spine = 0.25 + 0.3 * tuck + 0.6 * gr; p.lean = 0;
+  if (carve != null) { p.hip.y -= 0.1; p.hip.z += 0.05; p.spine = 0.42; p.lean = carve; p.look.x = -carve * 0.3; for (const s of ['L', 'R']) p.hands[s].z += 0.12; }
   r.grip = 1; r.pose(p);
 }
 function lobbyBots(dt) {
@@ -5468,6 +5496,17 @@ function lobbyBots(dt) {
     const R0 = b.r.root;
     if (b.wait > 0) { b.wait -= dt; R0.visible = false; if (b.wait <= 0) lobbyLaunch(b); continue; }
     b.t += dt; const u = b.t / b.T;
+    if (b.mode === 'ski') {
+      if (u >= 1) { b.wait = 0.6 + Math.random() * 2.4; R0.visible = false; continue; }
+      R0.visible = true;
+      const w = b.t * Math.PI * 2 / b.per + b.ph, x = b.x0 + (b.x1 - b.x0) * u, z = b.z + b.amp * Math.sin(w);
+      const vx = b.x1 > b.x0 ? b.sp : -b.sp, vz = b.amp * Math.cos(w) * Math.PI * 2 / b.per, acc = -b.amp * Math.sin(w) * (Math.PI * 2 / b.per) ** 2;
+      b.lean += (Math.max(-0.7, Math.min(0.7, acc * Math.sign(vx) * 0.09)) - b.lean) * Math.min(1, dt * 6);
+      R0.position.set(x, lobbyH(x, z) + 0.02, z);
+      R0.quaternion.setFromAxisAngle(_lv.set(0, 1, 0), Math.atan2(vx, vz)).multiply(_lq2.setFromAxisAngle(_ll.set(0, 0, 1), b.lean));
+      lobbyPose(b, 0, b.lean);
+      continue;
+    }
     if (u >= 1) { b.wait = 0.5 + Math.random() * 2.2; R0.visible = false; continue; }
     R0.visible = true;
     R0.position.set(b.x0 + (b.x1 - b.x0) * u, b.y0 + (b.y1 - b.y0) * u + 4 * b.H * u * (1 - u), b.z);
@@ -5492,7 +5531,7 @@ function lobbyFrame(dt) {
   }
   if (HK.root && HK.root.parent !== S) S.add(HK.root);
   lobbyTrees();
-  if (!LOBBY.bots.length && HK.ready && HK.src) { const n = GFX.level === 'low' ? 1 : isTouch ? 2 : 3; for (let i = 0; i < n; i++) LOBBY.bots.push(lobbyBot(i)); }
+  if (!LOBBY.bots.length && HK.ready && HK.src) { const n = GFX.level === 'low' ? 2 : isTouch ? 4 : 6; for (let i = 0; i < n; i++) LOBBY.bots.push(lobbyBot(i)); }
   lobbyBots(Math.min(0.05, dt));
   lobbyMates(now0());
 }
