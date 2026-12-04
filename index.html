@@ -869,6 +869,19 @@ body:not(.lobby) .sheet::before,body:not(.lobby) .sheet::after{display:none}
 .lkInfo p{margin:3px 0 0;font-size:12px;opacity:.75}
 .lkBar{display:flex;justify-content:flex-end}
 @media (prefers-reduced-motion:no-preference){.lkIn .lkCard{animation:uiPop .32s cubic-bezier(.2,.9,.3,1.2) backwards;animation-delay:calc(var(--i,1)*18ms)}.lkIn .lkTags{animation:uiSlideL .3s ease backwards}.lkIn .lkInfo{animation:uiFadeUp .3s ease backwards .1s}}
+.acctChip{display:flex;align-items:center;gap:6px;padding:7px 12px;margin-right:8px;border:0;border-radius:3px;background:rgba(0,0,0,.35);color:#fff;font:italic 800 16px/1 var(--lbFont,inherit);cursor:pointer;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis;transition:background .15s,transform .12s}
+.acctChip::before{content:'';width:14px;height:14px;flex:none;border-radius:50% 50% 40% 40%;background:radial-gradient(circle at 50% 32%,#fff 0 28%,transparent 30%),radial-gradient(ellipse at 50% 100%,#fff 0 46%,transparent 48%);opacity:.85}
+.acctChip:hover{background:rgba(0,0,0,.55);transform:translateY(-1px)}
+.acctChip:not(.in){background:#ffd21f;color:#111}.acctChip:not(.in)::before{filter:invert(1)}
+.acct{display:grid;gap:12px;max-width:420px}
+.acctCard{border-left:4px solid #ffd21f;background:rgba(255,255,255,.06);padding:10px 14px;border-radius:0 6px 6px 0}
+.acctCard small{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#ffd21f}
+.acctCard b{display:block;font-weight:900;font-style:italic;font-size:26px;line-height:1.1}
+.acctCard p{margin:4px 0 0;font-size:13px;opacity:.75}
+.acctLink{justify-self:start;background:none;border:0;padding:2px 0;color:#ffd21f;font:700 13px inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.acctErr{margin:0;color:#ff7a7a;font-weight:700;font-size:13px}
+.acctMsg{margin:0;color:#8fe39a;font-weight:700;font-size:13px}
+@media (max-width:700px){.acctChip{font-size:13px;padding:5px 8px;max-width:110px}}
 @media (max-width:560px){.lkGrid.sm{grid-template-columns:repeat(4,minmax(0,1fr))}.lkGrid.pick{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .shiftSw{animation:hueSpin 4s linear infinite}
 @keyframes hueSpin{to{filter:hue-rotate(360deg)}}
@@ -5467,6 +5480,98 @@ function pvSpray(x, it) {
   const bump = new MutationObserver((ms) => { const seen = new Set(); for (const m of ms) { const el = m.target.nodeType === 1 ? m.target : m.target.parentElement; if (el && !seen.has(el)) { seen.add(el); el.classList.remove('uiBump'); void el.offsetWidth; el.classList.add('uiBump'); } } });
   document.querySelectorAll('.coinSum,#shop .coins b,#shopCoins').forEach((el) => bump.observe(el, { childList: true, characterData: true, subtree: true }));
 })();
+// ===== accounts: username + password + email; your progress is saved to the server and follows you to any device =====
+const ACCT = { url: 'https://off-piste-accounts.rhlol.workers.dev', tok: null, user: null, ver: 0, last: '', mode: 'login', busy: false, err: '', msg: '' };
+const ACCT_KEYS = /^(op-gear|op-owned|op-look|op-coins|op-ch|op-ch-paid|op-career|op-back-refund|op-claim|op-everest|op-tut|op-daily-[\w-]{1,40}|violet-hour-best|violet-hour-name|off-piste-outfit)$/;
+try { const a = JSON.parse(localStorage.getItem('op-acct') || 'null'); if (a && a.tok) { ACCT.tok = a.tok; ACCT.user = a.user; ACCT.ver = a.ver | 0; } } catch (e) {}
+function acctStore() { try { if (ACCT.tok) localStorage.setItem('op-acct', JSON.stringify({ tok: ACCT.tok, user: ACCT.user, ver: ACCT.ver })); else localStorage.removeItem('op-acct'); } catch (e) {} }
+function acctSnap() { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (ACCT_KEYS.test(k)) o[k] = localStorage.getItem(k); } } catch (e) {} return o; }
+function acctApply(save) { try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (ACCT_KEYS.test(k)) localStorage.removeItem(k); }
+  for (const k in save) if (ACCT_KEYS.test(k) && typeof save[k] === 'string') localStorage.setItem(k, save[k]); } catch (e) {} }
+async function acctCall(path, body, keep) {
+  let r; try { r = await fetch(ACCT.url + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: !!keep }); }
+  catch (e) { throw new Error('Can\'t reach the account server right now'); }
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) { const er = new Error(j.error || 'Something went wrong'); er.status = r.status; throw er; } return j;
+}
+function acctSignedOut() { ACCT.tok = null; ACCT.user = null; ACCT.ver = 0; acctStore(); acctChip(); }
+// load the account's save over this device's one, then restart the page so everything reads it fresh
+function acctLoadSave(save, ver) { ACCT.ver = ver | 0; acctStore(); acctApply(save); ACCT.last = JSON.stringify(acctSnap()); try { sessionStorage.setItem('op-acct-sync', '1'); } catch (e) {} location.reload(); }
+async function acctPush(keep) {
+  if (!ACCT.tok) return; const s = acctSnap(), js = JSON.stringify(s); if (js === ACCT.last) return;
+  try { const r = await acctCall('/put', { token: ACCT.tok, save: s }, keep); ACCT.ver = r.ver | 0; ACCT.last = js; acctStore(); }
+  catch (e) { if (e.status === 401) acctSignedOut(); }
+}
+async function acctBoot() {
+  const q = new URLSearchParams(location.search), rc = q.get('reset');
+  if (rc && /^[0-9a-f]{48}$/.test(rc)) { ACCT.mode = 'reset'; ACCT.code = rc; history.replaceState(null, '', location.pathname); setTimeout(() => acctOpen(), 1200); }
+  // only show the sign-in button once the account server answers (it 401s an empty token when it's up)
+  if (!ACCT.tok) { try { await acctCall('/load', { token: '' }); ACCT.up = true; } catch (e) { ACCT.up = e.status === 401; } acctChip(); return; }
+  ACCT.up = true;
+  let fresh = false; try { fresh = sessionStorage.getItem('op-acct-sync') === '1'; sessionStorage.removeItem('op-acct-sync'); } catch (e) {}
+  try { const r = await acctCall('/load', { token: ACCT.tok }); ACCT.user = r.user;
+    if (!fresh && (r.ver | 0) > ACCT.ver && Object.keys(r.save || {}).length) { acctLoadSave(r.save, r.ver); return; }   // played on another device since: take that save
+    ACCT.ver = r.ver | 0; acctStore(); ACCT.last = JSON.stringify(r.save || {}); acctPush(); }
+  catch (e) { if (e.status === 401) acctSignedOut(); }
+  acctChip();
+}
+setInterval(() => acctPush(), 15000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') acctPush(true); });
+// ---- UI: chip in the top bar + an Account sheet
+function acctChip() {
+  const bar = document.querySelector('.lbCoins'); if (!bar) return; let c = document.getElementById('acctChip');
+  if (!ACCT.up && !ACCT.tok) { if (c) c.hidden = true; return; }
+  if (c) c.hidden = false;
+  if (!c) { c = document.createElement('button'); c.type = 'button'; c.id = 'acctChip'; c.className = 'acctChip'; c.addEventListener('click', () => acctOpen()); bar.before(c); }
+  c.textContent = ACCT.user ? ACCT.user : 'Sign in'; c.classList.toggle('in', !!ACCT.user); c.setAttribute('aria-label', ACCT.user ? 'Account: ' + ACCT.user : 'Sign in or make an account');
+}
+setInterval(acctChip, 1500); setTimeout(acctChip, 300);
+function acctSheet() {
+  let s = document.getElementById('sheetAcct'); if (s) return s;
+  s = document.createElement('section'); s.className = 'sheet'; s.id = 'sheetAcct'; s.hidden = true; s.setAttribute('aria-label', 'Account');
+  s.innerHTML = '<header><button class="back">‹ Back</button><h2>Account</h2></header><div class="acct" id="acctBody"></div>';
+  s.querySelector('.back').addEventListener('click', () => closeSheet());
+  ($('sheetFit') || document.querySelector('.sheet')).after(s); return s;
+}
+function acctOpen() { acctSheet(); if (ACCT.user && ACCT.mode !== 'reset') ACCT.mode = 'in'; else if (ACCT.mode === 'in') ACCT.mode = 'login'; ACCT.err = ''; acctRender(); openSheet('sheetAcct'); }
+function acctRender() {
+  const box = $('acctBody'); if (!box) return; box.textContent = '';
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const field = (label, type, id, ac, max) => { const l = el('label', 'mpfield'); l.append(el('span', null, label)); const i = document.createElement('input'); i.type = type; i.id = id; i.autocomplete = ac; i.maxLength = max || 128; i.spellcheck = false; l.append(i); box.append(l); return i; };
+  const btn = (txt, fn, cls) => { const b = el('button', cls || 'go'); b.type = 'button'; b.innerHTML = txt + '<span aria-hidden="true">›</span>'; b.disabled = ACCT.busy; b.addEventListener('click', fn); box.append(b); return b; };
+  const link = (txt, mode) => { const a = el('button', 'acctLink', txt); a.type = 'button'; a.addEventListener('click', () => { ACCT.mode = mode; ACCT.err = ''; ACCT.msg = ''; acctRender(); }); box.append(a); };
+  const run = async (fn) => { if (ACCT.busy) return; ACCT.busy = true; ACCT.err = ''; acctRender(); try { await fn(); } catch (e) { ACCT.err = e.message; } ACCT.busy = false; acctRender(); };
+  if (ACCT.mode === 'in') {
+    const card = el('div', 'acctCard'); card.append(el('small', null, 'Signed in as'), el('b', null, ACCT.user), el('p', null, 'Your coins, items, locker and challenges save to your account and load on any device you sign in on.')); box.append(card);
+    btn('Log out', () => run(async () => { await acctPush(); try { await acctCall('/logout', { token: ACCT.tok }); } catch (e) {} acctSignedOut(); ACCT.mode = 'login'; ACCT.msg = 'Logged out. This device keeps a copy of your progress.'; }), 'go small');
+  } else if (ACCT.mode === 'signup') {
+    box.append(el('p', 'note', 'Make an account so your progress saves and follows you to any device. Everything you have now comes with you.'));
+    const u = field('Username', 'text', 'acU', 'username', 16), e = field('Email (only used to reset your password)', 'email', 'acE', 'email', 254), p = field('Password', 'password', 'acP', 'new-password');
+    btn(ACCT.busy ? 'Making it…' : 'Make account', () => run(async () => { const r = await acctCall('/signup', { user: u.value.trim(), email: e.value.trim(), pass: p.value, save: acctSnap() });
+      ACCT.tok = r.token; ACCT.user = r.user; ACCT.ver = r.ver | 0; ACCT.last = JSON.stringify(r.save || {}); acctStore(); acctChip(); ACCT.mode = 'in'; ACCT.msg = 'Account made. Your progress is saved.'; }));
+    link('Already have an account? Log in', 'login');
+  } else if (ACCT.mode === 'forgot') {
+    box.append(el('p', 'note', 'Type your username and the email on your account and we\'ll send you a link to pick a new password.'));
+    const u = field('Username', 'text', 'acU', 'username', 16), e = field('Email', 'email', 'acE', 'email', 254);
+    btn('Send reset link', () => run(async () => { await acctCall('/forgot', { user: u.value.trim(), email: e.value.trim() }); ACCT.msg = 'If that matches an account, a reset link is on its way. Check your inbox.'; }));
+    link('Back to log in', 'login');
+  } else if (ACCT.mode === 'reset') {
+    box.append(el('p', 'note', 'Pick a new password. You\'ll be logged out everywhere else.'));
+    const p = field('New password', 'password', 'acP', 'new-password');
+    btn('Save password', () => run(async () => { await acctCall('/reset', { code: ACCT.code, pass: p.value }); ACCT.mode = 'login'; ACCT.msg = 'Password changed. Log in with it now.'; }));
+  } else {
+    box.append(el('p', 'note', 'Log in to load your progress on this device.'));
+    const u = field('Username', 'text', 'acU', 'username', 16), p = field('Password', 'password', 'acP', 'current-password');
+    btn(ACCT.busy ? 'Logging in…' : 'Log in', () => run(async () => { const r = await acctCall('/login', { user: u.value.trim(), pass: p.value });
+      ACCT.tok = r.token; ACCT.user = r.user; acctStore(); acctChip();
+      if (Object.keys(r.save || {}).length) acctLoadSave(r.save, r.ver);   // the account's progress replaces this device's
+      else { ACCT.ver = r.ver | 0; ACCT.last = ''; await acctPush(); ACCT.mode = 'in'; } }));
+    link('New here? Make an account', 'signup'); link('Forgot your password?', 'forgot');
+  }
+  if (ACCT.err) box.append(el('p', 'acctErr', ACCT.err)); else if (ACCT.msg) box.append(el('p', 'acctMsg', ACCT.msg));
+  box.querySelectorAll('input').forEach((i) => i.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') { const b = box.querySelector('button.go'); if (b) b.click(); } }));
+}
+setTimeout(acctBoot, 400);
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
   '#3b5bdb', '#2f9bd6', '#5fd3c6', '#2f7a5a', '#5d7a3e', '#a7c957', '#e9d758', '#c8a27a', '#8a5a3c', '#5b3a2e'];
