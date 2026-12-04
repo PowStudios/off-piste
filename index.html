@@ -2366,7 +2366,7 @@ const NF = isTouch?900:1800;
 /* Graphics levels. Auto picks by device (Chromebooks and 4-core machines start on Low/Medium) and steps down
    by itself if the frame rate stays under ~40 fps. */
 const GFX_LEVELS={
-  low:   {name:'Low',    ratio:0.9,  shadows:false, map:512,  soft:false, parts:0.4,  flakes:0.25, treeD:150},
+  low:   {name:'Low',    ratio:1,  shadows:false, map:512,  soft:false, parts:0.4,  flakes:0.25, treeD:150},
   medium:{name:'Medium', ratio:1,    shadows:true,  map:1024, soft:false, parts:0.75, flakes:0.6,  treeD:230},
   high:  {name:'High',   ratio:2,    shadows:true,  map:2048, soft:true,  parts:1,    flakes:1,    treeD:1e9}
 };
@@ -2380,7 +2380,7 @@ function autoLevel(){
 function applyGfx(level){
   const L2=GFX_LEVELS[level]; if(level!==GFX.level) GFX.scale=1; GFX.level=level; GFX.parts=L2.parts; GFX.flakes=L2.flakes; GFX.treeD=L2.treeD;
   const dpr=window.devicePixelRatio||1;
-  renderer.setPixelRatio(Math.max(Math.min(1,dpr)*0.8, GFX.scale*(level==='low' ? Math.min(1,dpr)*L2.ratio : Math.min(dpr, isTouch?Math.min(1.5,L2.ratio):L2.ratio))));
+  renderer.setPixelRatio(Math.max(Math.min(1,dpr)*0.9, GFX.scale*(level==='low' ? Math.min(1,dpr)*L2.ratio : Math.min(dpr, isTouch?Math.min(1.5,L2.ratio):L2.ratio))));
   cullTrees();
   resize();
   sunLight.castShadow=L2.shadows;
@@ -2396,10 +2396,10 @@ function setGfxMode(mode){
 }
 // Auto mode watches the real frame rate while you ride and steps down a level if it stays low
 function gfxWatch(rdt){
-  if(GFX.mode!=='auto' || state!=='play' || (GFX.level==='low' && GFX.scale<=0.85)) return;
+  if(GFX.mode!=='auto' || state!=='play' || (GFX.level==='low' && GFX.scale<=0.9)) return;
   GFX.fpsAcc+=rdt; GFX.fpsN++; GFX.fpsT+=rdt;
   if(GFX.fpsT>=2.5){ const fps=GFX.fpsN/GFX.fpsAcc; GFX.fpsT=GFX.fpsN=GFX.fpsAcc=0;
-    if(fps<42){ if(GFX.level!=='low') applyGfx(GFX.level==='high'?'medium':'low'); else { GFX.scale=Math.max(0.85,GFX.scale-0.15); applyGfx('low'); GFX.parts=0.25; GFX.flakes=0.12; GFX.treeD=110; cullTrees(); } } }
+    if(fps<42){ if(GFX.level!=='low') applyGfx(GFX.level==='high'?'medium':'low'); else { GFX.scale=Math.max(0.9,GFX.scale-0.1); applyGfx('low'); GFX.parts=0.25; GFX.flakes=0.12; GFX.treeD=110; cullTrees(); } } }
 }
 const fPos=new Float32Array(NF*3), fSize=new Float32Array(NF), fAlpha=new Float32Array(NF);
 for(let i=0;i<NF;i++){ fPos[i*3]=rand(-35,35); fPos[i*3+1]=rand(-12,22); fPos[i*3+2]=rand(-35,35); fSize[i]=rand(0.05,0.13); fAlpha[i]=rand(0.4,0.9); }
