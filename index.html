@@ -943,6 +943,77 @@ body:not(.lobby) .lbMate{display:none}
 @keyframes hueSpin{from{filter:hue-rotate(0deg) drop-shadow(0 8px 10px rgba(10,20,70,.35))}to{filter:hue-rotate(360deg) drop-shadow(0 8px 10px rgba(10,20,70,.35))}}
 @media (prefers-reduced-motion:reduce){ #shop .sShift img,#smArt.sShift img{animation-duration:20s} }
 @media (max-width:700px){ #shop .shopGrid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))} #shop .shopGrid.feat{grid-template-rows:repeat(2,180px);grid-auto-columns:minmax(150px,1fr)} }
+
+/* ===== UI animations: everything slides, pops and springs (off for reduced motion) ===== */
+@keyframes uiFadeUp{from{opacity:0;translate:0 16px}to{opacity:1;translate:0 0}}
+@keyframes uiSlideIn{from{opacity:0;translate:46px 0}to{opacity:1;translate:0 0}}
+@keyframes uiSlideR{from{opacity:0;translate:-46px 0}to{opacity:1;translate:0 0}}
+@keyframes uiSlideL{from{opacity:0;translate:46px 0}to{opacity:1;translate:0 0}}
+@keyframes uiDrop{from{opacity:0;translate:0 -18px}to{opacity:1;translate:0 0}}
+@keyframes uiPop{0%{opacity:0;scale:.82}65%{opacity:1;scale:1.04}100%{opacity:1;scale:1}}
+@keyframes uiFade{from{opacity:0}to{opacity:1}}
+@keyframes uiBump{0%{scale:1}35%{scale:1.28}100%{scale:1}}
+@keyframes uiGlow{0%,100%{filter:brightness(1)}50%{filter:brightness(1.14)}}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(1){--i:1}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(2){--i:2}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(3){--i:3}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(4){--i:4}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(5){--i:5}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(6){--i:6}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(7){--i:7}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(8){--i:8}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(9){--i:9}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(10){--i:10}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(11){--i:11}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(12){--i:12}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(13){--i:13}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(14){--i:14}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(15){--i:15}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(16){--i:16}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(17){--i:17}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(18){--i:18}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(19){--i:19}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(20){--i:20}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(21){--i:21}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(22){--i:22}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(23){--i:23}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(24){--i:24}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(25){--i:25}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(26){--i:26}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(27){--i:27}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(28){--i:28}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(29){--i:29}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(30){--i:30}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(31){--i:31}
+:is(.sheet,.gear,.fitPal,.fitParts,.shopGrid,.lbSide,.lbTabs,.mlist,#shopBody,.icon-btns,.lbpList,.shopPay) > :nth-child(32){--i:32}
+@media (prefers-reduced-motion:no-preference){
+button{transition:scale .16s cubic-bezier(.2,.9,.3,1.5),filter .16s ease}
+button:hover:not(:disabled){scale:1.035;filter:brightness(1.08)}
+button:active:not(:disabled){scale:.95;transition-duration:.06s}
+#touch button:hover,#touch button:active{scale:1}
+.uiIn.sheet{animation:uiSlideIn .34s cubic-bezier(.2,.8,.2,1) backwards}
+.uiIn.sheet > *{animation:uiFadeUp .34s ease backwards;animation-delay:calc(min(var(--i,0),14) * 30ms + 70ms)}
+.uiIn :is(.gear,.fitPal,.fitParts) > *{animation:uiPop .32s cubic-bezier(.2,.9,.3,1.25) backwards;animation-delay:calc(min(var(--i,0),26) * 16ms + 170ms)}
+#title.uiIn .lbBar{animation:uiDrop .4s ease backwards}
+#title.uiIn .lbTabs > *{animation:uiDrop .36s ease backwards;animation-delay:calc(var(--i,0) * 40ms + 80ms)}
+#title.uiIn .lbSide > *{animation:uiSlideR .42s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i,0) * 70ms + 140ms)}
+#title.uiIn .lbParty{animation:uiSlideL .45s cubic-bezier(.2,.8,.2,1) backwards .12s}
+#title.uiIn .lbpList > *{animation:uiFadeUp .3s ease backwards;animation-delay:calc(var(--i,0) * 50ms + 300ms)}
+#title.uiIn .lbPlay{animation:uiSlideL .48s cubic-bezier(.2,.8,.2,1) backwards .22s}
+#title:not([hidden]) #startBtn{animation:uiGlow 2.4s ease-in-out infinite}
+#pause.uiIn .menu{animation:uiPop .32s cubic-bezier(.2,.9,.3,1.2) backwards}
+#pause.uiIn .mlist > *{animation:uiFadeUp .3s ease backwards;animation-delay:calc(var(--i,0) * 35ms + 90ms)}
+#shop.uiIn #shopBody > *{animation:uiFadeUp .4s ease backwards;animation-delay:calc(min(var(--i,0),8) * 70ms)}
+#shop.uiIn .stile{animation:uiPop .36s cubic-bezier(.2,.9,.3,1.25) backwards;animation-delay:calc(min(var(--i,0),16) * 32ms + 120ms)}
+#shopModal.uiIn{animation:uiFade .18s ease backwards}
+#shopModal.uiIn .smCard{animation:uiPop .34s cubic-bezier(.2,.9,.3,1.25) backwards}
+#hud.uiIn .hud-tl{animation:uiSlideR .4s cubic-bezier(.2,.8,.2,1) backwards}
+#hud.uiIn .hud-tr{animation:uiSlideL .4s cubic-bezier(.2,.8,.2,1) backwards}
+#hud.uiIn .speedo{animation:uiPop .45s cubic-bezier(.2,.9,.3,1.25) backwards .15s}
+#hud.uiIn .icon-btns > *{animation:uiDrop .32s ease backwards;animation-delay:calc(var(--i,0) * 45ms + 120ms)}
+.uiIn:is(#raceInvite,#photoBar,#tut){animation:uiFadeUp .3s ease backwards}
+.uiBump{animation:uiBump .45s cubic-bezier(.2,.9,.3,1.3)}
+}
 </style>
 </head>
 <body>
@@ -5235,6 +5306,15 @@ function pvSpray(x, it) {
     for (let s = 0; s < 7; s++) { px -= W * 0.07 + Math.random() * 14; py -= H * 0.05 + (Math.random() - 0.5) * 30; x.lineTo(px, py); } x.stroke(); } }
   x.restore();
 }
+// ===== UI animations: mark a screen/panel when it appears so its CSS entrance plays once; bump the coin count when it changes =====
+(function uiAnim() {
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const mark = (el) => { el.classList.remove('uiIn'); void el.offsetWidth; el.classList.add('uiIn'); clearTimeout(el._uiT); el._uiT = setTimeout(() => el.classList.remove('uiIn'), 1500); };
+  const mo = new MutationObserver((ms) => { for (const m of ms) if (!m.target.hidden) mark(m.target); });
+  document.querySelectorAll('.screen,.sheet,#hud,#shopModal,#raceInvite,#photoBar,#tut').forEach((el) => { mo.observe(el, { attributes: true, attributeFilter: ['hidden'] }); if (!el.hidden) mark(el); });
+  const bump = new MutationObserver((ms) => { const seen = new Set(); for (const m of ms) { const el = m.target.nodeType === 1 ? m.target : m.target.parentElement; if (el && !seen.has(el)) { seen.add(el); el.classList.remove('uiBump'); void el.offsetWidth; el.classList.add('uiBump'); } } });
+  document.querySelectorAll('.coinSum,#shop .coins b,#shopCoins').forEach((el) => bump.observe(el, { childList: true, characterData: true, subtree: true }));
+})();
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
   '#3b5bdb', '#2f9bd6', '#5fd3c6', '#2f7a5a', '#5d7a3e', '#a7c957', '#e9d758', '#c8a27a', '#8a5a3c', '#5b3a2e'];
@@ -5472,7 +5552,7 @@ HKRider.prototype.setOutfit = function (fit) {
     Hoodie: !puffer, HoodiePocket: !puffer, HoodieCords: !puffer,
     HoodUp: hoodUp, HoodDown: !puffer && !hoodUp,
     Pants: fit.pants === 'regular', PantsBaggy: fit.pants !== 'regular',
-    GaiterUp: gaiter === 'up' && !hoodUp, GaiterDown: false, Eyes: false, Eyebrows: false,
+    GaiterUp: gaiter === 'up', GaiterDown: false, Eyes: false, Eyebrows: false,
     Helmet: fit.head === 'helmet', StrapHelmet: fit.head === 'helmet' && !hoodUp, Beanie: fit.head === 'beanie' && !hoodUp, StrapLow: fit.head !== 'helmet' && !hoodUp,
   };
   for (const k in this.parts) this.parts[k].visible = vis[k] !== undefined ? vis[k] : true;
@@ -5487,6 +5567,8 @@ HKRider.prototype.setOutfit = function (fit) {
     if (base === 'Rib' || base === 'HoodLining') m.color.copy(SRGB(fit.col.Hoodie)).multiplyScalar(0.86);
     if (base === 'PufferTrim' && fit.col.PufferTrim) m.color.copy(SRGB(fit.col.PufferTrim));
     if (base === 'GloveCuff') m.color.copy(SRGB(fit.col.Glove)).multiplyScalar(1.3);
+    // hood up: the gaiter takes the hood's colour and pattern, so the hood wraps right up to the goggles
+    if (base === 'Gaiter' && hoodUp) { m.color.copy(SRGB(fit.col.Hoodie)).multiplyScalar(0.92); if (m.userData.u) { const hp2 = (fit.pat || {}).Hoodie; if (hp2) { fit.pat = { ...fit.pat, Gaiter: hp2 }; } } }
     if (base === 'HelmetTrim') m.color.copy(SRGB(fit.col.Helmet)).multiplyScalar(0.18);
     if (m.userData.u) {
       const p = (fit.pat || {})[base] || [0, '#000000'];
@@ -5762,7 +5844,7 @@ function hkFitFromLook() {
 function hkDress(fit, ci, si) {
   if (ci == null) ci = GEAR.coat | 0; if (si == null) si = GEAR.style | 0;
   const co = (typeof COATS !== 'undefined' && COATS[ci]) || null, st = (typeof STYLES !== 'undefined' && STYLES[si]) || null;
-  if (co && co.top) { fit.top = co.top; fit.hood = co.hood || 'down'; fit.pants = co.pants || 'regular'; fit.head = co.head || 'helmet'; if (co.gaiter) fit.gaiter = co.gaiter; }
+  if (co && co.top) { fit.top = co.top; fit.hood = co.hood || 'up'; fit.pants = co.pants || 'regular'; fit.head = co.head || 'helmet'; if (co.gaiter) fit.gaiter = co.gaiter; }
   if (st && (st.p || st.shift)) {
     const acc = fit.col.PufferTrim || '#ffd21f', c2 = st.c2 === 'acc' ? acc : (st.c2 || acc), tops = ['Puffer', 'Shell', 'Hoodie'];
     fit.pat = { ...fit.pat }; fit.shift = {}; fit.col = { ...fit.col };
