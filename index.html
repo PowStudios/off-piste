@@ -3219,7 +3219,7 @@ function updateCamera(dt,now){
   const fy=camGy(dt)+0.62+1.05+(CAM.hOff||0);                          // focus: about the rider's neck
   // follow with a little lag, but never let the lag grow past ~1.5 m (scaled down smoothly, never snapped)
   { let ex=camFocus.x-P.x, ey=camFocus.y-fy, ez=camFocus.z-P.z; CAM.lagCap=(CAM.lagCap||1.5)+((P.air&&P.airT>0.2?3.4:1.5)-(CAM.lagCap||1.5))*Math.min(1,dt*(P.air?1.6:2.2));
-    CAM.kxS=(CAM.kxS||25)+((P.air?5:25)-(CAM.kxS||25))*Math.min(1,dt*(P.air?6:2.5)); CAM.kyS=(CAM.kyS||7)+((P.air?3.5:7)-(CAM.kyS||7))*Math.min(1,dt*(P.air?6:2.5));
+    CAM.kxS=(CAM.kxS||25)+((P.air?5:25)-(CAM.kxS||25))*Math.min(1,dt*(P.air?6:2.5)); CAM.kyS=(CAM.kyS||7)+((P.air?3.5:16)-(CAM.kyS||7))*Math.min(1,dt*(P.air?6:2.5));
     const kx=Math.exp(-CAM.kxS*dt), ky=Math.exp(-CAM.kyS*dt); ex*=kx; ez*=kx; ey*=ky;
     const m=Math.hypot(ex,ey,ez); if(m>CAM.lagCap){ const f=CAM.lagCap/m; ex*=f; ey*=f; ez*=f; } camFocus.set(P.x+ex,fy+ey,P.z+ez); }
   // pitch is measured from the slope, not the horizon: on a steep pitch the camera rides up with the hill behind you
@@ -3234,7 +3234,7 @@ function updateCamera(dt,now){
   camOcc+=(dT-camOcc)*Math.min(1,(dT<camOcc?(camOcc-dT>0.8?9:3):1.3)*dt); let d=Math.min(CAM.dist,camOcc);
   camera.position.set(camFocus.x+ox*d, camFocus.y+oy*d, camFocus.z+oz*d);
   { const cx=camera.position.x, cz=camera.position.z, cg=(physH(cx,cz)*2+physH(cx+1.2,cz)+physH(cx-1.2,cz)+physH(cx,cz+1.2)+physH(cx,cz-1.2))/6+0.38;
-    if(CAM.fl==null || Math.abs(CAM.fl-cg)>4) CAM.fl=cg; CAM.fl+=(cg-CAM.fl)*Math.min(1,(cg>CAM.fl?3.5:2)*dt); if(camera.position.y<CAM.fl) camera.position.y=CAM.fl; }
+    const rl=cg-P.y; if(CAM.fl==null || Math.abs(CAM.fl-rl)>4) CAM.fl=rl; CAM.fl+=(rl-CAM.fl)*Math.min(1,(rl>CAM.fl?6:2)*dt); const fl=Math.max(P.y+CAM.fl,cg-0.25); if(camera.position.y<fl) camera.position.y=fl; }
   camLook.copy(camFocus); camLook.y+=0.22;
   { if(!CAM.aim) CAM.aim=new THREE.Vector3().copy(camLook);
     const air=P.air&&P.airT>0.12; if(air) CAM.loose=1; else CAM.loose=Math.max(0,(CAM.loose||0)-dt*1.4);
@@ -5100,6 +5100,14 @@ function powSink() {
 const trDK = () => (0.12 + (P.skD || 0)) / TROUGH_D, trPW = () => 1 + (P.skD || 0) * 0.9;
 // ===== floodlights down every slope: towers every 70 m, alternating sides, warm cones + pools on the snow =====
 const FLOOD = { list: [], gap: 70, n: 8, lights: [] };
+function floodMerge(poleG, barG, boxG, lensG, lens) {
+  const M = (x, y, z, rx) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx || 0, 0, 0)), new THREE.Vector3(1, 1, 1));
+  const out = []; if (!lens) { out.push(poleG.clone().toNonIndexed()); out.push(barG.clone().applyMatrix4(M(0, 12.2, 0)).toNonIndexed()); }
+  for (const [lx, ly] of [[-1.05, 0.34], [-0.35, 0.34], [0.35, 0.34], [1.05, 0.34], [-0.7, 0.9], [0, 0.9], [0.7, 0.9]]) {
+    const m = M(lx, 12.2 + ly, 0, -0.45); if (lens) m.multiply(M(0, 0, 0.16));
+    out.push((lens ? lensG : boxG).clone().applyMatrix4(m).toNonIndexed()); }
+  for (const q of out) { for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') q.deleteAttribute(k); }
+  return THREE.BufferGeometryUtils.mergeBufferGeometries(out); }
 (function () {
   const glow = (w, h, stops, vert) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
     const g = vert ? x.createLinearGradient(0, 0, 0, h) : x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
@@ -5113,11 +5121,9 @@ const FLOOD = { list: [], gap: 70, n: 8, lights: [] };
   const barG = new THREE.BoxGeometry(3.0, 0.16, 0.16), boxG = new THREE.BoxGeometry(0.62, 0.48, 0.3), lensG = new THREE.PlaneGeometry(0.5, 0.36);
   const coneG = new THREE.ConeGeometry(1, 1, 24, 1, true); coneG.translate(0, -0.5, 0);
   for (let i = 0; i < FLOOD.n; i++) {
-    const g = new THREE.Group(), head = new THREE.Group(); head.position.y = 12.2; g.add(new THREE.Mesh(poleG, poleM)); g.add(head);
-    head.add(new THREE.Mesh(barG, poleM));
-    for (const [lx, ly] of [[-1.05, 0.34], [-0.35, 0.34], [0.35, 0.34], [1.05, 0.34], [-0.7, 0.9], [0, 0.9], [0.7, 0.9]]) {
-      const b = new THREE.Mesh(boxG, caseM); b.position.set(lx, ly, 0); b.rotation.x = -0.45; head.add(b);
-      const l = new THREE.Mesh(lensG, headM); l.position.set(0, 0, 0.16); b.add(l); }
+    const g = new THREE.Group(), head = new THREE.Group(); head.position.y = 12.2; g.add(head);
+    g.add(new THREE.Mesh(FLOOD.darkG || (FLOOD.darkG = floodMerge(poleG, barG, boxG, lensG, false)), caseM));
+    g.add(new THREE.Mesh(FLOOD.lensG || (FLOOD.lensG = floodMerge(poleG, barG, boxG, lensG, true)), headM));
     const halo = new THREE.Sprite(FLOOD.haloM); halo.position.set(0, 0.6, 0.6); halo.scale.set(7, 5, 1); head.add(halo);
     const cone = new THREE.Mesh(coneG, FLOOD.coneM); cone.frustumCulled = false; cone.renderOrder = 3;
     const pg = new THREE.PlaneGeometry(30, 30, 12, 12); pg.rotateX(-Math.PI / 2);
