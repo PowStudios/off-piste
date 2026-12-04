@@ -824,19 +824,52 @@ body:not(.lobby) .sheet::before,body:not(.lobby) .sheet::after{display:none}
 #smBuy:disabled{background:rgba(255,255,255,.14);color:rgba(255,255,255,.6)}
 /* coats + coat styles in the Locker */
 .sheet h3 small{font:600 11px var(--body);letter-spacing:.04em;text-transform:none;color:rgba(255,255,255,.55);margin-left:6px}
-.lockSlots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:4px 0 10px}
-.lslot{display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:5px;border-radius:10px;border:2px solid rgba(255,255,255,.12);background:rgba(10,16,40,.55);color:#fff;cursor:pointer;text-align:left;min-width:0;transition:transform .15s,border-color .15s,background .15s}
-.lslot .sw{height:54px;border-radius:7px}
-.lslot small{font-size:10px;opacity:.65;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lslot b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lslot[aria-pressed=true]{border-color:#ffd21f;background:rgba(255,210,31,.14);transform:translateY(-2px)}
-.lockPick .sw{height:58px}
-.sw.pv{display:block;overflow:hidden;background:linear-gradient(180deg,#26305e,#121838)}
-.sw.pv img{width:100%;height:100%;object-fit:cover;transform-origin:50% 38%}
-.sw.pvTop img{object-position:50% 30%;transform:scale(1.9)}
-.sw.pvLeg img{object-position:50% 70%;transform:scale(1.7);transform-origin:50% 66%}
-.sw.pvHead img{object-position:50% 12%;transform:scale(3);transform-origin:50% 16%}
-@media (max-width:560px){.lockSlots{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.lk{display:flex;flex-direction:column;gap:10px}
+.lkTags{display:flex;align-items:stretch;margin:2px 0 2px 4px}
+.lkTags b,.lkTags span{font-weight:900;font-style:italic;text-transform:uppercase;padding:7px 14px;transform:skewX(-12deg);letter-spacing:.02em;font-size:15px;line-height:1}
+.lkTags b{background:#ffd21f;color:#0d0d0d}
+.lkTags span{background:#f4f4f4;color:#0d0d0d;margin-left:3px}
+.lkGrid{display:grid;gap:8px}
+.lkGrid.big{grid-template-columns:repeat(3,minmax(0,1fr))}
+.lkGrid.sm{grid-template-columns:repeat(5,minmax(0,1fr))}
+.lkGrid.pick{grid-template-columns:repeat(4,minmax(0,1fr))}
+.lkCard{position:relative;display:block;border:0;border-radius:6px;padding:0;overflow:hidden;cursor:pointer;color:#fff;text-align:left;aspect-ratio:3/4;background:var(--rb,linear-gradient(180deg,#4a515d,#1e2228));box-shadow:inset 0 0 0 2px rgba(255,255,255,.12);transition:transform .14s ease,box-shadow .14s ease}
+.lkGrid.sm .lkCard{aspect-ratio:1}
+.lkGrid.pick .lkCard{aspect-ratio:4/5}
+.lkCard:hover{transform:translateY(-3px);box-shadow:inset 0 0 0 2px rgba(255,210,31,.8)}
+.lkCard:active{transform:scale(.96)}
+.lkCard[aria-pressed=true]{box-shadow:inset 0 0 0 3px #ffd21f,0 0 14px rgba(255,210,31,.35)}
+.lkCard[aria-pressed=true]::after{content:'✓';position:absolute;top:4px;left:5px;width:18px;height:18px;border-radius:50%;background:#ffd21f;color:#111;font:900 12px/18px sans-serif;text-align:center}
+.lkCard.r-common{--rb:linear-gradient(180deg,#4a515d,#1e2228)}
+.lkCard.r-rare{--rb:linear-gradient(180deg,#1f8fd0,#0d3762)}
+.lkCard.r-epic{--rb:linear-gradient(180deg,#9b45d8,#3e1466)}
+.lkCard.r-legendary{--rb:linear-gradient(180deg,#f0a823,#86380b)}
+.lkCard .art{position:absolute;inset:6px 6px 22px;border-radius:4px;background-size:cover;background-position:center;overflow:hidden}
+.lkGrid.sm .lkCard .art{inset:5px 5px 20px}
+.lkCard .art.pv{inset:0 0 18px;border-radius:0;background:transparent}
+.lkCard .art.pv img{width:100%;height:100%;object-fit:cover}
+.lkCard .art.pvTop img{transform:scale(2.2);transform-origin:50% 18%}
+.lkCard .art.pvLeg img{transform:scale(2.3);transform-origin:50% 85%}
+.lkCard .art.pvHead img{transform:scale(4.4);transform-origin:50% 13%}
+.lkCard .art.nettag{display:grid;place-items:center;font-size:12px;inset:30% 6px auto;height:28px}
+.lkDot{position:absolute;right:5px;bottom:5px;width:16px;height:16px;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.5)}
+.lkCard .lab{position:absolute;left:0;right:0;bottom:0;padding:3px 6px 4px;background:rgba(0,0,0,.55);font-size:11px;font-weight:800;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.15}
+.lkCard .lab small{display:block;font-size:9px;opacity:.7;letter-spacing:.06em}
+.lkGrid.big .lkCard .lab,.lkGrid.sm .lkCard .lab{padding-top:4px}
+.lkCard.locked .art{filter:saturate(.35) brightness(.55)}
+.lkCard .lockc{position:absolute;top:4px;right:4px;font-size:10px;font-weight:800;background:rgba(0,0,0,.7);padding:2px 5px;border-radius:4px}
+.lkTabs{display:flex;gap:6px}
+.lkTabs button{flex:1;padding:8px;border-radius:6px;border:2px solid rgba(255,255,255,.16);background:#141414;color:#fff;font-weight:900;font-style:italic;text-transform:uppercase;cursor:pointer;transition:background .15s,color .15s}
+.lkTabs button[aria-selected=true]{background:#ffd21f;color:#111;border-color:#ffd21f}
+.lkSub{font-size:11px;text-transform:uppercase;opacity:.65;font-weight:800;letter-spacing:.07em;margin:2px 0 -4px}
+.lkInfo{border-left:4px solid var(--rc);background:rgba(255,255,255,.06);padding:8px 12px;border-radius:0 6px 6px 0;min-height:54px}
+.lkInfo.r-common{--rc:#9aa4b2}.lkInfo.r-rare{--rc:#3fb2ff}.lkInfo.r-epic{--rc:#c47bff}.lkInfo.r-legendary{--rc:#ffbe3b}
+.lkInfo small{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--rc)}
+.lkInfo b{display:block;font-weight:900;font-style:italic;font-size:24px;line-height:1.05;text-transform:uppercase}
+.lkInfo p{margin:3px 0 0;font-size:12px;opacity:.75}
+.lkBar{display:flex;justify-content:flex-end}
+@media (prefers-reduced-motion:no-preference){.lkIn .lkCard{animation:uiPop .32s cubic-bezier(.2,.9,.3,1.2) backwards;animation-delay:calc(var(--i,1)*18ms)}.lkIn .lkTags{animation:uiSlideL .3s ease backwards}.lkIn .lkInfo{animation:uiFadeUp .3s ease backwards .1s}}
+@media (max-width:560px){.lkGrid.sm{grid-template-columns:repeat(4,minmax(0,1fr))}.lkGrid.pick{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .shiftSw{animation:hueSpin 4s linear infinite}
 @keyframes hueSpin{to{filter:hue-rotate(360deg)}}
 /* challenge claims + red badge */
@@ -1152,7 +1185,9 @@ button:active:not(:disabled){scale:.95;transition-duration:.06s}
   <p class="note">Finish challenges to unlock more outfits, ski colours and stickers. Your friends see the gear you pick.</p>
 </section>
 <section class="sheet" id="sheetFit" hidden aria-label="Fit">
-  <header><button class="back">‹ Back</button><h2>Fit</h2></header>
+  <header><button class="back">‹ Back</button><h2>Locker</h2></header>
+  <div class="lk" id="lk"></div>
+  <div hidden>
   <div class="fitParts" id="fitParts" role="tablist" aria-label="Part"></div>
   <div class="fitPal" id="fitPal"></div>
   <label class="fitCustom"><span>Any colour</span><input type="color" id="fitPick" value="#ffffff"></label>
@@ -1163,7 +1198,8 @@ button:active:not(:disabled){scale:.95;transition-duration:.06s}
   <div class="gear lockPick" id="lockPick"></div>
   <h3>Presets</h3>
   <div class="gear" id="fitLooks"></div>
-  <p class="note">Your friends see your fit. Finish challenges to unlock more presets.</p>
+  </div>
+  <p class="note">Your friends see your whole fit.</p>
 </section>
 <section class="sheet" id="sheetLevels" hidden aria-label="Mountain">
   <header><button class="back">‹ Back</button><h2>Mountain</h2></header>
@@ -3277,7 +3313,7 @@ function updateRider(dt,now){
   // actually ended up and lift the rider by however much the lower ski is buried (smoothed so it never pops)
   { let want=0;
     if(!P.air && !P.grind && P.crash<=0){ R.rider.position.y-= (P.skiFix||0); R.rider.updateMatrixWorld(true); let lo=9;
-      for(const sd of ['L','R']){ const sk=R.skiParts[sd]; if(!sk||!sk.visible) continue; sk.getWorldPosition(tmpV); lo=Math.min(lo,tmpV.y-groundH(tmpV.x,tmpV.z)); }
+      for(const sd of ['L','R']){ const sk=R.skiParts[sd]; if(!sk||!sk.visible) continue; sk.getWorldPosition(tmpV); lo=Math.min(lo,tmpV.y-physH(tmpV.x,tmpV.z)); }
       if(lo<9) want=clamp(0.015-lo,-0.3,0.3); R.rider.position.y+= (P.skiFix||0); }
     P.skiFix=(P.skiFix||0)+(want-(P.skiFix||0))*Math.min(1,dt*(want>(P.skiFix||0)?14:10));
     { const sk=(!P.air && !P.grind && P.crash<=0) ? powSink() : 0; P.skD=(P.skD||0)+(sk-(P.skD||0))*Math.min(1,dt*(sk>(P.skD||0)?6:12)); }
@@ -5214,27 +5250,94 @@ function trTint() {
   else c = (it.c || [1, 1, 1]).slice();
   return (TRT.c = c);
 }
-const LOCK = { slot: 0 };
-const LSLOTS = [
-  { name: 'Coat', k: 'coat', list: () => COATS, pv: 'pvTop' }, { name: 'Coat style', k: 'style', list: () => STYLES },
-  { name: 'Pants', k: 'pants', list: () => PANTS, pv: 'pvLeg' }, { name: 'Pants style', k: 'pstyle', list: () => STYLES },
-  { name: 'Headwear', k: 'head', list: () => HEADS, pv: 'pvHead' }, { name: 'Hood', k: 'hood', list: () => HOODS, pv: 'pvHead' },
-];
-function lockSw(s, sl, o) {
-  if (sl.pv) { s.classList.add('pv', sl.pv); const im = new Image(); im.alt = ''; s.appendChild(im); SHOP.q.push([im, o]); shopPump(); }
-  else { s.style.background = styleCss(o); if (o.shift) s.classList.add('shiftSw'); }
+// ===== Locker (our own take on a game locker): slot cards -> pick a slot -> Skins / Style grid, rarity cards, info panel =====
+const SKIN_COLS = [['Snow', 0xf1f4f7], ['Ash', 0xbfc3c9], ['Graphite', 0x4b4e55], ['Black', 0x141518], ['Midnight', 0x1f2a42], ['Denim', 0x3d5a80], ['Cobalt', 0x3d8fd6],
+  ['Glacier', 0x8ec5e8], ['Teal', 0x2f6f73], ['Pine', 0x2f4a3a], ['Olive', 0x4d5236], ['Sage', 0x8f9a80], ['Lime', 0xb6e61e], ['Sand', 0xd9d3c4], ['Tan', 0xbf9a62],
+  ['Cocoa', 0x5a4636], ['Mustard', 0xc79a2e], ['Blaze', 0xe8601c], ['Red', 0xd4282c], ['Wine', 0x6e2230], ['Bubblegum', 0xe6a1b8], ['Lilac', 0x9d93c4]];
+const LENS_NAMED = [['Clear', 0xe6edf6], ['Ice', 0xbfe6ff], ['Cyan', 0x7fefff], ['Lemon', 0xe6ff9a], ['Gold', 0xffd28a], ['Amber', 0xff9a5c], ['Rose', 0xf4b6c2], ['Violet', 0xc8a0ff], ['Smoke', 0x8a8f99], ['Mirror black', 0x1a1c22]];
+const LKV = { slot: null, tab: 'skins', focus: null };
+const lkHex = (c) => '#' + (c >>> 0).toString(16).padStart(6, '0');
+const lkSheen = (c) => 'linear-gradient(155deg,rgba(255,255,255,.22),rgba(255,255,255,0) 38%,rgba(0,0,0,.28)),' + lkHex(c);
+function lkColSkins(key, styleKey, slotName) {   // solid colours (free) + every pattern (colour shifting ones from the Shop)
+  const j = LOOK_KEYS.indexOf(key), out = [];
+  for (const [n, c] of SKIN_COLS) out.push({ name: n, rar: 'common', slot: slotName, d: 'Solid ' + n.toLowerCase() + '.', ok: true,
+    sel: () => (!styleKey || !(GEAR[styleKey] | 0)) && LOOK[j] === c, art: (el) => { el.style.background = lkSheen(c); },
+    pvApply: () => { LOOK = LOOK.slice(); LOOK[j] = c; if (styleKey) GEAR[styleKey] = 0; }, pick: () => { if (styleKey) GEAR[styleKey] = 0; fitSet(key, c); applyGear(); } });
+  if (styleKey) STYLES.forEach((s, i) => { if (!i) return; out.push({ name: s.name, rar: s.shift ? 'legendary' : s.base ? 'epic' : 'rare', slot: slotName, d: s.d || (s.shift ? 'Colour shifting.' : 'Pattern.'), ok: gearOk(s), it: s, cost: s.cost,
+    sel: () => (GEAR[styleKey] | 0) === i, art: (el) => { el.style.background = styleCss(s); if (s.shift) el.classList.add('shiftSw'); },
+    pvApply: () => { GEAR[styleKey] = i; }, pick: () => { GEAR[styleKey] = i; applyGear(); } }); });
+  return out;
 }
-function renderCoats() { const sb = $('lockSlots'), pk = $('lockPick'); if (!sb || !pk) return;
-  sb.textContent = '';
-  LSLOTS.forEach((sl, i) => { const cur = sl.list()[GEAR[sl.k] | 0] || sl.list()[0], b = document.createElement('button'); b.type = 'button'; b.className = 'lslot'; b.setAttribute('aria-pressed', String(i === LOCK.slot));
-    const s = document.createElement('span'); s.className = 'sw'; lockSw(s, sl, cur); const n = document.createElement('small'); n.textContent = sl.name; const v = document.createElement('b'); v.textContent = cur.name;
-    b.append(s, n, v); b.addEventListener('click', () => { LOCK.slot = i; renderCoats(); }); sb.appendChild(b); });
-  const sl = LSLOTS[LOCK.slot], list = sl.list(), cur = GEAR[sl.k] | 0; pk.textContent = ''; pk.dataset.slot = sl.k;
-  const h = $('lockPickT'); if (h) h.textContent = sl.name + (sl.k === 'hood' && COATS[GEAR.coat | 0].top === 'puffer' ? ' · the Puffer has no hood, pick a Shell or Hoodie' : sl.k === 'pstyle' ? ' · every pattern works on pants too' : '');
-  list.forEach((it, i) => { const ok = gearOk(it), b = document.createElement('button'); b.type = 'button'; b.className = 'gi' + (ok ? '' : ' locked'); b.setAttribute('aria-pressed', String(i === cur)); b.style.setProperty('--i', Math.min(i + 1, 32));
-    const s = document.createElement('span'); s.className = 'sw'; lockSw(s, sl, it); const n = document.createElement('b'); n.textContent = it.name; const sm = document.createElement('small');
-    sm.textContent = ok ? (i === cur ? 'Wearing' : it.cost ? 'Owned' : 'Free') : fmt(it.cost) + ' coins · Shop';
-    b.append(s, n, sm); b.addEventListener('click', () => { if (!ok) { shopOpen(); setTimeout(() => shopDetail(it), 60); return; } GEAR[sl.k] = i; applyGear(); renderCoats(); }); pk.appendChild(b); });
+function lkPlain(list, key, slotName, rarOf) {   // a list of named colours for one look part
+  const j = LOOK_KEYS.indexOf(key);
+  return list.map(([n, c]) => ({ name: n, rar: rarOf ? rarOf(n) : 'common', slot: slotName, ok: true, d: '', sel: () => fitGet(key) === c, art: (el) => { el.style.background = lkSheen(c); }, pick: () => { fitSet(key, c); } }));
+}
+function lkCuts(list, gk, slotName, pv) { return list.map((o, i) => ({ name: o.name, rar: 'common', slot: slotName, d: o.d || '', ok: true, pvItem: o, pv, sel: () => (GEAR[gk] | 0) === i, pick: () => { GEAR[gk] = i; applyGear(); } })); }
+function lkGear(list, cur, slotName, art, pick) { return list.map((o, i) => ({ name: o.name, rar: o.cost ? (o.cost >= 1500 ? 'legendary' : o.cost >= 900 ? 'epic' : 'rare') : 'common', slot: slotName, d: o.d || '', ok: gearOk(o), it: o, cost: o.cost, lock: gearOk(o) ? '' : lockTxt(o),
+  sel: () => cur() === i, art: (el) => art(el, o), pick: () => pick(i) })); }
+function lkAccArt(el, o) { if (o.kind === 'trail') { el.style.background = o.cost || o.pal ? trailCss(o) : '#1a1a1a'; return; }
+  if (o.kind === 'tag') { el.classList.add('nettag', 'tagDemo', 'tg-' + tagCls(o)); el.textContent = 'Name'; return; }
+  if (o.cost) { el.style.background = 'center/cover no-repeat url(' + pvShot(o) + ')'; } }
+const LK_SLOTS = [
+  { id: 'coat', name: 'Coat', big: 1, pv: 'pvTop', skins: () => lkColSkins('jacket', 'style', 'Coat'), styles: () => [['Cut', lkCuts(COATS, 'coat', 'Coat style', 'pvTop')], ['Hood', lkCuts(HOODS, 'hood', 'Hood', 'pvHead')]] },
+  { id: 'pants', name: 'Pants', big: 1, pv: 'pvLeg', skins: () => lkColSkins('pants', 'pstyle', 'Pants'), styles: () => [['Fit', lkCuts(PANTS, 'pants', 'Pants style', 'pvLeg')]] },
+  { id: 'head', name: 'Headwear', big: 1, pv: 'pvHead', skins: () => lkColSkins('helmet', null, 'Headwear'), styles: () => [['Type', lkCuts(HEADS, 'head', 'Headwear', 'pvHead')]] },
+  { id: 'lens', name: 'Goggles', skins: () => lkPlain(LENS_NAMED, 'lens', 'Goggles', (n) => n === 'Mirror black' || n === 'Gold' ? 'rare' : 'common') },
+  { id: 'glove', name: 'Gloves', skins: () => lkPlain(SKIN_COLS, 'glove', 'Gloves') },
+  { id: 'accent', name: 'Zips & trim', skins: () => lkPlain(SKIN_COLS, 'accent', 'Zips & trim') },
+  { id: 'skis', name: BOARD ? 'Board' : 'Skis', skins: () => lkGear(SKI_COLS, () => okCol(GEAR.skiC) ? -1 : GEAR.ski, BOARD ? 'Board' : 'Skis', (el, o) => { el.style.background = lkSheen(o.c); }, (i) => { GEAR.ski = i; GEAR.skiC = null; applyGear(); }) },
+  { id: 'poles', name: 'Poles', skins: () => lkPlain(SKIN_COLS, 'poles', 'Poles') },
+  { id: 'sticker', name: 'Sticker', skins: () => lkGear(STICKERS, () => GEAR.sticker, 'Sticker', (el, o) => { if (o.name !== 'None') el.style.background = 'center/72% no-repeat url(' + stickerCanvas(o.name, 64).toDataURL() + '), #1b1b1b'; }, (i) => { GEAR.sticker = i; applyGear(); }) },
+  { id: 'hat', name: 'Hat', skins: () => lkGear(HATS, () => GEAR.hat, 'Hat', lkAccArt, (i) => { GEAR.hat = i; applyGear(); }) },
+  { id: 'trail', name: 'Air trail', skins: () => lkGear(TRAILS, () => GEAR.trail, 'Air trail', lkAccArt, (i) => { GEAR.trail = i; applyGear(); }) },
+  { id: 'tag', name: 'Name tag', skins: () => lkGear(TAGS, () => GEAR.tag, 'Name tag', lkAccArt, (i) => { GEAR.tag = i; applyGear(); }) },
+];
+const LK_RAR = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' };
+function lkPv(el, it, cls, slot) { el.classList.add('pv', cls); const im = new Image(); im.alt = ''; el.appendChild(im); SHOP.q.push([im, it]); shopPump(); }
+function lkInfo(box, e) { const inf = document.createElement('div'); inf.className = 'lkInfo r-' + (e ? e.rar : 'common');
+  if (e) { const s = document.createElement('small'); s.textContent = LK_RAR[e.rar] + ' | ' + e.slot; const b = document.createElement('b'); b.textContent = e.name; inf.append(s, b);
+    const t = e.ok ? e.d : (e.cost ? fmt(e.cost) + ' coins · tap to open the Shop' : e.lock || 'Locked'); if (t) { const p = document.createElement('p'); p.textContent = t; inf.appendChild(p); } }
+  box.appendChild(inf); return inf; }
+function lkCur(sl) { const l = sl.skins(); return l.find((e) => e.sel()) || { name: 'Custom', rar: 'common', slot: sl.name, ok: true, d: 'A colour from an old preset. Pick a skin to swap it.' }; }
+function renderCoats() { const box = $('lk'); if (!box) return;
+  // previews need the rider's relaxed pose; until it's been seen once, try again shortly (no T-pose thumbnails)
+  if (!PV.pose && (LKV.retry = (LKV.retry || 0) + 1) < 12) setTimeout(() => { const sh = $('sheetFit'); if (sh && !sh.hidden) renderCoats(); }, 700); box.textContent = ''; box.classList.remove('lkIn'); void box.offsetWidth; box.classList.add('lkIn');
+  const tags = (a, b2) => { const t = document.createElement('div'); t.className = 'lkTags'; const x = document.createElement('b'); x.textContent = a; const y = document.createElement('span'); y.textContent = b2; t.append(x, y); box.appendChild(t); };
+  if (!LKV.slot) {   // ---- home: every slot as a card
+    tags('Locker', 'Your fit');
+    const mk = (cls, list) => { const g = document.createElement('div'); g.className = 'lkGrid ' + cls; list.forEach((sl, n) => { const cur = lkCur(sl), c = document.createElement('button'); c.type = 'button'; c.className = 'lkCard r-' + (cur ? cur.rar : 'common'); c.style.setProperty('--i', n + 1);
+      const art = document.createElement('span'); art.className = 'art'; if (sl.pv) lkPv(art, { kind: 'lkcur', name: sl.id }, sl.pv); else if (cur && cur.art) cur.art(art);
+      const lab = document.createElement('span'); lab.className = 'lab'; const sm = document.createElement('small'); sm.textContent = sl.name; lab.append(sm, document.createTextNode(cur ? cur.name : 'Custom'));
+      c.append(art, lab); c.addEventListener('click', () => { LKV.slot = sl.id; LKV.tab = 'skins'; LKV.focus = null; renderCoats(); $('sheetFit').scrollTop = 0; });
+      c.addEventListener('mouseenter', () => { inf.replaceWith(inf = lkInfo(document.createElement('div'), cur)); box.appendChild(inf); }); g.appendChild(c); }); box.appendChild(g); };
+    let inf = null;
+    mk('big', LK_SLOTS.filter((s) => s.big)); mk('sm', LK_SLOTS.filter((s) => !s.big));
+    inf = lkInfo(box, lkCur(LK_SLOTS[0]));
+    return;
+  }
+  // ---- selecting: one slot's skins, or its style (cut) options
+  const sl = LK_SLOTS.find((s) => s.id === LKV.slot); tags('Selecting', sl.name);
+  if (sl.styles) { const tb = document.createElement('div'); tb.className = 'lkTabs'; tb.setAttribute('role', 'tablist');
+    for (const [k, n] of [['skins', 'Skins'], ['style', 'Style']]) { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.textContent = n; b.setAttribute('aria-selected', String(LKV.tab === k));
+      b.addEventListener('click', () => { LKV.tab = k; LKV.focus = null; renderCoats(); }); tb.appendChild(b); } box.appendChild(tb); }
+  const groups = sl.styles && LKV.tab === 'style' ? sl.styles() : [[null, sl.skins()]];
+  let inf = null, n = 0; const all = [];
+  for (const [title, list] of groups) {
+    if (title) { const h = document.createElement('div'); h.className = 'lkSub'; h.textContent = title + (title === 'Hood' && COATS[GEAR.coat | 0].top === 'puffer' ? ' · the Puffer has no hood' : ''); box.appendChild(h); }
+    const g = document.createElement('div'); g.className = 'lkGrid pick';
+    for (const e of list) { all.push(e); const c = document.createElement('button'); c.type = 'button'; c.className = 'lkCard r-' + e.rar + (e.ok ? '' : ' locked'); c.setAttribute('aria-pressed', String(e.sel())); c.style.setProperty('--i', Math.min(32, ++n));
+      const art = document.createElement('span'); art.className = 'art';
+      if (e.pvItem) lkPv(art, e.pvItem, e.pv); else if ((sl.id === 'coat' || sl.id === 'pants') && e.pvApply) { lkPv(art, { kind: 'lkskin', name: sl.id + ':' + e.name, pvApply: e.pvApply }, sl.pv); art.style.background = ''; const dot = document.createElement('i'); dot.className = 'lkDot'; e.art(dot); art.appendChild(dot); }
+      else if (e.art) e.art(art);
+      const lab = document.createElement('span'); lab.className = 'lab'; lab.textContent = e.name; c.append(art, lab);
+      if (!e.ok) { const lk = document.createElement('span'); lk.className = 'lockc'; lk.textContent = e.cost ? fmt(e.cost) : '🔒'; c.appendChild(lk); }
+      c.addEventListener('mouseenter', () => { const ni = lkInfo(document.createElement('div'), e); inf.replaceWith(ni); inf = ni; });
+      c.addEventListener('click', () => { if (!e.ok) { if (e.cost && e.it) { shopOpen(); setTimeout(() => shopDetail(e.it), 60); } return; } e.pick(); LKV.focus = e; const st = $('sheetFit').scrollTop; renderCoats(); $('sheetFit').scrollTop = st; });
+      g.appendChild(c); }
+    box.appendChild(g); }
+  const bar = document.createElement('div'); bar.className = 'lkBar'; const bk = document.createElement('button'); bk.type = 'button'; bk.className = 'go small'; bk.innerHTML = 'Done<span aria-hidden="true">›</span>';
+  bk.addEventListener('click', () => { LKV.slot = null; renderCoats(); $('sheetFit').scrollTop = 0; }); bar.appendChild(bk); box.appendChild(bar);
+  inf = lkInfo(box, LKV.focus || all.find((e) => e.sel()) || null); box.insertBefore(inf, bar);
 }
 const sprayC = [1, 1, 1];
 function sprayTint() { const c = TRT.c; if (!c) return undefined; sprayC[0] = 1 - (1 - c[0]) * 0.7; sprayC[1] = 1 - (1 - c[1]) * 0.7; sprayC[2] = 1 - (1 - c[2]) * 0.7; return sprayC; }
@@ -5244,7 +5347,7 @@ function powSink() {
   const sp = Math.hypot(P.vx, P.vz); let d = (POW_D[LEVEL] != null ? POW_D[LEVEL] : 0.15) * (1 - 0.4 * Math.min(1, sp / 24));
   if (BOARD) d *= 0.8;
   d *= 0.85;
-  if (state === 'title' || pillowH(P.x, P.z) > 0.05 || (LEVEL === 'cattrack' && lvNoTree(P.x, P.z) && Math.abs(ctQ(P.x, P.z) - 24) < 4)) d = 0;
+  if (state === 'title' || pillowH(P.x, P.z) > 0.05 || kickerH(P.x, P.z) > 0.01 || (LEVEL === 'cattrack' && lvNoTree(P.x, P.z) && Math.abs(ctQ(P.x, P.z) - 24) < 4)) d = 0;
   P.sinkS = (P.sinkS || 0) + (d - (P.sinkS || 0)) * 0.12; return P.sinkS;
 }
 const trDK = () => (0.12 + (P.skD || 0)) / TROUGH_D, trPW = () => 1 + (P.skD || 0) * 0.9;
@@ -5606,7 +5709,9 @@ HKRider.prototype.setOutfit = function (fit) {
   for (const k in this.parts) this.parts[k].visible = vis[k] !== undefined ? vis[k] : true;
   if (this.skinMat) {
     const c = SRGB(fit.col.Gaiter || '#121317');   // no skin anywhere: the face is a balaclava in the gaiter colour
-    this.skinMat.color.setRGB(Math.min(1, c.r / HK_SKIN_BASE.r), Math.min(1, c.g / HK_SKIN_BASE.g), Math.min(1, c.b / HK_SKIN_BASE.b));
+    // solid fabric, no skin texture: a white coat used to tint the face white, which just showed the skin texture
+    if (this.skinMat.map) { this.skinMat.map = null; this.skinMat.needsUpdate = true; }
+    const hc = fit.hood === 'up' && fit.top !== 'puffer' ? SRGB(fit.col.Hoodie || '#121317') : c; this.skinMat.color.copy(hc).multiplyScalar(0.85);
   }
   for (const name in this.mats) {
     const m = this.mats[name];
@@ -5618,6 +5723,8 @@ HKRider.prototype.setOutfit = function (fit) {
     // hood up: the gaiter takes the hood's colour and pattern, so the hood wraps right up to the goggles
     if (base === 'Gaiter' && hoodUp) { m.color.copy(SRGB(fit.col.Hoodie)).multiplyScalar(0.92); if (m.userData.u) { const hp2 = (fit.pat || {}).Hoodie; if (hp2) { fit.pat = { ...fit.pat, Gaiter: hp2 }; } } }
     if (base === 'HelmetTrim') m.color.copy(SRGB(fit.col.Helmet)).multiplyScalar(0.18);
+    // hood up: nothing dark peeks out of the hood opening (helmet, goggle frame and foam take the hood's shade; only the lens shows)
+    if (hoodUp && (base === 'Helmet' || base === 'HelmetTrim' || base === 'Frame' || base === 'Foam')) m.color.copy(SRGB(fit.col.Hoodie)).multiplyScalar(base === 'Helmet' ? 0.8 : base === 'Frame' ? 0.72 : 0.62);
     if (m.userData.u) {
       const p = (fit.pat || {})[base] || [0, '#000000'];
       m.userData.u.uPat.value = p[0]; m.userData.u.uC2.value.copy(SRGB(p[1]));
@@ -5782,6 +5889,9 @@ function hkUpdate() {
   HKP.hipYaw = RS.twist * 0.3; HKP.hipPitch = RS.lean * 0.4; HKP.hipRoll = 0;
   HKP.spine = RS.lean * 0.6; HKP.twist = RS.twist * 0.7; HKP.lean = -RS.side;
   HKP.look.x = RS.headYaw; HKP.look.y = RS.headPitch * 0.3 - RS.lean * 0.04;
+  // snowboard: you stand side-on, so the head and shoulders turn to look down the hill over the nose (switch: over the tail), chin up
+  if (BOARD && !(P.crash > 0) && state !== 'title') { const nose = (window.__bLS != null ? window.__bLS : 1) * (Math.cos(P.stance || 0) >= 0 ? 1 : -1), k = P.air ? 0.6 : 1;
+    HKP.look.x += nose * 1.05 * k; HKP.twist += nose * 0.32 * k; HKP.hipYaw += nose * 0.1 * k; HKP.look.y += 0.22 * k; }
   // backflip arch (user's ref clip): chest and head thrown way back toward the ski tails, hips opening, knees bent
   { const tgt = P.air && !P.crash ? Math.max(0, Math.min(1, RS.bk || 0)) : 0; HK.ar = (HK.ar || 0) + (tgt - (HK.ar || 0)) * (tgt > (HK.ar || 0) ? 0.12 : 0.3); const ar = HK.ar;
     HKP.spine -= ar * 1.15; HKP.hipPitch -= ar * 0.4; HKP.look.y -= ar * 0.75; }
@@ -5986,7 +6096,7 @@ function hkInit(g) {
     if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
   });
   let tries = 0;
-  const load = () => new THREE.GLTFLoader().load('rider.glb?v=6cfea05e', (g) => { try { hkInit(g); } catch (e) { console.warn('[rider] init failed', e); HK.failed = true; tag.textContent = 'Pow rider failed: ' + e.message; } },
+  const load = () => new THREE.GLTFLoader().load('rider.glb?v=8b1c9df8', (g) => { try { hkInit(g); } catch (e) { console.warn('[rider] init failed', e); HK.failed = true; tag.textContent = 'Pow rider failed: ' + e.message; } },
     undefined, (e) => { console.warn('[rider] load failed', e); if (++tries < 6) setTimeout(load, 2000 * tries); else { HK.failed = true; tag.textContent = 'Pow rider failed to load'; } });
   load();
 })();
@@ -6285,6 +6395,7 @@ function pvHK(it) {
   if (it.kind === 'lkpants') GEAR.pants = PANTS.indexOf(it);
   if (it.kind === 'lkhead') GEAR.head = HEADS.indexOf(it);
   if (it.kind === 'lkhood') GEAR.hood = HOODS.indexOf(it);
+  if (it.kind === 'lkskin' && it.pvApply) it.pvApply();
   if (it.kind === 'outfit') LOOK = lookOf(OUTFITS.indexOf(it));
   if (it.kind === 'skis') { GEAR.ski = SKI_COLS.indexOf(it); GEAR.skiC = null; }
   let fit; try { fit = hkFitFromLook(); } finally { LOOK = oL; GEAR.ski = oS; GEAR.skiC = oC; [GEAR.coat, GEAR.style, GEAR.pants, GEAR.pstyle, GEAR.head, GEAR.hood] = oLo; }
