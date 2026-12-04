@@ -1697,6 +1697,7 @@ const OUTFITS_STORE=[
   {name:'Glacier Pro',cost:800, jacket:0x9fc7e6, accent:0x15181c, pants:0x1b2128, helmet:0xe9edf2, lens:0x2b3138, glove:0x15181c},
   {name:'Gold Rush', cost:1500, jacket:0xcfa23a, accent:0x111214, pants:0x141518, helmet:0xcfa23a, lens:0x141518, glove:0x141518}];
 const OUTFITS=[
+  {name:'All black',jacket:0x121317, accent:0x22252c, pants:0x22252c, helmet:0x121317, lens:0xff7aa8, glove:0x121317},
   {name:'Fog',      jacket:0xe4e6e9, accent:0x16171a, pants:0x141518, helmet:0x141518, lens:0xc9d6ea, glove:0x111214},
   {name:'Sand',     jacket:0xdfe2e4, accent:0x2a2622, pants:0xbf9a62, helmet:0x17181b, lens:0xd8e2ef, glove:0x221f1c},
   {name:'Blackout', jacket:0x17181b, accent:0x2a2c31, pants:0x4b4e55, helmet:0x101113, lens:0xe6edf6, glove:0x101113},
@@ -2854,6 +2855,7 @@ function updateRider(dt,now){
       if(lo<9) want=clamp(0.015-lo,-0.3,0.3); R.rider.position.y+= (P.skiFix||0); }
     P.skiFix=(P.skiFix||0)+(want-(P.skiFix||0))*Math.min(1,dt*(want>(P.skiFix||0)?14:10));
     R.rider.position.y=P.y+lift+P.skiFix; }
+  hkUpdate();
 }
 // first person hides your own helmet, jacket and sleeves (gloves, poles, legs and skis stay in view)
 let fpList=null;
@@ -3376,7 +3378,7 @@ const SKI_COLS=[{name:'Glacier',c:0x5cc8ff},{name:'Snow',c:0xeef1f5},{name:'Blac
 const STICKERS=[{name:'None'},{name:'Star',need:2},{name:'Bolt',need:4},{name:'Snowflake',need:6},{name:'Peak',need:8},{name:'Flame',need:11},{name:'Crown',need:16}];
 OUTFITS.push(...OUTFITS_STORE);
 SKI_COLS.forEach(i=>i.kind='skis'); STICKERS.forEach(i=>i.kind='sticker'); OUTFITS.forEach(i=>i.kind='outfit');
-const GEAR={ski:0,sticker:0,skiC:null,poleC:null}; try{ const g=JSON.parse(localStorage.getItem('op-gear')||'{}'); if(SKI_COLS[g.ski]) GEAR.ski=g.ski; if(STICKERS[g.sticker]) GEAR.sticker=g.sticker; if(okCol(g.skiC)) GEAR.skiC=g.skiC; if(okCol(g.poleC)) GEAR.poleC=g.poleC; }catch(e){}
+const GEAR={ski:2,sticker:0,skiC:null,poleC:null}; try{ const g=JSON.parse(localStorage.getItem('op-gear')||'{}'); if(SKI_COLS[g.ski]) GEAR.ski=g.ski; if(STICKERS[g.sticker]) GEAR.sticker=g.sticker; if(okCol(g.skiC)) GEAR.skiC=g.skiC; if(okCol(g.poleC)) GEAR.poleC=g.poleC; }catch(e){}
 const allGear=()=>[...OUTFITS,...SKI_COLS,...STICKERS,...(SHOP_EXTRA||[])];
 function gearOk(it){ if(it.cost) return STORE.owned.has(it.kind+':'+it.name); return it.req ? CH_DONE.has(it.req) : CH_DONE.size>=(it.need||0); }
 allGear().forEach(it=>it._ok=gearOk(it));
@@ -4341,6 +4343,530 @@ document.querySelectorAll('.camHtBtn').forEach((b) => b.addEventListener('click'
 hkCamSync();
 const HQ = { X: new THREE.Vector3(1, 0, 0), Y: new THREE.Vector3(0, 1, 0), Z: new THREE.Vector3(0, 0, 1),
   a: new THREE.Quaternion(), b: new THREE.Quaternion(), c: new THREE.Quaternion(), d: new THREE.Quaternion() };
+
+const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
+  '#3b5bdb', '#2f9bd6', '#5fd3c6', '#2f7a5a', '#5d7a3e', '#a7c957', '#e9d758', '#c8a27a', '#8a5a3c', '#5b3a2e'];
+const SKIN = ['#f1c9a8', '#d9a37f', '#b98a6c', '#8d5f45', '#5e3b2a', '#3d2619'];
+const PATTERNS = ['Solid', 'Swirl camo', 'Pinstripe', 'Plaid', 'Colour block', 'Fade', 'Split', 'Topo', 'Two-tone'];
+const PRINTS = ['None', 'Mountain', 'Tape', 'Bolt', 'Smiley', 'POW', 'Flower', 'Star'];
+const SKI_ART = ['Wordmark', 'Stripes', 'Flames-free bolt', 'Dots', 'Fade', 'Peaks'];
+
+const DEFAULT_FIT = {
+  top: 'shell', hood: 'up', pants: 'wide', head: 'none', gaiter: 'off',
+  col: { Puffer: '#c23a52', PufferTrim: '#22252c', Shell: '#5d7a3e', ShellLining: '#c23a52', Hoodie: '#d9d6cf', Pants: '#121317', Helmet: '#f4f1ea',
+    Beanie: '#121317', Frame: '#f4f1ea', Lens: '#8fa7c9', Glove: '#121317', Boot: '#f4f1ea', Gaiter: '#121317', Skin: '#f1c9a8', SkiTop: '#ff2e63', Strap: '#121317' },
+  pat: { Shell: [1, '#a7c957'], Pants: [2, '#4a4f59'], Puffer: [0, '#22252c'], Hoodie: [0, '#121317'], Boot: [8, '#22252c'] },
+  print: 'Tape', ski: 'Wordmark', skiC2: '#121317',
+};
+
+const PRESETS = [
+  { name: 'Pirate drip', fit: DEFAULT_FIT },
+  { name: 'Classic puffer', fit: { ...DEFAULT_FIT, top: 'puffer', hood: 'down', pants: 'regular', head: 'helmet', gaiter: 'down',
+    col: { ...DEFAULT_FIT.col, Puffer: '#2f9bd6', Pants: '#22252c', Helmet: '#121317', SkiTop: '#f4f1ea' }, pat: { Puffer: [8, '#121317'], Boot: [8, '#2f9bd6'] }, ski: 'Stripes', skiC2: '#2f9bd6' } },
+  { name: 'All black', fit: { ...DEFAULT_FIT, top: 'puffer', hood: 'down', head: 'beanie', gaiter: 'up',
+    col: { ...DEFAULT_FIT.col, Puffer: '#121317', Pants: '#22252c', Glove: '#121317', Boot: '#22252c', Lens: '#ff7aa8', SkiTop: '#121317' }, pat: { Boot: [8, '#121317'] }, ski: 'Wordmark', skiC2: '#ff2e63' } },
+  { name: 'Lilac fade', fit: { ...DEFAULT_FIT, top: 'hoodie', hood: 'up', pants: 'wide',
+    col: { ...DEFAULT_FIT.col, Hoodie: '#7a3cff', Pants: '#f4f1ea', SkiTop: '#ff7aa8' }, pat: { Hoodie: [5, '#ff7aa8'], Pants: [0, '#000'], Boot: [8, '#7a3cff'] }, print: 'Smiley', ski: 'Fade', skiC2: '#7a3cff' } },
+  { name: 'Topo forest', fit: { ...DEFAULT_FIT, top: 'shell', hood: 'down', head: 'helmet', pants: 'regular',
+    col: { ...DEFAULT_FIT.col, Shell: '#2f7a5a', Hoodie: '#e9d758', Pants: '#5b3a2e', Helmet: '#2f7a5a', SkiTop: '#e9d758' }, pat: { Shell: [7, '#a7c957'], Pants: [3, '#8a5a3c'], Boot: [8, '#2f7a5a'] }, print: 'Mountain', ski: 'Peaks', skiC2: '#2f7a5a' } },
+];
+
+// ---------------------------------------------------------------- prints
+function drawPrint(name) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d');
+  g.clearRect(0, 0, 256, 256); g.lineWidth = 10; g.lineJoin = 'round'; g.lineCap = 'round';
+  const ink = '#121317', paper = '#f4f1ea';
+  g.strokeStyle = ink; g.fillStyle = ink;
+  const txt = (t, y, s = 34) => { g.font = `900 ${s}px "Archivo Black", Arial`; g.textAlign = 'center'; g.fillText(t, 128, y); };
+  switch (name) {
+    case 'Mountain': g.beginPath(); g.moveTo(30, 180); g.lineTo(100, 70); g.lineTo(135, 120); g.lineTo(160, 90); g.lineTo(226, 180); g.closePath(); g.fill();
+      g.fillStyle = paper; g.beginPath(); g.moveTo(100, 70); g.lineTo(80, 102); g.lineTo(95, 96); g.lineTo(110, 108); g.lineTo(118, 98); g.closePath(); g.fill(); g.fillStyle = ink; txt('SEND IT', 225, 30); break;
+    case 'Tape': g.strokeRect(36, 60, 184, 112); g.strokeRect(70, 88, 116, 44); for (const x of [96, 160]) { g.beginPath(); g.arc(x, 110, 13, 0, 7); g.stroke(); }
+      g.beginPath(); g.moveTo(60, 172); g.lineTo(76, 150); g.lineTo(180, 150); g.lineTo(196, 172); g.stroke(); txt('PIRATE PISTE', 222, 25); break;
+    case 'Bolt': g.beginPath(); g.moveTo(150, 20); g.lineTo(70, 140); g.lineTo(122, 140); g.lineTo(100, 236); g.lineTo(190, 104); g.lineTo(136, 104); g.closePath(); g.fill(); break;
+    case 'Smiley': g.beginPath(); g.arc(128, 120, 86, 0, 7); g.stroke(); g.beginPath(); g.arc(98, 100, 11, 0, 7); g.arc(158, 100, 11, 0, 7); g.fill();
+      g.beginPath(); g.arc(128, 128, 50, 0.3, Math.PI - 0.3); g.stroke(); txt('HAVE A NICE RUN', 232, 22); break;
+    case 'POW': g.save(); g.translate(128, 128); g.rotate(-0.12); g.font = '900 88px "Archivo Black", Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('POW', 0, -10);
+      g.font = '900 26px "Archivo Black", Arial'; g.fillText('IT INTO THE FLAT', 0, 56); g.restore(); break;
+    case 'Flower': for (let i = 0; i < 8; i++) { g.save(); g.translate(128, 120); g.rotate(i * Math.PI / 4); g.beginPath(); g.ellipse(0, -52, 24, 40, 0, 0, 7); g.fill(); g.restore(); }
+      g.fillStyle = paper; g.beginPath(); g.arc(128, 120, 26, 0, 7); g.fill(); g.fillStyle = ink; g.beginPath(); g.arc(128, 120, 12, 0, 7); g.fill(); break;
+    case 'Star': g.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 40 : 100, a = i * Math.PI / 5 - Math.PI / 2; g.lineTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); } g.closePath(); g.fill(); break;
+  }
+  const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; return t;
+}
+
+function drawSki(kind, c1, c2) {
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 1024; const g = cv.getContext('2d');
+  g.fillStyle = c1; g.fillRect(0, 0, 128, 1024);
+  g.fillStyle = c2; g.strokeStyle = c2;
+  if (kind === 'Stripes') { for (let i = 0; i < 9; i++) g.fillRect(0, 300 + i * 46, 128, 18); }
+  if (kind === 'Flames-free bolt') { g.beginPath(); g.moveTo(80, 120); g.lineTo(30, 520); g.lineTo(70, 520); g.lineTo(46, 900); g.lineTo(104, 440); g.lineTo(62, 440); g.closePath(); g.fill(); }
+  if (kind === 'Dots') { for (let y = 40; y < 1000; y += 34) for (let x = 18 + ((y / 34) % 2) * 17; x < 128; x += 34) { g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); } }
+  if (kind === 'Fade') { const gr = g.createLinearGradient(0, 0, 0, 1024); gr.addColorStop(0, c1); gr.addColorStop(1, c2); g.fillStyle = gr; g.fillRect(0, 0, 128, 1024); g.fillStyle = c1; }
+  if (kind === 'Peaks') { g.beginPath(); g.moveTo(0, 1024); for (let y = 1024; y > 560; y -= 60) { g.lineTo(128, y - 30); g.lineTo(0, y - 60); } g.lineTo(0, 1024); g.fill(); }
+  // wordmark on every ski
+  g.save(); g.translate(64, 512); g.rotate(-Math.PI / 2);
+  g.font = '900 italic 58px "Archivo Black", Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = kind === 'Fade' || kind === 'Stripes' || kind === 'Peaks' ? '#f4f1ea' : c2; g.fillText('OFF PISTE', 0, 0); g.restore();
+  // edge stripe
+  g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 0, 6, 1024); g.fillRect(122, 0, 6, 1024);
+  const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; return t;
+}
+
+// ---------------------------------------------------------------- pattern shader
+function patternMaterial(src) {
+  const m = new THREE.MeshStandardMaterial({ color: src.color, roughness: src.roughness, metalness: src.metalness, skinning: true });
+  m.name = src.name;
+  m.userData.u = { uPat: { value: 0 }, uC2: { value: new THREE.Color() }, uPrint: { value: null }, uHasPrint: { value: 0 }, uRect: { value: new THREE.Vector4(-0.12, 1.12, 0.12, 1.36) }, uSplit: { value: (SPLIT[src.name.replace(/\.\d+$/, '')] !== undefined ? SPLIT[src.name.replace(/\.\d+$/, '')] : 1.2) }, uLegs: { value: src.name.startsWith('Pants') ? 1 : 0 } };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vBind; uniform int uPat; uniform vec3 uC2; uniform sampler2D uPrint; uniform int uHasPrint; uniform vec4 uRect; uniform float uSplit; uniform float uLegs;
+      float ph(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719)))*43758.5453); }
+      float pn(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+        return mix(mix(mix(ph(i),ph(i+vec3(1,0,0)),f.x),mix(ph(i+vec3(0,1,0)),ph(i+vec3(1,1,0)),f.x),f.y),
+                   mix(mix(ph(i+vec3(0,0,1)),ph(i+vec3(1,0,1)),f.x),mix(ph(i+vec3(0,1,1)),ph(i+vec3(1,1,1)),f.x),f.y),f.z); }
+      float pf(vec3 p){ return pn(p)*.55 + pn(p*2.1)*.3 + pn(p*4.3)*.15; }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 p = vBind; vec3 c1 = diffuseColor.rgb; vec3 c = c1;
+        if (uPat == 1) { vec3 q = p*3.2; q += vec3(pf(q+3.1), pf(q+7.7), pf(q+1.3))*1.6; float n = pf(q);
+          float b = fract(n*4.0); c = b < .38 ? c1 : (b < .7 ? uC2 : mix(c1, vec3(0.), .45)); }
+        else if (uPat == 2) { // pinstripe: lines run round each leg (pants) or round the body (tops)
+          vec2 d = uLegs > 0.5 ? vec2(abs(p.x) - 0.114, p.z + 0.04) : vec2(p.x, p.z);
+          float a = fract(atan(d.y, d.x) / 6.2832 * (uLegs > 0.5 ? 26. : 60.)); c = (a < .1) ? uC2 : c1; }
+        else if (uPat == 3) { float a = step(.82, fract(p.x*9.)) , b2 = step(.82, fract(p.y*9.)); float d = step(.5, fract((p.x+p.y)*36.));
+          c = mix(c1, uC2, clamp(a+b2,0.,1.)*.75); c = mix(c, c*0.82, d*.25); }
+        else if (uPat == 4) { float b = step(1.14, p.y)*step(p.y, 1.28); c = mix(c1, uC2, b); }
+        else if (uPat == 5) { c = mix(c1, uC2, smoothstep(.85, 1.5, p.y)); }
+        else if (uPat == 6) { c = p.x > 0. ? c1 : uC2; }
+        else if (uPat == 7) { float n = pf(p*4.); float l = abs(fract(n*9.)-.5); c = mix(uC2, c1, smoothstep(.04,.09,l)); }
+        else if (uPat == 8) { c = p.y > uSplit ? uC2 : c1; }
+        if (uHasPrint == 1 && p.z > 0.05) { vec2 uv = (p.xy - uRect.xy) / (uRect.zw - uRect.xy);
+          if (uv.x > 0. && uv.x < 1. && uv.y > 0. && uv.y < 1.) { vec4 t = texture2D(uPrint, vec2(uv.x, uv.y)); c = mix(c, t.rgb, t.a); } }
+        diffuseColor.rgb = c; }`);
+  };
+  return m;
+}
+
+const GARMENTS = ['Body', 'Eyes', 'Eyebrows', 'Puffer', 'PufferCollar', 'PufferZip', 'Shell', 'Hoodie', 'HoodiePocket', 'HoodieCords', 'HoodUp', 'HoodDown',
+  'Pants', 'PantsBaggy', 'GaiterUp', 'GaiterDown', 'Helmet', 'StrapHelmet', 'Beanie', 'StrapLow', 'Goggles', 'Gloves', 'GloveCuffs', 'Boots', 'SkiL', 'SkiR'];
+const PATTERNED = new Set(['Puffer', 'Shell', 'Hoodie', 'Pants', 'Beanie', 'Gaiter', 'Boot']);
+// height (bind space, metres) where the Two-tone pattern switches colour
+const SPLIT = { Boot: 0.165, Puffer: 1.22, Shell: 1.24, Hoodie: 1.24, Pants: 0.42, Beanie: 1.745, Gaiter: 1.56 };
+
+/* ---------- Pow rider test: the skinned Pow character, driven by Off Piste's own rig ----------
+   Off Piste still animates its hidden rig every frame (animateRig). We read that pose (hips, lean, twist,
+   head, hands, skis, poles) and feed it to Pow's IK poser, then hide the old rider's meshes.
+   N = next fit, B = swap back to the old rider. */
+const HK = { on: true, ready: false, fit: 0, root: null };
+const SRGB = (c) => new THREE.Color(c).convertSRGBToLinear();
+const BONE_ALIAS = { hips: 'pelvis', spine0: 'spine_01', spine: 'spine_02', chest: 'spine_03', neck: 'neck_01', head: 'Head',
+  thighL: 'thigh_l', shinL: 'calf_l', footL: 'foot_l', thighR: 'thigh_r', shinR: 'calf_r', footR: 'foot_r',
+  upperarmL: 'upperarm_l', forearmL: 'lowerarm_l', handL: 'hand_l', upperarmR: 'upperarm_r', forearmR: 'lowerarm_r', handR: 'hand_r' };
+const HK_SKIN_BASE = SRGB('#f1c9a8');
+const HK_LIFT = 0.021;
+const hv = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), hq = () => new THREE.Quaternion();
+const _h1 = hv(), _h2 = hv(), _h3 = hv(), _hq1 = hq(), _hq2 = hq();
+
+function HKRider(gltf) {
+  this.root = new THREE.Group();
+  this.model = gltf.scene; this.root.add(this.model);
+  this.parts = {}; this.mats = {}; this.bones = {};
+  this.model.traverse((o) => {
+    if (GARMENTS.includes(o.name)) this.parts[o.name] = o;
+    if (o.isBone) this.bones[o.name.replace(/[.\s]/g, '')] = o;
+    if (o.isMesh && o.name === 'Body') this.bodyMesh = o;
+    if (o.isMesh) {
+      o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+      const ms = Array.isArray(o.material) ? o.material : [o.material];
+      const out = ms.map((m) => {
+        if (!this.mats[m.name]) {
+          const base = m.name.replace(/\.\d+$/, '');
+          this.mats[m.name] = PATTERNED.has(base) ? patternMaterial(m) : m;
+          this.mats[m.name].skinning = !!o.isSkinnedMesh || this.mats[m.name].skinning;
+          if (base === 'Lens') { m.metalness = 0.9; m.roughness = 0.05; }
+          // coat reads like the hood: soft matte fabric, no shiny highlight
+          if (/^(Puffer|PufferCollar|PufferTrim|PufferZip|Shell|ShellLining|Hoodie|HoodUp|HoodDown|HoodLining|Rib)$/.test(base)) { const mm = this.mats[m.name]; mm.roughness = 1; mm.metalness = 0; mm.envMapIntensity = 0.4; if ('sheen' in mm) mm.sheen = 0; if ('clearcoat' in mm) mm.clearcoat = 0; }
+        }
+        return this.mats[m.name];
+      });
+      o.material = Array.isArray(o.material) ? out : out[0];
+    }
+  });
+  for (const k in BONE_ALIAS) if (this.bones[BONE_ALIAS[k]]) this.bones[k] = this.bones[BONE_ALIAS[k]];
+  this.hideCoveredSkin();
+  const b = this.bones;
+  this.rest = new Map();
+  for (const k in b) this.rest.set(b[k], { q: b[k].quaternion.clone(), p: b[k].position.clone() });
+  this.root.updateMatrixWorld(true);
+  const wp = (bn) => bn.getWorldPosition(hv());
+  this.len = {
+    thigh: wp(b.thighL).distanceTo(wp(b.shinL)), shin: wp(b.shinL).distanceTo(wp(b.footL)),
+    upper: wp(b.upperarmL).distanceTo(wp(b.forearmL)), fore: wp(b.forearmL).distanceTo(wp(b.handL)),
+  };
+  this.restW = {}; for (const k of ['footL', 'footR', 'hips', 'handL', 'handR', 'head']) this.restW[k] = { q: b[k].getWorldQuaternion(hq()), p: wp(b[k]) };
+  this.fingers = [];
+  for (const f of ['index', 'middle', 'ring', 'pinky', 'thumb']) for (const i of [1, 2, 3]) for (const s of ['l', 'r']) {
+    const bn = this.bones[`${f}_0${i}_${s}`]; if (!bn) continue;
+    const axis = hv().set(0, 0, 1).applyQuaternion(bn.getWorldQuaternion(hq()).invert()).normalize();
+    const amt = f === 'thumb' ? (i === 1 ? 0.25 : 0.45) : (i === 1 ? 1.25 : 1.35);
+    this.fingers.push({ bn, axis, amt: amt * (s === 'l' ? -1 : 1), side: s === 'l' ? 'L' : 'R' });
+  }
+  this.grip = 1;
+  this.poles = [this.makePole(), this.makePole()]; this.poles.forEach((p) => this.root.add(p));
+  this.printTex = {}; this.skiTex = null;
+}
+HKRider.prototype.makePole = function () {
+  const g = new THREE.Group();
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.007, 1.18, 8), new THREE.MeshStandardMaterial({ color: SRGB('#b8bec9'), metalness: 0.8, roughness: 0.3 }));
+  shaft.position.y = -0.56; g.add(shaft);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.016, 0.15, 10), new THREE.MeshStandardMaterial({ color: SRGB('#15161a'), roughness: 0.6 }));
+  grip.position.y = 0.02; g.add(grip);
+  const basket = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.008, 6, 14), new THREE.MeshStandardMaterial({ color: SRGB('#ff2e63'), roughness: 0.5 }));
+  basket.rotation.x = Math.PI / 2; basket.position.y = -1.06; g.add(basket);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  return g;
+};
+HKRider.prototype.hideCoveredSkin = function () {
+  const m = this.bodyMesh; if (!m) return;
+  const g = m.geometry; const r = g.getAttribute('_region'); if (!r) return;
+  g.setAttribute('region', r);
+  const mat = m.material; this.skinMat = mat;
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float region; varying float vRegion;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRegion = region;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRegion;')
+      .replace('void main() {', 'void main() {\n  if (vRegion > 0.5) discard;');
+  };
+  mat.needsUpdate = true;
+};
+HKRider.prototype.setOutfit = function (fit) {
+  const gaiter = fit.gaiter === true ? 'up' : (fit.gaiter || 'off');
+  const puffer = fit.top === 'puffer', shell = fit.top === 'shell';
+  const hoodUp = fit.hood === 'up' && fit.head !== 'helmet';
+  const vis = {
+    Puffer: puffer, PufferCollar: puffer, PufferZip: puffer, Shell: shell,
+    Hoodie: !puffer, HoodiePocket: !puffer, HoodieCords: !puffer,
+    HoodUp: hoodUp, HoodDown: !puffer && !hoodUp,
+    Pants: fit.pants === 'regular', PantsBaggy: fit.pants !== 'regular',
+    GaiterUp: gaiter === 'up' && !hoodUp, GaiterDown: gaiter === 'down' || (gaiter === 'up' && hoodUp),
+    Helmet: fit.head === 'helmet', StrapHelmet: fit.head === 'helmet', Beanie: fit.head === 'beanie', StrapLow: fit.head !== 'helmet',
+  };
+  for (const k in this.parts) this.parts[k].visible = vis[k] !== undefined ? vis[k] : true;
+  if (this.skinMat) {
+    const c = SRGB(fit.col.Skin || '#f1c9a8');
+    this.skinMat.color.setRGB(Math.min(1, c.r / HK_SKIN_BASE.r), Math.min(1, c.g / HK_SKIN_BASE.g), Math.min(1, c.b / HK_SKIN_BASE.b));
+  }
+  for (const name in this.mats) {
+    const m = this.mats[name];
+    const base = name.replace(/\.\d+$/, '');
+    const c = fit.col[base]; if (c && base !== 'Skin') m.color.copy(SRGB(c));
+    if (base === 'Rib' || base === 'HoodLining') m.color.copy(SRGB(fit.col.Hoodie)).multiplyScalar(0.86);
+    if (base === 'PufferTrim' && fit.col.PufferTrim) m.color.copy(SRGB(fit.col.PufferTrim));
+    if (base === 'GloveCuff') m.color.copy(SRGB(fit.col.Glove)).multiplyScalar(1.3);
+    if (base === 'HelmetTrim') m.color.copy(SRGB(fit.col.Helmet)).multiplyScalar(0.18);
+    if (m.userData.u) {
+      const p = (fit.pat || {})[base] || [0, '#000000'];
+      m.userData.u.uPat.value = p[0]; m.userData.u.uC2.value.copy(SRGB(p[1]));
+      const hp = base === 'Hoodie' && fit.print && fit.print !== 'None';
+      if (hp) { this.printTex[fit.print] = this.printTex[fit.print] || drawPrint(fit.print); m.userData.u.uPrint.value = this.printTex[fit.print]; }
+      m.userData.u.uHasPrint.value = hp ? 1 : 0;
+    }
+    if (base === 'SkiTop') {
+      if (this.skiTex) this.skiTex.dispose();
+      this.skiTex = drawSki(fit.ski || 'Wordmark', fit.col.SkiTop, fit.skiC2 || '#121317');
+      this.skiTex.flipY = false;
+      m.map = this.skiTex; m.color.set('#ffffff'); m.needsUpdate = true;
+    }
+  }
+};
+HKRider.prototype._aim = function (bone, child, target) {
+  bone.updateMatrixWorld(true);
+  const bp = bone.getWorldPosition(_h1), cp = child.getWorldPosition(_h2);
+  const cur = cp.sub(bp).normalize(), want = _h3.copy(target).sub(bp).normalize();
+  _hq1.setFromUnitVectors(cur, want);
+  bone.getWorldQuaternion(_hq2); _hq1.multiply(_hq2);
+  bone.parent.getWorldQuaternion(_hq2).invert();
+  bone.quaternion.copy(_hq2.multiply(_hq1)); bone.updateMatrixWorld(true);
+};
+HKRider.prototype._rotW = function (bone, q) {
+  bone.getWorldQuaternion(_hq2); const nq = q.clone().multiply(_hq2);
+  bone.parent.getWorldQuaternion(_hq1).invert();
+  bone.quaternion.copy(_hq1.multiply(nq)); bone.updateMatrixWorld(true);
+};
+HKRider.prototype._setW = function (bone, q) { bone.parent.getWorldQuaternion(_hq1).invert(); bone.quaternion.copy(_hq1.multiply(q)); bone.updateMatrixWorld(true); };
+HKRider.prototype._twoBone = function (a, b, c, l1, l2, target, pole) {
+  const A = a.getWorldPosition(hv());
+  const d = target.clone().sub(A); let dl = d.length();
+  dl = Math.min(Math.max(dl, 0.08), l1 + l2 - 0.002); d.normalize();
+  const cosA = (l1 * l1 + dl * dl - l2 * l2) / (2 * l1 * dl), sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
+  const perp = pole.clone().sub(d.clone().multiplyScalar(pole.dot(d))).normalize();
+  const mid = A.clone().add(d.clone().multiplyScalar(l1 * cosA)).add(perp.multiplyScalar(l1 * sinA));
+  const end = A.clone().add(d.multiplyScalar(dl));
+  this._aim(a, b, mid); this._aim(b, c, end);
+};
+// p: pose in rider-root local space (+Z forward, +Y up)
+HKRider.prototype.pose = function (p) {
+  const b = this.bones, R0 = this.root;
+  for (const [bone, r] of this.rest) { bone.quaternion.copy(r.q); bone.position.copy(r.p); }
+  R0.updateMatrixWorld(true);
+  const rq = R0.getWorldQuaternion(hq());
+  const L = (x, y, z) => R0.localToWorld(hv().set(x, y, z));
+  const rotL = (axis, ang) => { const a = hv().copy(axis).applyQuaternion(rq); return hq().setFromAxisAngle(a, ang); };
+  const X = hv().set(1, 0, 0), Y = hv().set(0, 1, 0), Z = hv().set(0, 0, 1);
+  const hipT = L(p.hip.x, p.hip.y + HK_LIFT, p.hip.z);
+  b.hips.parent.updateMatrixWorld(true);
+  b.hips.position.copy(b.hips.parent.worldToLocal(hipT.clone()));
+  b.hips.updateMatrixWorld(true);
+  this._rotW(b.hips, rotL(Y, p.hipYaw).multiply(rotL(Z, p.hipRoll)).multiply(rotL(X, p.hipPitch)));
+  this._rotW(b.spine0, rotL(X, p.spine * 0.3).multiply(rotL(Y, p.twist * 0.3)).multiply(rotL(Z, p.lean * 0.3)));
+  this._rotW(b.spine, rotL(X, p.spine * 0.35).multiply(rotL(Y, p.twist * 0.35)).multiply(rotL(Z, p.lean * 0.35)));
+  this._rotW(b.chest, rotL(X, p.spine * 0.35).multiply(rotL(Y, p.twist * 0.35)).multiply(rotL(Z, p.lean * 0.35)));
+  this._rotW(b.neck, rotL(X, -p.spine * 0.5 + p.look.y * 0.4).multiply(rotL(Y, p.look.x * 0.4)));
+  this._rotW(b.head, rotL(X, -p.spine * 0.35 + p.look.y * 0.6).multiply(rotL(Y, p.look.x * 0.6)));
+  const fwd = hv().copy(Z).applyQuaternion(rq);
+  for (const s of ['L', 'R']) {
+    const f = p.feet[s];
+    const ank = L(f.x, f.y + HK_LIFT, f.z);
+    const pole = fwd.clone().add(hv().set(s === 'L' ? 0.25 : -0.25, 0, 0).applyQuaternion(rq)).normalize();
+    this._twoBone(b['thigh' + s], b['shin' + s], b['foot' + s], this.len.thigh, this.len.shin, ank, pole);
+    const sq = rq.clone().multiply(f.q).multiply(this.restW['foot' + s].q);
+    this._setW(b['foot' + s], sq);
+  }
+  for (const s of ['L', 'R']) {
+    const h = p.hands[s];
+    const tgt = L(h.x, h.y + HK_LIFT, h.z);
+    const pole = hv().set(s === 'L' ? 0.6 : -0.6, -0.4, -0.7).applyQuaternion(rq).normalize();
+    this._twoBone(b['upperarm' + s], b['forearm' + s], b['hand' + s], this.len.upper, this.len.fore, tgt, pole);
+  }
+  for (const f of this.fingers) { f.bn.quaternion.multiply(_hq1.setFromAxisAngle(f.axis, f.amt * (typeof this.grip === 'number' ? this.grip : this.grip[f.side]))); f.bn.updateMatrixWorld(true); }
+  for (const [i, s] of [[0, 'L'], [1, 'R']]) {
+    const hb = b['hand' + s]; const hp = hb.getWorldPosition(hv());
+    const fore = b['forearm' + s].getWorldPosition(hv());
+    const dirHand = hp.clone().sub(fore).normalize();
+    const grip = hp.clone().add(dirHand.multiplyScalar(0.05));
+    const pole = this.poles[i];
+    R0.worldToLocal(pole.position.copy(grip));
+    pole.quaternion.copy(hq().setFromUnitVectors(hv().set(0, -1, 0), hv().copy(p.poleDir[s]).normalize()));
+  }
+};
+
+// ---------------------------------------------------------------- driver
+const HKP = {
+  hip: hv(), hipYaw: 0, hipRoll: 0, hipPitch: 0, spine: 0, twist: 0, lean: 0, look: { x: 0, y: 0 },
+  feet: { L: { x: 0, y: 0, z: 0, q: hq() }, R: { x: 0, y: 0, z: 0, q: hq() } },
+  hands: { L: hv(), R: hv() }, poleDir: { L: hv(), R: hv() },
+};
+const HK_FLIP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+let _hpt = null;
+const _hm = new THREE.Matrix4(), _hm2 = new THREE.Matrix4(), _hs = hv(), _hp = hv(), _hqq = hq(), _hbody = new THREE.Matrix4();
+// Off Piste body space (-Z forward) -> Pow root space (+Z forward), scaled to the Pow body
+function hkPt(v, out) { return out.set(-v.x * HK.S, v.y * HK.S, -v.z * HK.S); }
+
+function hkUpdate() {
+  if (!HK.ready) return;
+  const use = HK.on && !BOARD; window.__hkGrab = use;
+  const fp = CAM.fp && state !== 'title';
+  // hide or restore the old rider (rideVis/setFPVis put things back on their own, so do it every frame)
+  if (use !== HK.wasOn) { HK.wasOn = use; if (!use) { R.body.traverse((o) => { if (o.isMesh && o.userData.hkHid) { o.visible = true; o.userData.hkHid = false; } }); rideVis(R.rider, BOARD); fpList = null; setFPVis(fp); for (const c of CLOTH_MESHES) { c.a.visible = false; c.b.visible = false; } } }
+  if (use) R.body.traverse((o) => { if (o.isMesh && o.visible) { o.visible = false; o.userData.hkHid = true; } });
+  if (use && typeof ACC !== 'undefined' && ACC) { if (ACC.back) ACC.back.visible = false; if (ACC.hat) ACC.hat.visible = false; }
+  HK.root.visible = use && R.rider.visible && !fp;
+  if (!HK.root.visible) return;
+  // place the root where Off Piste's body group is, turned to face +Z the Pow way
+  R.body.updateWorldMatrix(true, false);
+  HK.root.matrix.copy(R.body.matrixWorld).multiply(_hm.makeRotationY(Math.PI));
+  HK.root.matrix.decompose(HK.root.position, HK.root.quaternion, HK.root.scale);
+  // hips, spine, head from the rig springs
+  hkPt(_hp.set(0, 1.03 - RS.c * 0.5 + RS.lift * 0.32, 0.04 + RS.c * 0.17), HKP.hip);
+  HKP.hipYaw = RS.twist * 0.3; HKP.hipPitch = RS.lean * 0.4; HKP.hipRoll = 0;
+  HKP.spine = RS.lean * 0.6; HKP.twist = RS.twist * 0.7; HKP.lean = -RS.side;
+  HKP.look.x = RS.headYaw; HKP.look.y = RS.headPitch * 0.3 - RS.lean * 0.04;
+  // backflip arch (user's ref clip): chest and head thrown way back toward the ski tails, hips opening, knees bent
+  { const tgt = P.air && !P.crash ? Math.max(0, Math.min(1, RS.bk || 0)) : 0; HK.ar = (HK.ar || 0) + (tgt - (HK.ar || 0)) * (tgt > (HK.ar || 0) ? 0.12 : 0.3); const ar = HK.ar;
+    HKP.spine -= ar * 1.15; HKP.hipPitch -= ar * 0.4; HKP.look.y -= ar * 0.75; }
+  // ======================= detail layer: every small thing moves =======================
+  const now = performance.now() * 0.001, dt = Math.min(0.05, Math.max(0.001, now - (HK.t || now))); HK.t = now;
+  const spr = (k, tgt, w, z) => { HK[k + 'V'] = (HK[k + 'V'] || 0) + ((tgt - (HK[k] || 0)) * w * w - 2 * z * w * (HK[k + 'V'] || 0)) * dt; HK[k] = (HK[k] || 0) + HK[k + 'V'] * dt; return HK[k]; };
+  const air = P.air && !(P.crash > 0), sp = Math.hypot(P.vx, P.vz), sq = Math.max(0, P.squash || 0);
+  const landed = HK.wasAir && !P.air && !(P.crash > 0); HK.wasAir = P.air;
+  const vn = Math.max(0, P.lastVn || 0);
+  if (landed) { HK.ex = Math.min(1.6, (HK.ex || 0) + 0.25 + vn * 0.05); HK.kick = Math.min(1.2, 0.3 + vn * 0.06); }
+  HK.ex = Math.max(0, (HK.ex || 0) - dt * 0.1 + (P.pushT > 0 ? dt * 0.12 : 0));
+  // breathing: slow when cruising, quicker and deeper after a big landing or a lot of poling
+  HK.br = (HK.br || 0) + dt * (1.6 + HK.ex * 1.8); const br = Math.sin(HK.br);
+  HKP.spine += br * (0.012 + HK.ex * 0.02); HKP.look.y -= br * (0.007 + HK.ex * 0.01);
+  // impact: chest folds over the knees, head lags a beat and bobs back (little overshoot)
+  HKP.spine += sq * 0.24; HKP.hipPitch += sq * 0.1;
+  HKP.look.y += spr('hl', sq * 0.42, 8.5, 0.42);
+  // hips sway with the landing settle, weight drops onto the downhill/outside ski
+  HKP.hipRoll += spr('hr', -(P.visYaw || 0) * 0.18, 7, 0.7);
+  // spotting the landing: eyes drop to the snow in the last half second
+  if (air && P.tLand < 0.6) HKP.look.y += 0.3 * (1 - P.tLand / 0.6) * (1 - P.grab);
+  // ride: skis chatter a touch at speed, hips ride it out
+  const chat = !P.air ? Math.min(1, sp / 28) : 0;
+  HKP.hip.y += chat * 0.003 * Math.sin(now * 29.3) * Math.sin(now * 7.1);
+  // ---------------- grabs: reach round the legs onto the real ski, the ski comes up to meet the hand ----------------
+  const gd = air && P.grab > 0.02 ? (GRABDEF[P.grabName] || GRABDEF.Mute) : null;
+  const sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  const ge = gd ? sm(P.grab * 1.1) : 0;
+  HK.fo = HK.fo || { L: hv(), R: hv() }; HK.gt = HK.gt || { L: null, R: null };
+  const grabSki = { L: null, R: null };
+  if (gd) for (const s of ['L', 'R']) if (gd.hand === 'B' || gd.hand === s) grabSki[s] = gd.hand === 'B' ? s : gd.ski;
+  const skiPulled = { L: false, R: false }; for (const s of ['L', 'R']) if (grabSki[s]) skiPulled[grabSki[s]] = true;
+  for (const s of ['L', 'R']) if (!skiPulled[s]) HK.fo[s].multiplyScalar(Math.exp(-dt * 4.5));
+  if (gd) { // curl into it, look at the grab
+    const back = gd.pt[2] > 0.3; HKP.spine += ge * (back ? 0.12 : 0.38); HKP.hipPitch += ge * (back ? -0.05 : 0.12);
+    HKP.look.y += ge * 0.32; }
+  if (!gd) HK.cr = (HK.cr || 0) * Math.exp(-dt * 4);
+  HKP.spine += (HK.cr || 0); HKP.hipPitch += (HK.cr || 0) * 0.3;   // still short of the ski? fold the chest down to it
+  // feet ride the ski groups (ankle above the ski base, skis pointing where the old skis point)
+  for (const [i, s] of [[0, 'L'], [1, 'R']]) {
+    _hm2.copy(R.skis.matrix).multiply(R.skiParts[s].matrix);
+    _hp.set(0, 0.115 / HK.S, 0).applyMatrix4(_hm2);
+    const f = HKP.feet[s]; hkPt(_hp, _hs); f.x = _hs.x; f.y = _hs.y; f.z = _hs.z;
+    // the grabbed ski is pulled toward the hand; the other knee follows a bit
+    const o = s, oth = s === 'L' ? 'R' : 'L'; HK.fd = HK.fd || { L: hv(), R: hv() }; const rx = f.x, ry = f.y, rz = f.z;
+    f.x += HK.fo[o].x + HK.fo[oth].x * 0.3; f.y += HK.fo[o].y + HK.fo[oth].y * 0.35; f.z += HK.fo[o].z + HK.fo[oth].z * 0.3;
+    f.y = Math.min(f.y, HKP.hip.y - (gd ? 0.15 : 0.3));
+    HK.fd[s].set(f.x - rx, f.y - ry, f.z - rz);   // where the ski really ended up vs where the old rig had it
+    f.y += chat * 0.004 * Math.sin(now * (33 + i * 4.7) + i) * Math.sin(now * 11.3 + i * 2);
+    _hm2.decompose(_hs, _hqq, _hp);
+    f.q.copy(HK_FLIP).multiply(_hqq).multiply(HK_FLIP);
+    // in the air the skis float: tips droop a little with hang time and bob on their own
+    if (air) { const fl = (1 - ge) * Math.min(1, P.airT / 0.7) * (1 - Math.min(1, Math.abs(P.flipRateV || 0) / 4));
+      f.q.multiply(_hqq.setFromAxisAngle(_hp.set(1, 0, 0), fl * (0.07 + 0.03 * Math.sin(now * 2.4 + i * 1.9)))); }
+  }
+  // hands and poles
+  HK.pd = HK.pd || { L: hv(0, -0.7, -0.7), R: hv(0, -0.7, -0.7) }; HK.pv = HK.pv || { L: hv(), R: hv() };
+  const pTgt = _hpt || (_hpt = hv());
+  for (const [i, s] of [[0, 'L'], [1, 'R']]) {
+    hkPt(hS[i], HKP.hands[s]);
+    const h = HKP.hands[s];
+    // hands drop with the impact and float a little in the air
+    h.y -= spr('hd' + s, sq * 0.07, 10, 0.5);
+    if (air) h.y += Math.sin(now * 1.9 + i * 2.1) * 0.012 * (1 - ge);
+    pTgt.set(-pD[i].x, pD[i].y, -pD[i].z);
+    const sk = grabSki[s];
+    if (sk) {
+      // grab point on the real ski (old ski space -> Pow space), plus where we've pulled that ski to
+      _hm2.copy(R.skis.matrix).multiply(R.skiParts[sk].matrix);
+      // tail grabs take the tail just behind the boot (where a real arm can get to), nose grabs just past the toe piece
+      const pz = gd.pt[2] > 0.22 ? 0.22 + (gd.pt[2] - 0.22) * 0.3 : gd.pt[2] < -0.4 ? -0.4 + (gd.pt[2] + 0.4) * 0.5 : gd.pt[2];
+      const gp = hkPt(_hp.set(gd.pt[0], 0.03, pz).applyMatrix4(_hm2), hv()).add(HK.fd[sk]);
+      const sc = hkPt(_hp.set(0, 0.03, pz).applyMatrix4(_hm2), hv()).add(HK.fd[sk]);
+      const out = hv().subVectors(gp, sc); out.y = 0; if (out.lengthSq() < 1e-6) out.set(s === 'L' ? 1 : -1, 0, 0); out.normalize();
+      // wrist sits just above and outside the edge so the palm wraps it (fingers go over, not into, the ski)
+      const wrist = gp.clone().addScaledVector(out, 0.035); wrist.y += 0.07;
+      // path: swing out around the knees, then in onto the ski
+      const rad = hv(wrist.x - HKP.hip.x, 0, wrist.z - HKP.hip.z); if (rad.lengthSq() < 1e-6) rad.copy(out); rad.normalize();
+      const arc = Math.sin(Math.PI * ge) * 0.17;
+      h.lerp(wrist, ge).addScaledVector(rad, arc); h.y += arc * 0.4;
+      HK.gt[s] = { gp, sc, out, ge };
+      // pole: tucked along the ski, tip trailing back and out so it never stabs through anything
+      const sf = hv(0, 0, 1).applyQuaternion(HKP.feet[sk].q); sf.y = 0; sf.normalize();
+      pTgt.lerp(hv().addScaledVector(sf, -0.8).addScaledVector(out, 0.5).add(hv(0, -0.25, 0)).normalize(), ge);
+    } else {
+      HK.gt[s] = null;
+      // the other arm swings out wide for balance (not tucked across the face)
+      if (gd && !(gd.free)) { const sh = HK.rider.bones['upperarm' + s].getWorldPosition(hv()); HK.root.worldToLocal(sh); sh.y -= HK_LIFT;
+        const sd = s === 'L' ? 1 : -1, wide = hv(sh.x + sd * 0.4, sh.y - 0.12 + Math.sin(now * 1.7) * 0.015, sh.z - 0.06);
+        h.lerp(wide, ge * 0.85); pTgt.lerp(hv(sd * 0.55, -0.55, -0.6).normalize(), ge * 0.8); }
+    }
+    // pole swing: a springy follow (overshoots a hair, kicks on landing) instead of a rigid stick
+    if (landed) HK.pv[s].add(hv(0, -1, 0.6).multiplyScalar(HK.kick * 7));
+    const pd = HK.pd[s], pv = HK.pv[s];
+    pv.addScaledVector(_hp.subVectors(pTgt, pd), 150 * dt).multiplyScalar(Math.exp(-14 * dt));
+    pd.addScaledVector(pv, dt).normalize();
+    HKP.poleDir[s].copy(pd);
+  }
+  if (HK.fit < 0) hkSyncLook();
+  // fingers: grabbing hand clamps the ski, a thrown-out free arm opens up, otherwise a relaxed pole grip
+  HK.gr = HK.gr || { L: 1, R: 1 };
+  for (const s of ['L', 'R']) { const tg = gd && gd.free && !grabSki[s] ? 0.25 : 1; HK.gr[s] += (tg - HK.gr[s]) * Math.min(1, dt * 8); }
+  HK.rider.grip = HK.gr;
+  HK.rider.pose(HKP);
+  // ---- no clipping: hands get pushed out of the legs and torso, then pose again
+  const rb = HK.rider.bones, rl = (bn) => HK.root.worldToLocal(bn.getWorldPosition(hv())).add(_hp.set(0, -HK_LIFT, 0));
+  const segs = [[rl(rb.thighL), rl(rb.shinL), 0.085], [rl(rb.shinL), rl(rb.footL), 0.07], [rl(rb.thighR), rl(rb.shinR), 0.085], [rl(rb.shinR), rl(rb.footR), 0.07],
+    [rl(rb.hips), rl(rb.chest), 0.16], [rl(rb.chest), rl(rb.neck), 0.15]];
+  let moved = false;
+  for (const s of ['L', 'R']) {
+    const h = HKP.hands[s];
+    for (const [a, b2, r0] of segs) {
+      const ab = hv().subVectors(b2, a), u = Math.max(0, Math.min(1, hv().subVectors(h, a).dot(ab) / Math.max(1e-6, ab.lengthSq())));
+      if (HK.gt[s] && u > 0.75 && r0 < 0.08) continue;   // the boot end of the shin is where the grab lives
+      const c = a.clone().addScaledVector(ab, u), d = hv().subVectors(h, c), dl = d.length();
+      if (dl < r0) { if (dl < 1e-4) d.set(s === 'L' ? 1 : -1, 0, 0.3); d.normalize(); h.copy(c).addScaledVector(d, r0); moved = true; }
+    }
+  }
+  if (moved) HK.rider.pose(HKP);
+  // grab: fingers wrap over the edge, and the ski is drawn up to wherever the hand can actually reach
+  for (const s of ['L', 'R']) {
+    const g = HK.gt[s]; if (!g) continue;
+    const hb = rb['hand' + s], mid = rb['middle_01_' + s.toLowerCase()];
+    const hp = rl(hb);
+    if (mid && g.ge > 0.05) {
+      const aim = g.gp.clone().addScaledVector(g.out, -0.03); aim.y -= 0.03;
+      const cur = rl(mid), want = cur.clone().lerp(aim.add(hv().subVectors(aim, hp).normalize().multiplyScalar(0.02)), g.ge);
+      HK.rider._aim(hb, mid, HK.root.localToWorld(want.add(_hp.set(0, HK_LIFT, 0))));
+    }
+    const wrist = g.gp.clone().addScaledVector(g.out, 0.035); wrist.y += 0.07;
+    const err = hv().subVectors(hp, wrist);
+    if (g.ge > 0.35) HK.cr = Math.max(0, Math.min(0.42, (HK.cr || 0) + (err.length() - 0.04) * dt * 4));
+    if (g.ge > 0.35) { const fo = HK.fo[grabSki[s]]; fo.addScaledVector(err, Math.min(1, dt * 12) * g.ge); if (fo.length() > 0.55) fo.setLength(0.55); fo.y = Math.max(-0.02, Math.min(fo.y, HK.fd[grabSki[s]].y + 0.02)); }
+  }
+}
+
+const hkHex = (c) => '#' + (c >>> 0).toString(16).padStart(6, '0');
+function hkFitFromLook() {
+  const base = PRESETS.find((p) => p.name === 'All black').fit;
+  const lk = {}; LOOK_KEYS.forEach((k, j) => { lk[k] = hkHex(LOOK[j]); });
+  const ski = hkHex(fitGet('skis'));
+  return { ...base, top: 'puffer', hood: 'down', head: 'helmet', gaiter: 'up', col: { ...base.col, Puffer: lk.jacket, PufferTrim: lk.accent, Shell: lk.jacket, Hoodie: lk.jacket, ShellLining: lk.accent,
+    Pants: lk.pants, Helmet: lk.helmet, Beanie: lk.helmet, Lens: lk.lens, Glove: lk.glove, Frame: lk.accent, Strap: lk.accent, Gaiter: lk.jacket, SkiTop: ski },
+    pat: { Boot: [8, lk.jacket] } };
+}
+function hkSyncLook() {
+  const key = LOOK.join(',') + '|' + fitGet('skis') + '|' + fitGet('poles');
+  if (key === HK.lookKey) return; HK.lookKey = key;
+  HK.rider.setOutfit(hkFitFromLook());
+  const pc = SRGB(hkHex(fitGet('poles')));
+  for (const p of HK.rider.poles) p.children[0].material.color.copy(pc);
+}
+function hkTag() {
+  const el = document.getElementById('hkTag'); if (!el) return;
+  el.textContent = !HK.on ? 'Old Off Piste rider  (B for Pow rider)' : HK.fit < 0 ? 'Pow rider: your Fit  (N Pow presets, B old rider)' : 'Pow preset: ' + PRESETS[HK.fit].name + '  (N next, B old rider)';
+}
+function hkSetFit(i) {
+  // cycles your Fit -> each Pow preset -> back to your Fit
+  HK.fit = i >= PRESETS.length ? -1 : i;
+  if (HK.fit < 0) { HK.lookKey = null; hkSyncLook(); } else HK.rider.setOutfit(PRESETS[HK.fit].fit);
+  hkTag();
+}
+function hkInit(g) {
+  HK.rider = new HKRider(g);
+  HK.root = HK.rider.root; HK.root.matrixAutoUpdate = true; scene.add(HK.root);
+  const l = HK.rider.len;
+  HK.S = (l.thigh + l.shin + 0.115) / (0.45 + 0.43 + 0.24);
+  HK.ready = true; HK.wasOn = null;
+  HK.fit = -1; hkSyncLook(); hkTag();
+  console.log('[rider] rider ready, scale', HK.S.toFixed(3), l);
+}
+(function () {
+  const tag = document.createElement('div'); tag.id = 'hkTag';
+  tag.style.cssText = 'position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:99;font:600 12px/1.4 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:5px 10px;border-radius:6px;pointer-events:none;white-space:nowrap';
+  tag.textContent = 'Loading Pow rider...'; /* no on-screen label */
+  window.addEventListener('keydown', (e) => {
+    if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if (e.code === 'KeyN' && HK.ready) hkSetFit(HK.fit + 1);
+    if (e.code === 'KeyB' && HK.ready) { HK.on = !HK.on; hkTag(); }
+  });
+  new THREE.GLTFLoader().load('rider.glb?v=6cfea05e', (g) => { try { hkInit(g); } catch (e) { console.warn('[rider] init failed', e); tag.textContent = 'Pow rider failed: ' + e.message; } },
+    undefined, (e) => { console.warn('[rider] load failed', e); tag.textContent = 'Pow rider failed to load'; });
+})();
 
 /* ---------- Main loop ---------- */
 resetWorld();
