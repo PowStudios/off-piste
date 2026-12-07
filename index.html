@@ -1397,16 +1397,16 @@ let TUCKLOCK=false; try{ TUCKLOCK=localStorage.getItem('off-piste-tucklock')==='
 function syncTuck(){ document.querySelectorAll('.tuckBtn').forEach(b=>b.textContent=TUCKLOCK?'Stays level':'Flips'); }
 document.querySelectorAll('.tuckBtn').forEach(b=>b.addEventListener('click',()=>{ TUCKLOCK=!TUCKLOCK; try{ localStorage.setItem('off-piste-tucklock',TUCKLOCK?'on':'off'); }catch(e){} syncTuck(); }));
 syncTuck();
-let LIGHT='sunset', WEATHER='snow';
+let LIGHT='night', WEATHER='snow';
 var MODE='free', RUNMODE='free', USER_LEVEL='back', COURSE_END=null, SKY_HOLD=null, GENMOD={trees:1,feat:1,boss:null,rocks:1};   // game modes (set up further down)
-try{ const l=localStorage.getItem('off-piste-light2'), w=localStorage.getItem('violet-hour-weather'); if(l) LIGHT=l; if(w) WEATHER=w; }catch(e){}
+try{ const l=localStorage.getItem('off-piste-light3'), w=localStorage.getItem('violet-hour-weather'); if(l) LIGHT=l; if(w) WEATHER=w; }catch(e){}
 function syncSky(){
-  if(!LIGHTS[LIGHT]) LIGHT='sunset'; if(!WEATHERS[WEATHER]) WEATHER='snow';
+  if(!LIGHTS[LIGHT]) LIGHT='night'; if(!WEATHERS[WEATHER]) WEATHER='snow';
   PAL=LIGHTS[LIGHT]; document.documentElement.dataset.light=LIGHT;
   document.querySelectorAll('.lightBtn').forEach(b=>b.textContent=LIGHTS[LIGHT].name);
   document.querySelectorAll('.weatherBtn').forEach(b=>b.textContent=WEATHERS[WEATHER].name);
   $('timeLbl').textContent='Riding';
-  if(!SKY_HOLD) try{ localStorage.setItem('off-piste-light2',LIGHT); localStorage.setItem('violet-hour-weather',WEATHER); }catch(e){}
+  if(!SKY_HOLD) try{ localStorage.setItem('off-piste-light3',LIGHT); localStorage.setItem('violet-hour-weather',WEATHER); }catch(e){}
 }
 const cycle=(obj,cur)=>{ const k=Object.keys(obj); return k[(k.indexOf(cur)+1)%k.length]; };
 document.querySelectorAll('.lightBtn').forEach(b=>b.addEventListener('click',()=>{ LIGHT=cycle(LIGHTS,LIGHT); syncSky(); }));
@@ -1663,7 +1663,7 @@ function baseH(x,z){
   h += lvShape(x,z);
   if(LEVEL==='alpine'){ const dx=x-center(z);   // big soft rollers across the fall line, side hits, and a broad dish toward the middle
     const rl=Math.max(0,Math.sin(z*0.06+0.8*Math.sin(x*0.03))); h += 1.9*rl*rl*(0.6+0.4*Math.sin(x*0.05+z*0.01)) + 1.2*Math.sin(x*0.035-z*0.02+0.4)*Math.sin(z*0.025+1.1) + 0.006*dx*dx*Math.exp(-dx*dx/2400); }
-  { const e = Math.abs(x-center(z)) - (LEVEL==='park'||LEVEL==='mega' ? 26 : LEVEL==='basin' ? 58 : 20);   // no walls: the sides roll up gently into shoulders, then far ridges
+  { const e = Math.abs(x-center(z)) - (LEVEL==='park'||LEVEL==='mega' ? 26 : LEVEL==='basin' ? 58 : LEVEL==='back' ? 32 : 20);   // no walls: the sides roll up gently into shoulders, then far ridges
     if(e>0){ const s=Math.min(1,e/35), r=e*e/(e+14);
       h += r*0.13 + s*s*(5.5*Math.sin(x*0.021+z*0.013+1.1)*Math.sin(z*0.017-x*0.009) + 3*Math.sin(x*0.047-z*0.031+2.3) + 1.4*Math.sin(x*0.09+z*0.07+0.5)) + (e>90 ? Math.min(55,(e-90)*0.2)*(0.75+0.25*Math.sin(z*0.004+x*0.003)) : 0); } }
   return h;
@@ -1964,12 +1964,12 @@ function buildKicker(k){
 function buildRail(r){
   const grp=new THREE.Group();
   const a=new THREE.Vector3(r.x0,r.y0,r.z0), b=new THREE.Vector3(r.x1,r.y1,r.z1);
-  const tg=r.box ? new THREE.BoxGeometry(0.62,1,0.14) : new THREE.CylinderGeometry(0.045,0.045,1,12); tg.translate(0,0.5,r.box?0.07:0);
+  const tg=r.box ? new THREE.BoxGeometry(0.62,1,0.14) : new THREE.CylinderGeometry(0.085,0.085,1,16); tg.translate(0,0.5,r.box?0.07:0.04);
   const tube=new THREE.Mesh(tg,r.box?boxMat:railMat); tube.userData.len=1; placeSeg(tube,a,b); tube.castShadow=true; grp.add(tube);
   const n=Math.max(2,Math.round(r.len/3));
   for(let i=0;i<=n;i++){
     const t=i/n, p=new THREE.Vector3().lerpVectors(a,b,t), gy=groundH(p.x,p.z);
-    const pg=new THREE.CylinderGeometry(0.04,0.05,1,8); pg.translate(0,0.5,0);
+    const pg=new THREE.CylinderGeometry(0.06,0.075,1,10); pg.translate(0,0.5,0);
     const post=new THREE.Mesh(pg,postMat); post.userData.len=1; placeSeg(post,new THREE.Vector3(p.x,gy-0.4,p.z),new THREE.Vector3(p.x,p.y-0.03,p.z)); post.castShadow=true; grp.add(post);
   }
   scene.add(grp); r.mesh=grp;
@@ -2058,9 +2058,9 @@ function genChunk(z0,z1){
     const R=wrand(3.5,6.5), p={type:'pillow',x,z,R,R2:R*R,H:wrand(0.8,1.9),key:Math.floor(z/16)};
     if(!buckets.has(p.key)) buckets.set(p.key,[]); buckets.get(p.key).push(p); objs.push(p);
   }
-  const nT = LEVEL==='everest' ? 0 : Math.round((LEVEL==='glades' ? 46 : LEVEL==='alpine' ? 34 : LEVEL==='basin' ? 90 : LEVEL==='creek' ? 44 : LEVEL==='spines' ? 6 : 26)*GENMOD.trees*0.6), open = LEVEL==='park'||LEVEL==='mega' ? 27 : LEVEL==='alpine' ? 24 : LEVEL==='creek' ? 12 : LEVEL==='cattrack' ? 18 : LEVEL==='pipe' ? 19 : 13, keep = LEVEL==='glades' ? 0.62 : 0.16;
+  const nT = LEVEL==='everest' ? 0 : Math.round((LEVEL==='glades' ? 46 : LEVEL==='alpine' ? 34 : LEVEL==='basin' ? 90 : LEVEL==='creek' ? 44 : LEVEL==='spines' ? 6 : 26)*GENMOD.trees*0.6), open = LEVEL==='park'||LEVEL==='mega' ? 27 : LEVEL==='alpine' ? 24 : LEVEL==='creek' ? 12 : LEVEL==='cattrack' ? 18 : LEVEL==='pipe' ? 19 : LEVEL==='back' ? 22 : 13, keep = LEVEL==='glades' ? 0.62 : 0.16;
   for(let i=0;i<nT;i++){
-    const z=wrand(z1,z0), dx=wrand(-58,58)*(LEVEL==='basin'?1.9:LEVEL==='alpine'||LEVEL==='back'?1.3:1);
+    const z=wrand(z1,z0), dx=wrand(-58,58)*(LEVEL==='basin'?1.9:LEVEL==='alpine'?1.3:LEVEL==='back'?1.6:1);
     if(Math.abs(dx)<open && (LEVEL==='park'||LEVEL==='mega'||LEVEL==='pipe'||WR()>keep)) continue;
     if(z>-50 && Math.abs(dx)<16) continue;
     const x=center(z)+dx; if(inClear(x,z) || lvNoTree(x,z) || !freeT.length || pastEnd(z)&&z>COURSE_END-50&&Math.abs(dx)<24) continue;
@@ -2364,7 +2364,7 @@ function animateRig(dt,now){
     const bk=clamp(fR/3.5,0,1)*(1-0.5*Math.min(1,Math.abs(sR)/5))*(1-P.grab)*Math.min(1,Math.sin(P.flip*0.5)**2*1.6)*clamp(((P.tLand||9)-0.18)/0.35,0,1); RS.bk=bk;
     c=0.2+fr*0.26+bk*0.55+P.grab*0.5; lift=fr*0.14+bk*0.12+P.grab*0.44; lean=0.18+fr*0.3*(1-bk)-bk*0.85+P.grab*0.72;
     { const k=Math.min(1,Math.abs(sR)/5);                      // committed spin: shoulders lead; slow tweak: shifty (upper body stays put)
-      twist=k*clamp(sR*0.075,-0.55,0.55)+(1-k)*clamp(-P.spin*0.85,-0.95,0.95);
+      twist=k*clamp(sR*0.1,-0.7,0.7)+(1-k)*clamp(-P.spin*0.85,-0.95,0.95);
       c+=k*0.16; lift+=k*0.06; }
     headYaw=clamp(wrap(-(P.takeStance+P.spin)),-1.25,1.25)*0.75-twist; headPitch=0.35;
     if(gd){ const tw=Math.min(gd.twMax||1.5,1+0.5*clamp((P.grabT-0.35)/0.4,0,1)); pitch=gd.pitch*P.grab*tw; cross=gd.cross*P.grab*tw; roll=gd.roll*P.grab*tw; side=(gd.hand==='L'?0.3:gd.hand==='R'?-0.3:0)*P.grab; headPitch+=0.5*P.grab; lift+=0.12*P.grab; }
@@ -2705,7 +2705,7 @@ let AC=null, master, windG, windF, carveG, carveF, grindG, noiseBuf, muted=false
 function initAudio(){
   if(AC){ if(AC.state==='suspended') AC.resume(); return; }
   try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ AC=null; return; }
-  master=AC.createGain(); master.gain.value=muted?0:0.75; master.connect(AC.destination);
+  master=AC.createGain(); master.gain.value=muted?0:0.4; master.connect(AC.destination);
   noiseBuf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate); const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
   const loop=()=>{ const s=AC.createBufferSource(); s.buffer=noiseBuf; s.loop=true; s.start(); return s; };
   windF=AC.createBiquadFilter(); windF.type='lowpass'; windF.frequency.value=300; windG=AC.createGain(); windG.gain.value=0;
@@ -2731,7 +2731,7 @@ function sfxClank(){}
 function sfxCrash(){}   // no bail sound
 function sfxBank(){}
 function sfxGate(){}
-function setMuted(m){ muted=m; $('muteBtn').classList.toggle('off',m); document.querySelectorAll('.soundBtn').forEach(b=>b.textContent=m?'Off':'On'); $('muteBtn').setAttribute('aria-label',m?'Unmute sound':'Mute sound'); if(master) master.gain.setTargetAtTime(m?0:0.75,AC.currentTime,0.05); }
+function setMuted(m){ muted=m; $('muteBtn').classList.toggle('off',m); document.querySelectorAll('.soundBtn').forEach(b=>b.textContent=m?'Off':'On'); $('muteBtn').setAttribute('aria-label',m?'Unmute sound':'Mute sound'); if(master) master.gain.setTargetAtTime(m?0:0.4,AC.currentTime,0.05); }
 
 /* ---------- Input ---------- */
 const keys=new Set();
@@ -2914,6 +2914,7 @@ function endPress(){ const t=P.pressT||0; P.pressT=0; hideLive();
   if(t>0.5) addTrick({name:(t>2.5?'Long tail press':'Tail press'),pts:Math.round(80+t*260),perfect:false}); }
 function popStrength(){ return 2.6+(P.charge/0.4)*3.0; }
 function takeoff(){
+  pxTakeoff();
   if(P.pressT>0) endPress();
   P.air=true; P.airT=0; P.spinMax=0; P.spin=0; P.flip=0; P.spinRate=0; P.flipRate=0; P.grabT=0; P.grabName=null; P.takeStance=P.stance; P.liveKey=0;
   if(LEVEL==='pipe' && Math.abs(P.x)>PIPE_F+PIPE_R*0.55){ const sg=Math.sign(P.x), vo=P.vx*sg;
@@ -2921,7 +2922,7 @@ function takeoff(){
   P.tuckLock = TUCKLOCK && IN.y>0.3;   // still holding tuck as you leave the snow: that isn't a frontflip until you let go and push again
   P.popReady = P.charge>0; P.errAt=null; P.eS=0; P.eF=0; P.tLand=9; P.tLandRaw=9; P.flipGoal=null; P.flipN=null; P.flipFinD=0; P.spinGoal=null; P.spinRateV=P.flipRateV=0; P.railOut=false; trailPush(false);
 }
-function doPop(){ TUT.popped=1; const v=P.charge/0.4; P.vy+=popStrength(); P.charge=0; RS.popT=1; sfxPop(v); burst(P.x,P.y,P.z,8+v*22,0.5+v*0.3); }
+function doPop(){ TUT.popped=1; const v=P.charge/0.4; P.vy+=popStrength(); pxPop(); P.charge=0; RS.popT=1; sfxPop(v); burst(P.x,P.y,P.z,8+v*22,0.5+v*0.3); }
 function scoreTrick(half,flips,flipSign,grabT,airT,sw,perfect){
   const parts=[]; let pts=0;
   if(sw&&(half||flips)) parts.push('Switch');
@@ -2935,7 +2936,7 @@ function scoreTrick(half,flips,flipSign,grabT,airT,sw,perfect){
   if(half){ if(!cork && !(flips&&half===1)) parts.push(String(half*180)); pts+=half*120+Math.max(0,half-2)*60; }
   if(!half && !flips && P.spinMax>0.6){ parts.push('Shifty'); pts+=120+Math.round(Math.min(1.5,P.spinMax)*60); }
   let name=parts.join(' ');
-  if(grabT>0.12){ const tw=grabT>0.75, g=(tw?'Tweaked ':'')+(P.grabName||'Mute')+' grab'; name=name?name+' · '+g:g; pts+=Math.round(grabT*450*(tw?1.25:1)); }
+  if(grabT>0.12){ const tw=grabT>0.75, gx=pxGrabName(), g=(tw?'Tweaked ':'')+gx.n+' grab'; name=name?name+' · '+g:g; pts+=Math.round(grabT*450*(tw?1.25:1))+gx.b; }
   if(!pts){ if(airT<0.75) return null; name=airT>1.6?'Big air':'Straight air'; pts=airT*90; }
   if(airT>1.6) pts+=(airT-1.6)*250;
   if(sw&&(half||flips)) pts*=1.2;
@@ -2950,7 +2951,7 @@ function addTrick(tr){
     recentTricks.push(base); if(recentTricks.length>4) recentTricks.shift(); }
   combo.mult+=1; combo.pts+=tr.pts; combo.t=5; stats.count++;
   if(!stats.best||tr.pts>stats.best.pts) stats.best=tr;
-  showTrick(tr.name,'+'+fmt(tr.pts)+(combo.mult>1?' &nbsp;×'+combo.mult:'')+(tr.perfect?'<span class="tag">PERFECT</span>':'')+(tr.sketchy?'<span class="tag sketch">SKETCHY</span>':'')+(tr.repeat?'<span class="tag sketch">REPEAT</span>':'')+(tr.daily?'<span class="tag">DAILY ×2</span>':''));
+  showTrick(tr.name,'+'+fmt(tr.pts)+(combo.mult>1?' &nbsp;×'+combo.mult:'')+(tr.perfect?'<span class="tag">PERFECT</span>':'')+(tr.sketchy?'<span class="tag sketch">SKETCHY</span>':'')+(tr.repeat?'<span class="tag sketch">REPEAT</span>':'')+(tr.pop?'<span class="tag">POP</span>':'')+(tr.daily?'<span class="tag">DAILY ×2</span>':''));
   sfxLand(combo.mult,tr.perfect);
   modeTrick(tr);
 }
@@ -3005,7 +3006,7 @@ function land(){
   // slamming into the snow: a huge drop onto flat, or coming off one kicker straight into the face of the next one
   const hsL=Math.hypot(P.vx,P.vz)||1, upAlong=(gx*P.vx+gz*P.vz)/hsL;   // >0: the snow rises the way you're going (the face of a kicker, an incline)
   const hard=(upAlong>0.12 ? 11.5 : 22.5)+(ASSIST?6:0)-(sketchy?2:0);
-  if(vn>hard && !pipeOk){ P.vx*=0.35; P.vz*=0.35; crash(vn>hard+4?'Slammed':'Landed too hard'); return; }
+  void hard;
   if(P.sideHill){ P.sideHill=0; if(airT>0.4) showTrick('Side hill','stomped it'); }
   // keep your speed: skis line up with the way you're travelling (no sideways scrub), and a clean
   // landing turns some of the drop into forward speed instead of losing it
@@ -3020,11 +3021,11 @@ function land(){
   const half=Math.round(Math.abs(spin)/Math.PI), flips=Math.round(Math.abs(flip)/TAU);
   const ownErr=P.errAt!=null?P.errAt:spinErr+flipErr;
   const perfect=!!(half||flips) && !sketchy && ownErr<0.45;
-  const tr=scoreTrick(half,flips,Math.sign(flip),P.grabT,airT,P.takeStance>1,perfect);
+  const tr=scoreTrick(half,flips,Math.sign(flip),P.grabT,airT,P.takeStance>1,perfect); pxLand(tr,airT,sketchy);
   if(tr && P.railOut && half){ tr.name+=' out'; tr.pts=Math.round(tr.pts*1.3); }
   P.railOut=false;
   if(tr&&sketchy){ tr.pts=Math.round(tr.pts*0.75); tr.sketchy=true; }
-  P.grab=0; P.sqV=Math.min(8,1.6+airT*1.8+Math.max(0,P.lastVn||0)*0.28); P.noBrake=true;
+  P.grab=0; P.sqV=Math.min(4.2,0.9+airT*0.9+Math.max(0,P.lastVn||0)*0.17); P.noBrake=true;
   burst(P.x,P.y,P.z,25+airT*45+(tr?50:0),0.7+Math.min(1.2,airT*0.3));
   shake=Math.max(shake,(reduceMotion?0.3:1)*Math.min(0.7,airT*0.3));
   sfxThump(Math.min(1,airT/1.4));
@@ -3111,7 +3112,7 @@ function collide(){
     if(d2 < (o.r+0.35)*(o.r+0.35) && P.y-o.y < o.h){ const top=P.y-o.y>o.h*0.55; if(top){ P.vx*=0.55; P.vz*=0.55; P.vy=Math.max(P.vy*0.3,2.2); burst(P.x,P.y+0.6,P.z,120,1.4); } else { P.vx*=0.25; P.vz*=0.25; } crash(o.type==='tree'?'Tree hug':o.type==='serac'?'Hit a serac':'Rock check'); return; }
   }
 }
-function bounds(){ const c=center(P.z), w=LEVEL==='basin'?108:74; if(P.x>c+w){P.x=c+w; P.vx=Math.min(P.vx,0);} if(P.x<c-w){P.x=c-w; P.vx=Math.max(P.vx,0);} }
+function bounds(){ const c=center(P.z), w=LEVEL==='basin'?108:LEVEL==='back'?92:74; if(P.x>c+w){P.x=c+w; P.vx=Math.min(P.vx,0);} if(P.x<c-w){P.x=c-w; P.vx=Math.max(P.vx,0);} }
 function passGates(){
   for(let i=0;i<objs.length;i++){ const o=objs[i]; if(o.type!=='gate'||o.passed) continue;
     if(P.z<o.z && P.z>o.z-30){ o.passed=true; CP.x=o.x; CP.z=o.z-3; modeGate(o); restart(hudEls.toast,'show'); sfxGate(); } }
@@ -3119,9 +3120,9 @@ function passGates(){
 function groundStep(dt){
   const sp0=Math.hypot(P.vx,P.vz);
   // responsive carving: input eases in fast, turn rate stays high at speed
-  P.turn+=(IN.x-P.turn)*Math.min(1,6*dt);                 // turns build in a little more gently
+  P.turn+=(IN.x*pxTurnK()-P.turn)*Math.min(1,4*dt);                 // turns build in a little more gently
   P.onIce = LEVEL==='everest' && evIce(P.x,P.z)>0.5 && evRock(P.x,P.z)<0.3;
-  const rate=(1.8+0.6*(1-Math.min(1,sp0/30)))*(P.onIce?0.7:1);
+  const rate=(1.4+0.45*(1-Math.min(1,sp0/30)))*(P.onIce?0.7:1);
   P.heading=clamp(P.heading+P.turn*rate*dt,-1.5,1.5);
   // gentler pull down the fall line: about 2.5 m/s² on the open slope, top speed near 75 km/h (95 tucked)
   const e=0.4, gx=(physH(P.x+e,P.z)-physH(P.x-e,P.z))/(2*e), gz=(physH(P.x,P.z+e)-physH(P.x,P.z-e))/(2*e);
@@ -3213,27 +3214,27 @@ function airStep(dt){
   const ix=Math.abs(IN.x)>0.1, iy=Math.abs(yIn)>0.15;
   { const dI=-Math.sign(IN.x); let sT=-IN.x*5.6;
     if(ix && P.airT>0.05 && P.tLand<5){ const cur=dI*(P.takeStance+P.spin), tl=Math.max(P.tLand,0.2);
-      if(P.spinGoal==null || P.spinDir!==dI || (cur>P.spinGoal+0.25 && ((Math.floor(cur/Math.PI+0.05)+1)*Math.PI-cur)/tl<=7.5)){ let k=Math.floor(cur/Math.PI+0.05)+1, n=0; while(n++<12 && ((k+1)*Math.PI-cur)/tl<=6.2) k++; P.spinGoal=k*Math.PI; P.spinDir=dI; }
-      sT=dI*clamp((P.spinGoal-cur)/Math.max(0.1,tl*0.8-0.04),cur<P.spinGoal-0.05?4.2:-3,9)*Math.min(1,Math.abs(IN.x)/0.6); }
+      if(P.spinGoal==null || P.spinDir!==dI || (cur>P.spinGoal+0.25 && ((Math.floor(cur/Math.PI+0.05)+1)*Math.PI-cur)/tl<=7.5)){ let k=Math.floor(cur/Math.PI+0.05)+1, n=0; while(n++<12 && ((k+1)*Math.PI-cur)/tl<=7.0) k++; P.spinGoal=k*Math.PI; P.spinDir=dI; }
+      sT=dI*clamp((P.spinGoal-cur)/Math.max(0.1,tl*0.8-0.04),cur<P.spinGoal-0.05?5.2:-2.5,11)*Math.min(1,Math.abs(IN.x)/0.6); }
     else P.spinGoal=null;
-    P.spinRate+=(sT-P.spinRate)*Math.min(1,(ix?(P.spinGoal!=null?12:7):2.4)*dt); }
+    P.spinRate+=(sT-P.spinRate)*Math.min(1,(ix?(P.spinGoal!=null?8:6):2.2)*dt); }
   // flip pacing: holding forward/back aims for the next whole flip that fits in the air you have;
   // if there isn't room for one, it holds you level instead of over/under-rotating you into the snow
   let fT=-yIn*6.0;
   let fin=false;
   if(window.__flipFix!==false){
     const tl=Math.max(P.tLand,0.18), tf=Math.max(0.15,tl*0.85-0.05);
-    if(iy && P.airT>0.12 && P.tLand<5){
+    if(iy && P.airT>0.04 && P.tLand<5){
       const dir=-Math.sign(yIn), cur=dir*P.flip, next=(Math.floor(cur/TAU+0.02)+1)*TAU;
       const k=Math.floor(cur/TAU+0.02), mid=!P.flipHold && cur-k*TAU>0.6;
-      const capR=clamp(2.8+3.4*tl,4,8.5); if(P.flipN==null || P.flipDir!==dir || P.flipHold){ let n=Math.min(k+3,Math.floor((cur+0.5+5.2*Math.min(tl,3))/TAU)); if(n<=k && (next-cur-0.4)/tf<=capR) n=k+1; P.flipN=Math.max(n,mid?k+1:k); }
+      const capR=clamp(3.8+4.4*tl,5.4,11); if(P.flipN==null || P.flipDir!==dir || P.flipHold){ let n=Math.min(k+3,Math.floor((cur+0.5+5.2*Math.min(tl,3))/TAU)); if(n<=k) n=k+1; P.flipN=Math.max(n,mid?k+1:k); }
       while(P.flipN>k+1 && (P.flipN*TAU-cur-0.5)/tf>capR) P.flipN--;
       const go=P.flipN*TAU>cur+0.2, goal = go ? P.flipN*TAU : k*TAU+(k===0 && cur<1.5 ? 0.3 : 0);
-      P.flipHold=!go; P.flipGoal=goal; P.flipDir=dir; P.flipFinD=0;
-      fT=dir*(go ? clamp((goal-cur)/tf, 3.5, capR+1.5) : clamp((goal-cur)/tf, -3, 6));
-    } else { P.flipGoal=null; P.flipN=null; if(iy) fT=-yIn*2.5;
+      P.flipHold=!go; P.flipGoal=goal; P.flipDir=dir; P.flipFinD=0; if(go && dir*P.flipRate<5) P.flipRate=dir*5;
+      fT=dir*(go ? clamp((goal-cur)/tf, 5, capR+1.5) : clamp((goal-cur)/tf, -3, 6));
+    } else { P.flipGoal=null; P.flipN=null; if(iy) fT=-yIn*(P.airT<0.2?6.5:2.5);
       if(!iy && P.airT>0.12 && P.tLand<5 && (P.flipFinD || Math.abs(P.flipRate)>1.5)){ const d=P.flipFinD||Math.sign(P.flipRate), cur=d*P.flip, goal=Math.ceil((cur-0.6)/TAU)*TAU;
-        if(goal-cur>0.05){ fT=d*clamp((goal-cur)/tf,3.5,8.5); P.flipFinD=d; fin=true; } else { fT=d*clamp((goal-cur)/0.15,-4,4); P.flipFinD=d; fin=true; } } }
+        if(goal-cur>0.05){ fT=d*clamp((goal-cur)/tf,5,11); P.flipFinD=d; fin=true; } else { fT=d*clamp((goal-cur)/0.15,-4,4); P.flipFinD=d; fin=true; } } }
   } else {
   if(iy && P.airT>0.12 && P.tLand<5){
     const dir=-Math.sign(yIn), cur=dir*P.flip, tl=Math.max(P.tLand,0.18);
@@ -3241,7 +3242,8 @@ function airStep(dt){
       P.flipGoal=(next-cur)/tl<=10.5 ? next : Math.round(cur/TAU)*TAU; P.flipDir=dir; }
     fT = dir*clamp((P.flipGoal-cur)/tl, P.flipGoal>cur+0.2?5:-3, 10.5);
   } else P.flipGoal=null; }
-  P.flipRate+=(fT-P.flipRate)*Math.min(1,(iy||fin?6.5:2.5)*dt);
+  if(iy && P.airT<=0.04 && -Math.sign(yIn)*P.flipRate<4) P.flipRate=-Math.sign(yIn)*4;
+  P.flipRate+=(fT-P.flipRate)*Math.min(1,(iy||fin?14:2.5)*dt);
   if(P.airT>0.04){
     let tL;
     if(window.__flipFix!==false){ const ds=0.05; let prev=P.y-physH(P.x,P.z); tL=prev<=0?0:4;
@@ -3252,17 +3254,18 @@ function airStep(dt){
     P.tLand = P.tLand>=8 ? tL : P.tLand+(tL-P.tLand)*Math.min(1,dt*10); P.eS=eS; P.eF=eF; const tLr=tL;
     if(tLr<0.25 && P.errAt==null) P.errAt=Math.abs(eS)+Math.abs(eF);
     // light touch: only in the last ~0.3 s, only when you let go of the stick, and only for small misses
-    if(ASSIST && tL<0.75 && Math.abs(eF)<2.0){
+    if(ASSIST && tL<0.75 && Math.abs(eF)<0.9){
       const late=tL<0.2, k=Math.min(1,dt*(late?11:6)), tt=Math.max(tL,0.12);
       if(!ix || tL<0.12) P.spinRate+=(clamp(eS/tt,-8.5,8.5)-P.spinRate)*k;
       if((!iy && !P.flipFinD) || tL<0.12) P.flipRate+=(clamp(eF/tt,-6.5,6.5)-P.flipRate)*k;
     }
   }
-  { const a=Math.min(1,dt*7); P.spinRateV=(P.spinRateV||0)+(P.spinRate-(P.spinRateV||0))*a; P.flipRateV=(P.flipRateV||0)+(P.flipRate-(P.flipRateV||0))*a; }
+  { const a=Math.min(1,dt*6); P.spinRateV=(P.spinRateV||0)+(P.spinRate-(P.spinRateV||0))*a; P.flipRateV=(P.flipRateV||0)+(P.flipRate-(P.flipRateV||0))*Math.min(1,dt*12); }
   P.spin+=P.spinRate*dt; P.flip+=P.flipRate*dt; P.spinMax=Math.max(P.spinMax||0,Math.abs(P.spin));
   if(IN.grab){ if(!P.grabName||(IN.grabWant&&IN.grabWant!==P.grabName&&P.grab<0.2)) P.grabName=IN.grabWant||'Crossed Japan'; P.grab=Math.min(1,P.grab+dt*4.2*(1.15-P.grab)); if(P.grab>0.7) P.grabT+=dt; }
   else P.grab=Math.max(0,P.grab-dt*4.5*(0.25+P.grab));
-  const d=Math.exp(-0.05*dt); P.vx*=d; P.vz*=d; P.vy-=G*dt;
+  pxGrabTrack(dt);
+  { const hs=Math.hypot(P.vx,P.vz); if(hs>2 && hs<42){ const a=1+3.2*dt/hs; P.vx*=a; P.vz*=a; } } P.vy-=G*dt;
   P.x+=P.vx*dt; P.z+=P.vz*dt; P.y+=P.vy*dt; bounds();
   const h=Math.floor(Math.abs(P.spin)/Math.PI+0.2), f=Math.floor(Math.abs(P.flip)/TAU+0.25), key=h*10+f;
   if(key!==P.liveKey){ P.liveKey=key; if(key>0){ setLive(h,f,Math.sign(P.flip)); sfxTick(h+f*2); } }
@@ -3283,6 +3286,7 @@ function crashStep(dt){
   if(P.crash<=0) respawn();
 }
 function step(dt){
+  pxStep(dt);
   if(P.crash<=0){ P.preSp=Math.hypot(P.vx,P.vz); P.preV=[P.vx,P.vy,P.vz]; }
   if(P.ghost>0) P.ghost-=dt;
   if(P.railLock>0) P.railLock-=dt;
@@ -3298,6 +3302,7 @@ const camLook=new THREE.Vector3();
 const camDir=new THREE.Vector3(0,0,-1);
 const tmpV=new THREE.Vector3();
 function updateRider(dt,now){
+  pxVis();
   updateRing();
   const sp=Math.hypot(P.vx,P.vz);
   const lift = P.crash>0 ? 0.3 : P.grind ? 0.72 : P.air ? 0.7 : 0.62; // skis sit on the snow (their groove trails behind them); any lower and they vanish under it
@@ -3326,7 +3331,7 @@ function updateRider(dt,now){
     o.rotation.x=P.vtilt*cs+P.visFlip;
     o.rotation.z=P.lean*cs+P.vtilt*sn; }
   }
-  { const w=7.5; P.sqV=(P.sqV||0)+(-w*w*P.squash-2*0.8*w*(P.sqV||0))*dt; P.squash=Math.max(-0.1,Math.min(1,P.squash+P.sqV*dt)); }
+  { const w=6.5; P.sqV=(P.sqV||0)+(-w*w*P.squash-2*1.0*w*(P.sqV||0))*dt; P.squash=Math.max(-0.1,Math.min(1,P.squash+P.sqV*dt)); }
   animateRig(dt,now);
   // keep the skis on top of the snow: tilt and lean on a slope push the boots below the surface, so measure where they
   // actually ended up and lift the rider by however much the lower ski is buried (smoothed so it never pops)
@@ -3430,9 +3435,10 @@ function updateCamera(dt,now){
   if(shake>0){ const s=0; camera.position.x+=rand(-s,s); camera.position.y+=rand(-s,s); shake=Math.max(0,shake-dt*2.2); }
   { const kmh=Math.hypot(P.vx,P.vz)*3.6, sk=(state==='play' && !P.air && !reduceMotion) ? clamp((kmh-25)/90,0,1) : 0;
     if(false){ const a=0; camera.position.x+=(Math.sin(now*0.061)+Math.sin(now*0.137)*0.6)*a; camera.position.y+=(Math.sin(now*0.079)+Math.sin(now*0.163)*0.6)*a; } }
+  pxCam(dt,now);
   const pk=P.pushT>0 ? Math.sin(Math.PI*clamp((1-P.pushT/PUSH_T-0.22)/0.5,0,1))*4 : 0;
   const spf=state==='play' && !reduceMotion ? clamp((Math.hypot(P.vx,P.vz)-6)/28,0,1) : 0;
-  const fov=70+FOVX+pk+spf*(0.6+0.4*spf)*20;
+  const fov=70+FOVX+pk+spf*(0.6+0.4*spf)*20+pxFov();
   if(Math.abs(camera.fov-fov)>0.05){ camera.fov+=(fov-camera.fov)*Math.min(1,4*dt); camera.updateProjectionMatrix(); }
 }
 const STRK=(()=>{ const N=36, pos=new Float32Array(N*6), seed=[];
@@ -5230,6 +5236,14 @@ const STYLES = [
   { name: 'Inferno', p: 13, base: '#1a0606', c2: '#ff1e00', shift: 0.25, pants: 1, cost: 1800, d: 'Living flames up your jacket and legs that burn through every colour.' },
   { name: 'Nebula', p: 14, base: '#140a35', c2: '#ff2fb4', shift: 0.4, head: 1, cost: 2000, d: 'A drifting galaxy, stars and all, shifting colour head to toe.' },
   { name: 'Storm', p: 17, base: '#0a0f1f', c2: '#ff3df2', shift: 0.7, cost: 2200, d: 'Flickering lightning bolts in shifting neon.' },
+  // Dec 2026 drop (added at the end so saved style numbers stay the same)
+  { name: 'Polka', p: 19, c2: '#f4f4f4', base: '#15171d' }, { name: 'Starry', p: 20, c2: '#ffe27a', base: '#161b33' },
+  { name: 'Woodland', p: 21, c2: '#5a4a2f', base: '#3f4f2e', pants: 1 }, { name: 'Sunset', p: 22, c2: '#ff5a3c', base: '#4a2378' },
+  { name: 'Drip', p: 23, c2: 'acc' }, { name: 'Argyle', p: 25, c2: 'acc', pants: 1 },
+  { name: 'Cosmic Dots', p: 19, base: '#120b2e', c2: '#35f0ff', shift: 0.7, cost: 1100, d: 'Polka dots that drift through every colour.' },
+  { name: 'Molten Drip', p: 23, base: '#101014', c2: '#ff3d00', shift: 0.45, cost: 1300, d: 'Paint dripping off your shoulders, slowly changing colour.' },
+  { name: 'Synthwave', p: 22, base: '#2a0a5e', c2: '#ff2bd6', shift: 0.3, pants: 1, cost: 1500, d: 'A retro sunset fading up your whole fit. Jacket and pants.' },
+  { name: 'Glitch', p: 24, base: '#0d0f14', c2: '#00ffd0', shift: 0.5, pants: 1, cost: 1700, d: 'Broken-screen bars that flicker and jump as you ride.' },
 ];
 const TRAILS_NEW = [
   { name: 'Toxic', cost: 900, pal: [[0.45, 1, 0.2], [0.78, 1, 0.1], [0.2, 0.9, 0.35]], d: 'Radioactive green smoke. Paints your tracks green.' },
@@ -5273,6 +5287,13 @@ function styleCss(it) {
     case 16: return 'conic-gradient(' + b + ' 25%,' + a + ' 0 50%,#0004 0 75%,' + a + ' 0) 0 0/10px 10px';
     case 17: return 'linear-gradient(115deg,transparent 40%,' + b + ' 41% 46%,transparent 47%),linear-gradient(65deg,transparent 52%,' + b + ' 53% 57%,transparent 58%),' + a;
     case 18: return 'linear-gradient(90deg,' + a + ' 0 36%,' + b + ' 36% 44%,' + a + ' 44% 56%,' + b + ' 56% 64%,' + a + ' 64%)';
+    case 19: return 'radial-gradient(circle,' + b + ' 0 30%,transparent 32%) 0 0/16px 16px,radial-gradient(circle,' + b + ' 0 30%,transparent 32%) 8px 8px/16px 16px,' + a;
+    case 20: return 'radial-gradient(circle at 25% 30%,' + b + ' 0 2px,transparent 3px),radial-gradient(circle at 70% 20%,' + b + ' 0 1.5px,transparent 2.5px),radial-gradient(circle at 55% 65%,' + b + ' 0 2.5px,transparent 3.5px),radial-gradient(circle at 20% 80%,' + b + ' 0 1.5px,transparent 2.5px),radial-gradient(circle at 85% 75%,' + b + ' 0 2px,transparent 3px),' + a;
+    case 21: return 'radial-gradient(ellipse at 25% 30%,' + b + ' 0 20%,transparent 22%),radial-gradient(ellipse at 70% 60%,#0008 0 18%,transparent 20%),radial-gradient(ellipse at 60% 15%,#9c8c62 0 12%,transparent 14%),radial-gradient(ellipse at 20% 80%,' + b + ' 0 15%,transparent 17%),' + a;
+    case 22: return 'linear-gradient(0deg,' + a + ',' + b + ' 50%,#ffd24d)';
+    case 23: return 'radial-gradient(ellipse 9px 30px at 22% 0,' + b + ' 98%,transparent),radial-gradient(ellipse 9px 46px at 50% 0,' + b + ' 98%,transparent),radial-gradient(ellipse 9px 22px at 78% 0,' + b + ' 98%,transparent),linear-gradient(180deg,' + b + ' 0 14%,transparent 14%),' + a;
+    case 24: return 'repeating-linear-gradient(0deg,transparent 0 5px,' + b + ' 5px 7px,transparent 7px 13px,#ff3390 13px 14px),' + a;
+    case 25: return 'repeating-linear-gradient(45deg,transparent 0 10px,#fff6 10px 11px),repeating-linear-gradient(-45deg,transparent 0 10px,#fff6 10px 11px),conic-gradient(from 45deg,' + b + ' 25%,' + a + ' 0 50%,' + b + ' 0 75%,' + a + ' 0) 0 0/22px 22px';
     default: return it.shift ? 'linear-gradient(135deg,#ff4d4d,#ffd84d,#5dff6a,#4dc3ff,#b04dff)' : 'linear-gradient(135deg,#3a4150,#262b36)';
   }
 }
@@ -5290,7 +5311,8 @@ function trTint() {
 // ===== Locker (our own take on a game locker): slot cards -> pick a slot -> Skins / Style grid, rarity cards, info panel =====
 const SKIN_COLS = [['Snow', 0xf1f4f7], ['Ash', 0xbfc3c9], ['Graphite', 0x4b4e55], ['Black', 0x141518], ['Midnight', 0x1f2a42], ['Denim', 0x3d5a80], ['Cobalt', 0x3d8fd6],
   ['Glacier', 0x8ec5e8], ['Teal', 0x2f6f73], ['Pine', 0x2f4a3a], ['Olive', 0x4d5236], ['Sage', 0x8f9a80], ['Lime', 0xb6e61e], ['Sand', 0xd9d3c4], ['Tan', 0xbf9a62],
-  ['Cocoa', 0x5a4636], ['Mustard', 0xc79a2e], ['Blaze', 0xe8601c], ['Red', 0xd4282c], ['Wine', 0x6e2230], ['Bubblegum', 0xe6a1b8], ['Lilac', 0x9d93c4]];
+  ['Cocoa', 0x5a4636], ['Mustard', 0xc79a2e], ['Blaze', 0xe8601c], ['Red', 0xd4282c], ['Wine', 0x6e2230], ['Bubblegum', 0xe6a1b8], ['Lilac', 0x9d93c4],
+  ['Cream', 0xf2e6c9], ['Coral', 0xf0705a], ['Mint', 0x9fe0c0], ['Sky', 0x6fb7ff], ['Royal', 0x2b3fd6], ['Plum', 0x5b2d6e], ['Forest', 0x1f4d2e], ['Rust', 0xa8481f], ['Hot pink', 0xff3d9a], ['Volt', 0xd7ff3a]];
 const LENS_NAMED = [['Clear', 0xe6edf6], ['Ice', 0xbfe6ff], ['Cyan', 0x7fefff], ['Lemon', 0xe6ff9a], ['Gold', 0xffd28a], ['Amber', 0xff9a5c], ['Rose', 0xf4b6c2], ['Violet', 0xc8a0ff], ['Smoke', 0x8a8f99], ['Mirror black', 0x1a1c22]];
 const LKV = { slot: null, tab: 'skins', focus: null };
 const lkHex = (c) => '#' + (c >>> 0).toString(16).padStart(6, '0');
@@ -6925,6 +6947,196 @@ function admRender() {
   '.admMsg{margin-top:10px;font:600 14px system-ui,sans-serif;color:var(--acc,#ffd21f)}';
   document.head.appendChild(st); }
 
+/* ===== Polish pass (Dec 2026): butters, grab combos, perfect pop, tree lines, linked turns, carve rebound,
+   camera bank / landing dip, rider rim light, snow sparkle.
+   Loader file: on the live build this runs BEFORE the game's own consts exist, so nothing here touches game
+   state at load. Everything runs from hooks the patches add (pxStep, pxCam, pxVis, ...).
+   Switches for A/B in the console: window.__pxCam=false, __pxRim=false, __pxSpark=false, __pxMove=false. */
+const PX = { clock: 0, popAt: -9, offK: 0, bank: 0, dip: 0, dipV: 0, fov: 0, cv: 0, cvS: 0, links: 0, linkT: 0, nm: 0, nmT: 0, seen: null,
+  bArm: false, bH: 0, bCd: 0, bN: 0, bT: 0, visT: 0, rimU: null, spU: null, v: null };
+
+/* ---------- tricks ---------- */
+// every grab you actually held this air, in order (so Mute into Japan scores as a combo)
+function pxGrabTrack(dt) {
+  if (IN.grab && IN.grabWant && P.grabName && IN.grabWant !== P.grabName && P.grab >= 0.2) P.grab = Math.max(0, P.grab - dt * 9);   // pressing a different grab key lets go fast so you can swap mid-air
+  if (P.grab > 0.7 && P.grabName) { const gl = P.gl || (P.gl = []); let e = gl[gl.length - 1]; if (!e || e[0] !== P.grabName) { e = [P.grabName, 0]; gl.push(e); } e[1] += dt; }
+}
+function pxGrabName() {
+  const out = []; for (const e of (P.gl || [])) if (e[1] > 0.14 && !out.includes(e[0])) out.push(e[0]);
+  if (out.length < 2) return { n: P.grabName || out[0] || 'Mute', b: 0 };
+  const l = out.slice(0, 3); return { n: l.join(' to '), b: 220 * (l.length - 1) };
+}
+function pxTakeoff() {
+  P.gl = null; if (PX.clock - PX.popAt > 0.05) P.perfPop = 0;
+  const sp = Math.hypot(P.vx, P.vz) || 1; PX.offK = kickerH(P.x - P.vx / sp * 0.7, P.z - P.vz / sp * 0.7) > 0.25 ? 1 : 0;
+  pxButterEnd(); pxLinkEnd();
+}
+// pop right at the lip of a kicker: a bit more air, a POP tag and a small bonus on whatever you land
+function pxPop() {
+  PX.popAt = PX.clock; const sp = Math.hypot(P.vx, P.vz); if (sp < 6) return;
+  const ux = P.vx / sp, uz = P.vz / sp; let ok = false;
+  if (P.air) ok = P.airT < 0.1 && PX.offK;
+  else { const kh = kickerH(P.x, P.z); if (kh > 0.25) ok = kickerH(P.x + ux * sp * 0.15, P.z + uz * sp * 0.15) < kh * 0.6; }
+  if (!ok) return;
+  P.perfPop = 1; P.vy += 0.9; PX.fov += 2.5;
+  for (let i = 0; i < 26; i++) { const a = i / 26 * TAU, r = rand(2.2, 3.6); emit(P.x, P.y + 0.1, P.z, Math.cos(a) * r + P.vx * 0.5, rand(0.6, 1.8), Math.sin(a) * r + P.vz * 0.5, rand(0.4, 0.8), rand(0.5, 0.9)); }
+}
+function pxLand(tr, airT, sketchy) {
+  const vn = Math.max(0, P.lastVn || 0);
+  PX.dipV += Math.min(1.1, 0.2 + vn * 0.06 + airT * 0.1); PX.fov += Math.min(1.2, vn * 0.05);   // soft: a small settle, no punch
+  if (tr && P.perfPop && !sketchy) { tr.pts = Math.round(tr.pts * 1.15); tr.pop = true; }
+  P.perfPop = 0; P.gl = null;
+}
+// butters: hold a grab on the snow (the press) and tap left or right to swing a 180 on your tips; keep holding for 360, 540...
+function pxButterEnd() {
+  if (PX.bN > 0) { const n = PX.bN; PX.bN = 0; try { addTrick({ name: 'Butter ' + n * 180, pts: 140 * n + 70 * (n - 1) * n, perfect: false }); } catch (e) {} }
+  PX.bArm = false; PX.bH = 0;
+}
+function pxButter(dt) {
+  if (PX.bCd > 0) PX.bCd -= dt;
+  const pressing = !P.air && !P.grind && P.crash <= 0 && (P.pressT || 0) > 0.1 && !BOARD;
+  if (!pressing) { if (PX.bN > 0 || PX.bArm) pxButterEnd(); return; }
+  const ax = Math.abs(IN.x);
+  if (ax < 0.3) { PX.bArm = true; PX.bH = 0; if (PX.bN > 0 && (PX.bT += dt) > 0.7) pxButterEnd(), PX.bArm = true; return; }
+  if (ax > 0.6 && PX.bArm) { PX.bH += dt; PX.bT = 0;
+    if (PX.bH > 0.07 && PX.bCd <= 0) { const d = -Math.sign(IN.x);   // same way round as an air spin on that key
+      P.stance = mod(P.stance + Math.PI, TAU); if (P.stance > TAU - 0.01) P.stance = 0;
+      P.visYaw = (P.visYaw || 0) - d * Math.PI; P.visYawV = (P.visYawV || 0) * 0.3 + d * 3.2; P.swSide = d;
+      PX.bCd = 0.62; PX.bN++; P.sqV = Math.max(P.sqV || 0, 1.4);
+      hudEls.liveDeg.textContent = String(PX.bN * 180); setText('liveSub', 'BUTTER'); hudEls.live.classList.add('on'); restart(hudEls.liveDeg, 'bump');
+      const sp = Math.hypot(P.vx, P.vz); for (let i = 0; i < 18; i++) { const a = Math.random() * TAU; emit(P.x + Math.cos(a) * 0.5, P.y + 0.08, P.z + Math.sin(a) * 0.5, Math.cos(a) * rand(1.5, 4) + P.vx * 0.6, rand(0.8, 2.2), Math.sin(a) * rand(1.5, 4) + P.vz * 0.6, rand(0.4, 0.9), rand(0.5, 1)); }
+    } }
+}
+function pxTurnK() { return PX.bN > 0 || (PX.bArm && (P.pressT || 0) > 0.1 && PX.bH > 0) ? 0.25 : 1; }   // a butter swings you round, it doesn't carve you off your line
+
+// tree lines: thread close past the trunks at speed
+function pxTrees(dt) {
+  if (!PX.seen) PX.seen = new WeakSet();
+  const sp = Math.hypot(P.vx, P.vz);
+  if (sp > 9 && P.crash <= 0 && !(P.ghost > 0)) for (let i = 0; i < objs.length; i++) { const o = objs[i];
+    if (o.type !== 'tree' || Math.abs(o.z - P.z) > 2.6 || PX.seen.has(o)) continue;
+    const d = Math.hypot(P.x - o.x, P.z - o.z) - (o.r + 0.35);
+    if (d < 1.05 && d > 0 && P.y - o.y < o.h * 0.5) { PX.seen.add(o); PX.nm++; PX.nmT = 2.4; if (combo.mult > 0) combo.t = Math.max(combo.t, 2.4);
+      burst(o.x, P.y + 1.2, o.z, 26, 0.6); } }
+  if (PX.nm > 0 && (PX.nmT -= dt) <= 0) { const n = PX.nm; PX.nm = 0; if (P.crash <= 0) try { addTrick({ name: n > 1 ? 'Tree line ×' + n : 'Close call', pts: 70 * n + 35 * n * (n - 1), perfect: false }); } catch (e) {} }
+}
+/* ---------- movement ---------- */
+function pxLinkEnd() { const n = PX.links; PX.links = 0; PX.linkT = 0; if (n >= 4 && P.crash <= 0) try { addTrick({ name: 'Linked turns ×' + n, pts: 30 * n + 6 * n * n, perfect: false }); } catch (e) {} }
+// carve rebound: load up a hard turn, then let it go or roll onto the other edge and the skis spring you forward out of it
+function pxCarve(dt) {
+  if (P.air || P.grind || P.crash > 0) { PX.cv = 0; return; }
+  const sp = Math.hypot(P.vx, P.vz), tS = Math.sign(P.turn), hard = Math.abs(P.turn) > 0.6 && sp > 8 && !(P.hk > 0.1) && !((P.hkB || 0) > 0.2) && !((P.pressT || 0) > 0);
+  if (hard && (PX.cv <= 0 || tS === PX.cvS)) { PX.cv = Math.min(1, PX.cv + dt * 1.25); PX.cvS = tS; }
+  else if (PX.cv > 0) {
+    const flipped = Math.sign(IN.x) === -PX.cvS && Math.abs(IN.x) > 0.3, let_go = Math.abs(IN.x) < 0.25;
+    if ((flipped || let_go) && PX.cv > 0.3 && window.__pxMove !== false) {
+      const k = PX.cv, add = k * 1.25 * Math.max(0, 1 - sp / 36), fx = Math.sin(P.heading), fz = -Math.cos(P.heading);
+      P.vx += fx * add; P.vz += fz * add; PX.fov += 1.2 * k; P.sqV = Math.max(P.sqV || 0, 0.9 * k);
+      const lx = -fz, lz = fx, side = PX.cvS;   // a last puff off the old outside edge
+      for (let i = 0; i < 10 * k; i++) emit(P.x - fx * 0.5 - lx * side * 0.3, P.y + 0.08, P.z - fz * 0.5 - lz * side * 0.3, P.vx * 0.5 - lx * side * rand(1.5, 4), rand(1, 2.6), P.vz * 0.5 - lz * side * rand(1.5, 4), rand(0.5, 1.1), rand(0.6, 1.1));
+      if (flipped) { PX.links++; PX.linkT = 1.5; if (combo.mult > 0) combo.t = Math.max(combo.t, 1.6); } else if (PX.links) PX.linkT = Math.min(PX.linkT, 0.9);
+      PX.cv = 0;
+    } else PX.cv = Math.max(0, PX.cv - dt * 2.5);
+  }
+  if (PX.links > 0 && PX.cv <= 0 && (PX.linkT -= dt) <= 0) pxLinkEnd();
+}
+function pxStep(dt) {
+  PX.clock += dt;
+  if (typeof state !== 'undefined' && state !== 'play') return;
+  if (P.crash > 0) { PX.nm = 0; PX.links = 0; PX.bN = 0; PX.cv = 0; return; }
+  pxButter(dt); pxCarve(dt); pxTrees(dt);
+}
+
+/* ---------- camera ---------- */
+function pxFov() { return PX.fov; }
+function pxCam(dt, now) {
+  PX.fov *= Math.exp(-5 * dt);
+  { const w = 7; PX.dipV += (-w * w * PX.dip - 2 * 1.0 * w * PX.dipV) * dt; PX.dip += PX.dipV * dt; }   // critically damped: sinks and comes back, no bounce
+  // shoulder camera (user, Dec 7): sit a little low and to the left of the rider, and drop back a bit in the air
+  const ok = !CAM.fp && state === 'play';
+  PX.airK = PX.airK || 0;
+  const airW = ok && P.air && P.airT > 0.15 && P.crash <= 0 ? 1 : 0;
+  PX.airK += (airW - PX.airK) * Math.min(1, (airW ? 1.6 : 0.9) * dt);   // ease back in slowly after landing so it doesn't lurch forward
+  if (ok) {
+    const r = PX.sr || (PX.sr = new THREE.Vector3()), f = PX.sf || (PX.sf = new THREE.Vector3()), lk = PX.sl || (PX.sl = new THREE.Vector3());
+    r.set(1, 0, 0).applyQuaternion(camera.quaternion); r.y = 0; r.normalize();
+    f.set(0, 0, -1).applyQuaternion(camera.quaternion); f.y = 0; f.normalize();
+    camera.position.addScaledVector(r, -1.5);
+    camera.position.y -= 0.55;
+    camera.position.addScaledVector(f, -0.15 - 1.4 * PX.airK);   // Dec 7: zoomed in closer (user)
+    camera.position.y += 0.25 * PX.airK;
+    const fl0 = physH(camera.position.x, camera.position.z) + 0.3; if (camera.position.y < fl0) camera.position.y = fl0;
+    // look straight down the line (parallel to the normal view), not at the rider: they sit off to the right of frame
+    lk.copy(camLook).addScaledVector(r, -1.5); lk.y -= 0.55 - 0.25 * PX.airK; camera.lookAt(lk);
+  }
+  if (window.__pxCam === false || reduceMotion || CAM.fp || state !== 'play') { PX.bank = 0; PX.dip = 0; PX.dipV = 0; PX.fov = 0; return; }
+  const sp = Math.hypot(P.vx, P.vz);
+  const k = (!P.air && !P.grind && P.crash <= 0) ? P.turn * clamp((sp - 5) / 14, 0, 1) : P.air ? clamp((P.spinRateV || 0) / -9, -0.35, 0.35) : 0;
+  PX.bank += (k - PX.bank) * Math.min(1, (P.air ? 1.6 : 3) * dt);
+  const v = PX.v || (PX.v = new THREE.Vector3());
+  v.set(1, 0, 0).applyQuaternion(camera.quaternion);
+  camera.position.addScaledVector(v, -PX.bank * 0.5);          // swing a little to the outside of the carve
+  camera.position.y -= clamp(PX.dip, -0.12, 0.3);                 // sink with the landing, spring back
+  const fl = physH(camera.position.x, camera.position.z) + 0.3; if (camera.position.y < fl) camera.position.y = fl;
+  camera.lookAt(PX.sl || camLook);
+  camera.rotateZ(-PX.bank * 0.06);                             // bank with the turn
+}
+
+/* ---------- look ---------- */
+// rim light: a thin edge of sky/sun light round every rider, so a dark fit never turns into a flat silhouette
+function pxRimWrap(m) {
+  if (!m || m.userData.pxRim || !(m.isMeshStandardMaterial)) return;
+  m.userData.pxRim = 1; const old = m.onBeforeCompile, oldKey = m.customProgramCacheKey;
+  m.onBeforeCompile = function (sh, r) {
+    if (old) old.call(this, sh, r);
+    sh.uniforms.uPxRim = PX.rimU;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uPxRim;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { float pxF = 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0); pxF = pxF*pxF*pxF;
+        totalEmissiveRadiance += uPxRim * pxF * (0.45 + 0.55*clamp(normal.y*0.5 + 0.5, 0.0, 1.0)); }`);
+  };
+  const tag = 'pxrim|' + (old ? old.toString() : '');
+  m.customProgramCacheKey = function () { return tag + (oldKey && oldKey !== THREE.Material.prototype.customProgramCacheKey ? oldKey.call(this) : ''); };
+  m.needsUpdate = true;
+}
+// snow sparkle: tiny glints that flick on and off as you move past them (sun or lamp light only, close to the camera)
+function pxSparkWrap(m) {
+  if (!m || m.userData.pxSpark) return; m.userData.pxSpark = 1; const old = m.onBeforeCompile;
+  m.onBeforeCompile = function (sh, r) {
+    if (old) old.call(this, sh, r);
+    sh.uniforms.uPxSpark = PX.spU;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPxW;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvPxW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPxW; uniform vec3 uPxSpark;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { vec3 pxD = cameraPosition - vPxW; float pxL = length(pxD); if (pxL < 46.0) { pxD /= pxL;
+          float pxS = 0.0; for (int i = 0; i < 2; i++) { float sc = i == 0 ? 34.0 : 15.0; vec3 q = floor(vPxW * sc);
+            float h = fract(sin(dot(q, vec3(127.1, 311.7, 74.7))) * 43758.5453), h2 = fract(h * 91.73);
+            float tw = fract(h2 + dot(pxD, vec3(3.1, 5.7, 4.3)) * (7.0 + 5.0*h2));
+            pxS += step(i == 0 ? 0.972 : 0.985, h) * smoothstep(0.86, 1.0, tw) * (1.0 - smoothstep(i == 0 ? 9.0 : 20.0, i == 0 ? 24.0 : 46.0, pxL)); }
+          totalEmissiveRadiance += uPxSpark * pxS; } }`);
+  };
+  m.customProgramCacheKey = function () { return 'pxspark'; };
+  m.needsUpdate = true;
+}
+function pxVis() {
+  if (!PX.rimU) { PX.rimU = { value: new THREE.Color(0, 0, 0) }; PX.spU = { value: new THREE.Color(0, 0, 0) }; PX.c1 = new THREE.Color(); }
+  // colours follow the light: warm at golden hour, cold and dim at night
+  try {
+    const sI = Math.min(1.4, sunLight.intensity), hI = Math.min(1.2, hemi.intensity);
+    PX.c1.copy(sunLight.color).multiplyScalar(0.3 * sI).add(PX.rimU.value.copy(hemi.color).multiplyScalar(0.34 * hI));
+    PX.rimU.value.copy(PX.c1).multiplyScalar(window.__pxRim === false ? 0 : 1);
+    const low = GFX.level === 'low', wet = WEATHER === 'blizzard' || WEATHER === 'fog' ? 0.25 : 1;
+    PX.spU.value.copy(sunLight.color).multiplyScalar(window.__pxSpark === false || low ? 0 : (0.9 * sI + 0.5 * Math.min(1, lamp.intensity)) * wet);
+  } catch (e) {}
+  const t = performance.now(); if (t - PX.visT < 1500) return; PX.visT = t;
+  try {
+    const scan = (root) => { if (root) root.traverse((o) => { if (o.isSkinnedMesh && o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(pxRimWrap); }); };
+    scan(scene); if (typeof LOBBY !== 'undefined' && LOBBY && LOBBY.scene) scan(LOBBY.scene);
+    pxSparkWrap(snowMat); pxSparkWrap(kickMat);
+  } catch (e) {}
+}
+
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
   '#3b5bdb', '#2f9bd6', '#5fd3c6', '#2f7a5a', '#5d7a3e', '#a7c957', '#e9d758', '#c8a27a', '#8a5a3c', '#5b3a2e'];
@@ -7051,6 +7263,20 @@ function patternMaterial(src) {
           float k = 1.-smoothstep(.02,.045,l), fk = .6 + .4*step(.5, fract(sin(floor(uTime*9.)*12.9898)*43758.5));
           c = mix(c1, uC2*(1.+fk*.3), k); patGlow = uC2*k*fk*.7; }
         else if (uPat == 18) { float s = uLegs > .5 ? step(abs(abs(p.x)-.19), .022) : step(abs(abs(p.x)-.045), .018); c = mix(c1, uC2, s); }
+        else if (uPat >= 19) { vec2 d = uLegs > .5 ? vec2(abs(p.x)-.114, p.z+.04) : vec2(p.x, p.z); float ang = atan(d.y, d.x)/6.2832;
+          float top = uLegs > .5 ? .98 : 1.56, y0 = uLegs > .5 ? .06 : .92, yn = clamp((p.y - y0)/(top - y0), 0., 1.);
+          if (uPat == 19) { vec2 uv = vec2(ang*(uLegs > .5 ? 7. : 14.), p.y*11.); uv.x += step(1., mod(floor(uv.y), 2.))*.5; c = length(fract(uv)-.5) < .27 ? uC2 : c1; }
+          else if (uPat == 20) { vec2 uv = vec2(ang*(uLegs > .5 ? 6. : 12.), p.y*9.), i = floor(uv); float r = ph(vec3(i, 3.)); vec2 f = fract(uv)-.5 - (vec2(ph(vec3(i, 9.)), ph(vec3(i, 5.)))-.5)*.4;
+            float st = step(.45, r)*(1.-smoothstep(.0, .012 + r*.014, abs(f.x)*abs(f.y) + dot(f, f)*.09)); float tw = .7 + .3*sin(uTime*2.5 + r*40.); c = mix(c1, uC2, st); patGlow = uC2*st*tw*.35; }
+          else if (uPat == 21) { float n = pf(p*5.2), n2 = pf(p*5.2 + 9.3), n3 = pf(p*7.1 + 3.7); c = n > .57 ? uC2 : (n2 > .58 ? c1*.28 : (n3 > .6 ? mix(c1, vec3(.62,.55,.38), .75) : c1)); }
+          else if (uPat == 22) { vec3 hi = vec3(1., .82, .3); float b = yn + (pf(p*6.)-.5)*.06; c = b < .5 ? mix(c1, uC2, smoothstep(.05, .5, b)) : mix(uC2, hi, smoothstep(.5, .95, b)); }
+          else if (uPat == 23) { float col = ang*(uLegs > .5 ? 6. : 11.), f = abs(fract(col)-.5)*2.; float len = .07 + .3*ph(vec3(floor(col), 1., 2.)); float e = top - .04 - len*(1.-f*f*f); c = p.y > e ? uC2 : c1;
+            float bl = length(vec2((fract(col)-.5)*.09, p.y - (e - .012))); if (f < .5 && bl < .016) c = uC2; }
+          else if (uPat == 24) { float r = floor(p.y*38.), h = ph(vec3(r, floor(uTime*2.5 + ph(vec3(r, 2., 5.))*3.), 0.)); float seg = step(.62, fract(ang*2.5 + h*7.))*step(.5, ph(vec3(r, 7., 1.)));
+            float ln = step(.93, fract(p.y*19. + uTime*.35)); c = mix(c1, uC2, seg); c = mix(c, vec3(1., .2, .55), ln*step(.5, h)*.8); patGlow = c*(seg*.5 + ln*.25); }
+          else if (uPat == 25) { vec2 uv = vec2(ang*(uLegs > .5 ? 5. : 10.), p.y*6.5); vec2 f = fract(uv)-.5; float dm = abs(f.x) + abs(f.y); float par = mod(floor(uv.x) + floor(uv.y), 2.);
+            c = dm < .5 ? (par < .5 ? c1 : uC2) : (par < .5 ? uC2 : c1)*.62 + c1*.2; vec2 g = fract(uv + .5)-.5; float lnA = min(abs(g.x + g.y), abs(g.x - g.y)); c = mix(c, vec3(.93), (1.-smoothstep(.012, .03, lnA))*.55); }
+        }
         if (uShift > 0.) { float ha = uTime*uShift + p.y*1.4; c = hrot(c, ha); patGlow = hrot(patGlow, ha); }
         if (uHasPrint == 1 && p.z > 0.05) { vec2 uv = (p.xy - uRect.xy) / (uRect.zw - uRect.xy);
           if (uv.x > 0. && uv.x < 1. && uv.y > 0. && uv.y < 1.) { vec4 t = texture2D(uPrint, vec2(uv.x, uv.y)); c = mix(c, t.rgb, t.a); } }
@@ -7362,14 +7588,14 @@ function hkUpdate() {
   const air = P.air && !(P.crash > 0), sp = Math.hypot(P.vx, P.vz), sq = Math.max(0, P.squash || 0);
   const landed = HK.wasAir && !P.air && !(P.crash > 0); HK.wasAir = P.air;
   const vn = Math.max(0, P.lastVn || 0);
-  if (landed) { HK.ex = Math.min(1.6, (HK.ex || 0) + 0.25 + vn * 0.05); HK.kick = Math.min(1.2, 0.3 + vn * 0.06); }
+  if (landed) { HK.ex = Math.min(0.8, (HK.ex || 0) + 0.12 + vn * 0.025); HK.kick = Math.min(1.2, 0.3 + vn * 0.06); }
   HK.ex = Math.max(0, (HK.ex || 0) - dt * 0.1 + (P.pushT > 0 ? dt * 0.12 : 0));
   // breathing: slow when cruising, quicker and deeper after a big landing or a lot of poling
   HK.br = (HK.br || 0) + dt * (1.6 + HK.ex * 1.8); const br = Math.sin(HK.br);
   HKP.spine += br * (0.012 + HK.ex * 0.02); HKP.look.y -= br * (0.007 + HK.ex * 0.01);
   // impact: chest folds over the knees, head lags a beat and bobs back (little overshoot)
-  HKP.spine += sq * 0.24; HKP.hipPitch += sq * 0.1;
-  HKP.look.y += spr('hl', sq * 0.42, 8.5, 0.42);
+  HKP.spine += sq * 0.17; HKP.hipPitch += sq * 0.08;
+  HKP.look.y += spr('hl', sq * 0.22, 8, 0.85);   // Dec 7: calmer landing, the head no longer nods and bounces
   // hips sway with the landing settle, weight drops onto the downhill/outside ski
   HKP.hipRoll += spr('hr', -(P.visYaw || 0) * 0.18, 7, 0.7);
   // spotting the landing: eyes drop to the snow in the last half second
@@ -7418,7 +7644,7 @@ function hkUpdate() {
     hkPt(hS[i], HKP.hands[s]);
     const h = HKP.hands[s];
     // hands drop with the impact and float a little in the air
-    h.y -= spr('hd' + s, sq * 0.07, 10, 0.5);
+    h.y -= spr('hd' + s, sq * 0.05, 9, 0.85);
     if (air) h.y += Math.sin(now * 1.9 + i * 2.1) * 0.012 * (1 - ge);
     pTgt.set(-pD[i].x, pD[i].y, -pD[i].z);
     const sk = grabSki[s];
@@ -7448,7 +7674,7 @@ function hkUpdate() {
         h.lerp(wide, ge * 0.85); pTgt.lerp(hv(sd * 0.55, -0.55, -0.6).normalize(), ge * 0.8); }
     }
     // pole swing: a springy follow (overshoots a hair, kicks on landing) instead of a rigid stick
-    if (landed) HK.pv[s].add(hv(0, -1, 0.6).multiplyScalar(HK.kick * 7));
+    if (landed) HK.pv[s].add(hv(0, -1, 0.6).multiplyScalar(HK.kick * 2.5));
     const pd = HK.pd[s], pv = HK.pv[s];
     pv.addScaledVector(_hp.subVectors(pTgt, pd), 150 * dt).multiplyScalar(Math.exp(-14 * dt));
     pd.addScaledVector(pv, dt).normalize();
@@ -7562,7 +7788,7 @@ function hkInit(g) {
     if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
   });
   let tries = 0;
-  const load = () => new THREE.GLTFLoader().load('rider.glb?v=8b1c9df8', (g) => { try { hkInit(g); } catch (e) { console.warn('[rider] init failed', e); HK.failed = true; tag.textContent = 'Pow rider failed: ' + e.message; } },
+  const load = () => new THREE.GLTFLoader().load('rider.glb?v=3dc93b5b', (g) => { try { hkInit(g); } catch (e) { console.warn('[rider] init failed', e); HK.failed = true; tag.textContent = 'Pow rider failed: ' + e.message; } },
     undefined, (e) => { console.warn('[rider] load failed', e); if (++tries < 6) setTimeout(load, 2000 * tries); else { HK.failed = true; tag.textContent = 'Pow rider failed to load'; } });
   load();
 })();
