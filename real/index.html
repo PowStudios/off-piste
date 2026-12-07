@@ -2537,7 +2537,7 @@ const NF = isTouch?900:1800;
 /* Graphics levels. Auto picks by device (Chromebooks and 4-core machines start on Low/Medium) and steps down
    by itself if the frame rate stays under ~40 fps. */
 const GFX_LEVELS={
-  low:   {name:'Low',    ratio:1,  shadows:false, map:512,  soft:false, parts:0.4,  flakes:0.25, treeD:150},
+  low:   {name:'Low',    ratio:0.85,  shadows:false, map:512,  soft:false, parts:0.4,  flakes:0.25, treeD:150},
   medium:{name:'Medium', ratio:1,    shadows:true,  map:1024, soft:false, parts:0.75, flakes:0.6,  treeD:230},
   high:  {name:'High',   ratio:2,    shadows:true,  map:2048, soft:true,  parts:1,    flakes:1,    treeD:1e9}
 };
@@ -2551,7 +2551,7 @@ function autoLevel(){
 function applyGfx(level){
   const L2=GFX_LEVELS[level]; if(level!==GFX.level) GFX.scale=1; GFX.level=level; GFX.parts=L2.parts; GFX.flakes=L2.flakes; GFX.treeD=L2.treeD;
   const dpr=window.devicePixelRatio||1;
-  renderer.setPixelRatio(Math.max(Math.min(1,dpr)*0.9, GFX.scale*(level==='low' ? Math.min(1,dpr)*L2.ratio : Math.min(dpr, isTouch?Math.min(1.5,L2.ratio):L2.ratio))));
+  renderer.setPixelRatio(Math.max(Math.min(1,dpr)*(level==='low'?0.62:0.9), GFX.scale*(level==='low' ? Math.min(1,dpr)*L2.ratio : Math.min(dpr, isTouch?Math.min(1.5,L2.ratio):L2.ratio))));
   cullTrees();
   resize();
   sunLight.castShadow=L2.shadows;
@@ -2567,10 +2567,10 @@ function setGfxMode(mode){
 }
 // Auto mode watches the real frame rate while you ride and steps down a level if it stays low
 function gfxWatch(rdt){
-  if(GFX.mode!=='auto' || state!=='play' || (GFX.level==='low' && GFX.scale<=0.9)) return;
+  if(GFX.mode!=='auto' || state!=='play' || (GFX.level==='low' && GFX.scale<=0.75)) return;
   GFX.fpsAcc+=rdt; GFX.fpsN++; GFX.fpsT+=rdt;
   if(GFX.fpsT>=2.5){ const fps=GFX.fpsN/GFX.fpsAcc; GFX.fpsT=GFX.fpsN=GFX.fpsAcc=0;
-    if(fps<42){ if(GFX.level!=='low') applyGfx(GFX.level==='high'?'medium':'low'); else { GFX.scale=Math.max(0.9,GFX.scale-0.1); applyGfx('low'); GFX.parts=0.25; GFX.flakes=0.12; GFX.treeD=110; cullTrees(); } } }
+    if(fps<42){ if(GFX.level!=='low') applyGfx(GFX.level==='high'?'medium':'low'); else { GFX.scale=Math.max(0.75,GFX.scale-0.1); applyGfx('low'); GFX.parts=0.25; GFX.flakes=0.12; GFX.treeD=110; cullTrees(); } } }
 }
 const fPos=new Float32Array(NF*3), fSize=new Float32Array(NF), fAlpha=new Float32Array(NF);
 for(let i=0;i<NF;i++){ fPos[i*3]=rand(-35,35); fPos[i*3+1]=rand(-12,22); fPos[i*3+2]=rand(-35,35); fSize[i]=rand(0.05,0.13); fAlpha[i]=rand(0.4,0.9); }
@@ -5481,6 +5481,7 @@ function floodTick() {
   FLOOD.coneM.opacity = Math.min(1, (0.05 + dk * 0.22) * wx); FLOOD.poolM.opacity = 0.12 + dk * 0.55; FLOOD.haloM.opacity = 0.35 + dk * 0.65;
   const near = FLOOD.list.filter(f => f.top).sort((a, b) => Math.abs(a.top.z - P.z + 15) - Math.abs(b.top.z - P.z + 15));
   const loG = typeof GFX !== 'undefined' && GFX.level === 'low';
+  try { if (lamp.visible === loG) { lamp.visible = !loG; hutLamp.visible = !loG; } } catch (e) {}
   for (let i = 0; i < FLOOD.lights.length; i++) { const L = FLOOD.lights[i], f = near[i]; if (L.visible === loG) L.visible = !loG; L.intensity = f ? dk * dk * 2.2 : 0; if (f) L.position.copy(f.top); }
 }
 // ===== shared avalanche: everyone in the room on the same mountain rides from one avalanche (the one that started first) =====
@@ -7790,7 +7791,7 @@ function hkInit(g) {
     if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
   });
   let tries = 0;
-  const load = () => new THREE.GLTFLoader().load('rider.glb?v=3dc93b5b', (g) => { try { hkInit(g); } catch (e) { console.warn('[rider] init failed', e); HK.failed = true; tag.textContent = 'Pow rider failed: ' + e.message; } },
+  const load = () => new THREE.GLTFLoader().load('rider.glb?v=ef44183d', (g) => { try { hkInit(g); } catch (e) { console.warn('[rider] init failed', e); HK.failed = true; tag.textContent = 'Pow rider failed: ' + e.message; } },
     undefined, (e) => { console.warn('[rider] load failed', e); if (++tries < 6) setTimeout(load, 2000 * tries); else { HK.failed = true; tag.textContent = 'Pow rider failed to load'; } });
   load();
 })();
