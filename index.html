@@ -4896,7 +4896,7 @@ const SHOP={sel:null,q:[],qRun:false,timer:0,day:0};
 function shopDay(){ const d=new Date(); return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate(); }
 function shopRng(seed){ let a=seed>>>0; return ()=>{ a=(a+0x6D2B79F5)>>>0; let t=a; t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; }; }
 function shopAll(){ return [...OUTFITS,...SKI_COLS,...SHOP_EXTRA].filter(it=>it.cost); }
-function shopToday(){ const rnd=shopRng(shopDay()*7919+13), pool=shopAll().filter(it=>it.kind!=='outfit');
+function shopToday(){ const rnd=shopRng(shopDay()*7919+13), pool=shopAll().filter(it=>it.kind!=='outfit'&&!it.set);
   for(let i=pool.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]]; }
   const feat=pool.filter(it=>rarity(it)==='legendary'||rarity(it)==='epic').slice(0,2); const daily=pool.filter(it=>!feat.includes(it)).slice(0,10); return {feat,daily}; }
 function itemIdx(it){ return it.kind==='outfit'?OUTFITS.indexOf(it):it.kind==='skis'?SKI_COLS.indexOf(it):ACC_KINDS[it.kind].indexOf(it); }
@@ -4918,12 +4918,12 @@ function shopPump(){ if(SHOP.qRun) return; SHOP.qRun=true;
 function shopTile(it,big){ const b=document.createElement('button'), own=gearOk(it), worn=own&&isWorn(it);
   b.className='stile r-'+rarity(it)+(big?' big':'')+(own?' own':''); b.setAttribute('aria-label',it.name+', '+KIND_LABEL[it.kind]+', '+(own?'owned':fmt(it.cost)+' coins'));
   const art=document.createElement('div'); art.className='sArt'+(it.shift?' sShift':''); shopArt(art,it);
-  const meta=document.createElement('div'); meta.className='sMeta'; const n=document.createElement('b'); n.textContent=it.name; const k=document.createElement('small'); k.textContent=KIND_LABEL[it.kind];
+  const meta=document.createElement('div'); meta.className='sMeta'; const n=document.createElement('b'); n.textContent=it.name; const k=document.createElement('small'); k.textContent=it.set?'Full set':KIND_LABEL[it.kind];
   const pr=document.createElement('div'); pr.className='sPrice'; if(own) pr.textContent=worn?'Equipped':'Owned'; else { const c=document.createElement('i'); c.className='coin'; pr.append(c,document.createTextNode(fmt(it.cost))); }
   meta.append(n,k,pr); b.append(art,meta);
   if(own){ const bd=document.createElement('span'); bd.className='sBadge'; bd.textContent='✓ Owned'; b.appendChild(bd); }
   else if(SHOP_EXTRA.includes(it)){ const nw=document.createElement('span'); nw.className='sNew'; nw.textContent='New'; b.appendChild(nw); }
-  b.addEventListener('click',()=>shopDetail(it)); return b; }
+  if(it.set){ b.style.setProperty('--rb3','radial-gradient(120% 90% at 50% 32%,'+it.set.j+'80,transparent 72%),linear-gradient(180deg,#2c2f38,#14161c)'); } b.addEventListener('click',()=>shopDetail(it)); return b; }
 /* ---------- Buying coins with real money (Stripe Checkout through a small Cloudflare Worker that checks each payment) ---------- */
 const PAY_URL='https://off-piste-pay.rhlol.workers.dev';   // the Worker's address, e.g. https://off-piste-pay.NAME.workers.dev  (empty: the packs row stays hidden)
 const COIN_PACKS=[{id:'p1',coins:1000,price:'£0.99'},{id:'p2',coins:2800,price:'£2.49',tag:'+12%'},{id:'p3',coins:6000,price:'£4.99',tag:'+20%'},{id:'p4',coins:13500,price:'£9.99',tag:'Best value'}];
@@ -4955,7 +4955,7 @@ function renderShop(){ const box=$('shopBody'); if(!box) return; box.textContent
   const sec=(title,sub,items,cls,big)=>{ if(!items.length) return; const s=document.createElement('section'); s.className='shopSec'; const h=document.createElement('h2'); h.textContent=title;
     if(sub){ const sm=document.createElement('small'); sm.textContent=sub; h.appendChild(sm); } const g=document.createElement('div'); g.className='shopGrid'+(cls?' '+cls:'');
     items.forEach(it=>g.appendChild(shopTile(it,big))); s.append(h,g); box.appendChild(s); };
-  const T=shopToday(); sec('Daily shop','New items every day',T.feat.concat(T.daily),'feat'); { const fg=box.querySelector('.shopGrid.feat'); if(fg) [...fg.children].forEach((c,i)=>{ if(i<T.feat.length) c.classList.add('big'); }); }
+  const T=shopToday(); if(!document.getElementById('setCss')){ const st=document.createElement('style'); st.id='setCss'; st.textContent='#shop .shopGrid.sets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}#shop .shopGrid.sets .stile{aspect-ratio:4/3;height:auto;min-height:0}@media (max-width:760px){#shop .shopGrid.sets{grid-template-columns:repeat(2,minmax(0,1fr))}#shop .shopGrid.sets .stile{aspect-ratio:4/5}}'; document.head.appendChild(st); } sec('Sets','Full fits: puffer, baggy pants, lid and skis',STYLES.filter(s=>s.set),'sets'); sec('Daily shop','New items every day',T.feat.concat(T.daily),'feat'); { const fg=box.querySelector('.shopGrid.feat'); if(fg) [...fg.children].forEach((c,i)=>{ if(i<T.feat.length) c.classList.add('big'); }); }
   const byR=l=>[];   // Dec 8 (user): only the daily shop, no always-on sections
   sec('Coat styles','Colour shifting · every pattern is free in your Locker',byR(STYLES)); sec('Headwear','',byR(HATS)); sec('Air trails','Shows when you\'re in the air',byR(TRAILS)); sec('Name tags','Other riders see it',byR(TAGS));
   sec('Skis','',byR(SKI_COLS));
@@ -4965,7 +4965,7 @@ function shopClock(){ const el=$('shopTimer'); if(!el) return; const n=new Date(
   if(SHOP.day && shopDay()!==SHOP.day) renderShop(); }
 function shopDetail(it){ SHOP.sel=it; const m=$('shopModal'), card=m.querySelector('.smCard'); card.classList.remove('bought');
   const r=rarity(it); card.className='smCard r-'+r; shopArt($('smArt'),it,true); $('smArt').classList.toggle('sShift',!!it.shift);
-  $('smRar').textContent=r; $('smName').textContent=it.name; $('smKind').textContent=KIND_LABEL[it.kind];
+  $('smRar').textContent=r; $('smName').textContent=it.name; $('smKind').textContent=it.set?'Full set':KIND_LABEL[it.kind];
   $('smDesc').textContent=it.d || (it.kind==='outfit'?'A full fit: jacket, pants, helmet, goggles and gloves. Change any part later in Fit.':'Ski topsheet colour. Shows on your skis and in your tracks.');
   shopDetailBtns(); m.hidden=false; $('smBuy').focus({preventScroll:true}); card.scrollTop=0; }
 function shopDetailBtns(){ const it=SHOP.sel; if(!it) return; const own=gearOk(it), worn=own&&isWorn(it), b=$('smBuy'), pr=$('smPrice');
@@ -5490,6 +5490,15 @@ const STYLES = [
   { name: 'Molten Drip', p: 23, base: '#101014', c2: '#ff3d00', shift: 0.45, cost: 1300, d: 'Paint dripping off your shoulders, slowly changing colour.' },
   { name: 'Synthwave', p: 22, base: '#2a0a5e', c2: '#ff2bd6', shift: 0.3, pants: 1, cost: 1500, d: 'A retro sunset fading up your whole fit. Jacket and pants.' },
   { name: 'Glitch', p: 24, base: '#0d0f14', c2: '#00ffd0', shift: 0.5, pants: 1, cost: 1700, d: 'Broken-screen bars that flicker and jump as you ride.' },
+  // Dec 8 sets (shop "Sets" row): a full matching fit with one line-art print on jacket, pants, lid and skis
+  { name: 'Frostfern', p: 0, cost: 2000, set: { j: '#5f6d86', pa: '#6d7b93', h: '#56627a', t: '#2b3243', ink: '#e3e9f3', m: 'fern', sk: '#6d7b93' }, d: 'Slate blue puffer, baggy pants, lid and skis, all with a pale fern print.' },
+  { name: 'Peony', p: 0, cost: 2000, set: { j: '#f2a3c0', pa: '#f0b4c9', h: '#b8969f', t: '#7d4a5c', ink: '#fff4f8', m: 'blossom', sk: '#f0b4c9' }, d: 'Pink on pink with white blossom line art. Full set.' },
+  { name: 'Harvest', p: 0, cost: 2000, set: { j: '#9a7560', pa: '#7c6a5c', h: '#6b6058', t: '#3b302a', ink: '#eadcc4', m: 'wheat', sk: '#7c6a5c' }, d: 'Warm brown puffer and pants with a cream wheat print. Full set.' },
+  { name: 'Cinder Rose', p: 0, cost: 2000, set: { j: '#2a2b30', pa: '#38393f', h: '#232428', t: '#c8323a', ink: '#d8343d', m: 'rose', sk: '#38393f' }, d: 'Charcoal everything, red roses and red trim. Full set.' },
+  { name: 'Olive Branch', p: 0, cost: 1900, set: { j: '#a9b27e', pa: '#9ba171', h: '#7d8369', t: '#3f4433', ink: '#f0f2de', m: 'olive', sk: '#9ba171' }, d: 'Soft green fit with a pale olive branch print. Full set.' },
+  { name: 'Night Lily', p: 0, cost: 1900, set: { j: '#18191c', pa: '#25262a', h: '#1c1d20', t: '#3a3c42', ink: '#eeeee6', m: 'lily', sk: '#25262a' }, d: 'Blacked out with white lily line art. Full set.' },
+  { name: 'Snowbell', p: 0, cost: 1900, set: { j: '#e8e9eb', pa: '#f0f1f2', h: '#dcdee0', t: '#8d9399', ink: '#4e9c8e', m: 'snowdrop', sk: '#f0f1f2' }, d: 'All white with a teal snowdrop drawn on. Full set.' },
+  { name: 'Contour', p: 0, cost: 2000, set: { j: '#d6d8dc', pa: '#c6c9ce', h: '#bdc0c5', t: '#5b6068', ink: '#666b74', m: 'ridge', sk: '#c6c9ce' }, d: 'Light grey with hand-drawn mountain ridges. Full set.' },
 ];
 const TRAILS_NEW = [
   { name: 'Toxic', cost: 900, pal: [[0.45, 1, 0.2], [0.78, 1, 0.1], [0.2, 0.9, 0.35]], d: 'Radioactive green smoke. Paints your tracks green.' },
@@ -5514,6 +5523,7 @@ for (const it of [...COATS, ...STYLES, ...TRAILS_NEW]) it._ok = gearOk(it);
   GEAR.back = 0; if (refund) setTimeout(() => { coinSync(); $('chTxt').textContent = 'Back bling retired · +' + fmt(refund) + ' coins refunded'; restart($('chToast'), 'show'); }, 2500);
 })();
 function styleCss(it) {
+  if (it.set) return 'linear-gradient(135deg,' + it.set.j + ' 0 52%,' + it.set.pa + ' 52% 78%,' + it.set.ink + ' 78%)';
   const acc = '#ffd21f', a = it.base || '#3a4150', b = it.c2 === 'acc' || !it.c2 ? acc : it.c2;
   switch (it.p) {
     case 1: return 'radial-gradient(circle at 30% 30%,' + b + ' 0 22%,transparent 23%),radial-gradient(circle at 70% 65%,#0005 0 20%,transparent 21%),radial-gradient(circle at 75% 20%,' + b + ' 0 14%,transparent 15%),' + a;
@@ -10185,6 +10195,50 @@ function drawPrint(name) {
   const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; return t;
 }
 
+// ---------------------------------------------------------------- set prints: line-art botanicals (Dec 8 sets)
+const MOTIF_CV = {};
+function drawMotif(name, ink) {
+  const key = name + ink; if (MOTIF_CV[key]) return MOTIF_CV[key];
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 512; const g = cv.getContext('2d');
+  g.strokeStyle = ink; g.fillStyle = ink; g.lineWidth = 7; g.lineCap = 'round'; g.lineJoin = 'round';
+  const P = Math.PI, line = (pts) => { g.beginPath(); g.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.stroke(); };
+  // stem: quadratic from (x0,y0) to (x1,y1) bowing by b; returns point + angle at t
+  const stem = (x0, y0, x1, y1, b) => { const cx = (x0 + x1) / 2 + b, cy = (y0 + y1) / 2; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(cx, cy, x1, y1); g.stroke();
+    return (t) => { const u = 1 - t, x = u * u * x0 + 2 * u * t * cx + t * t * x1, y = u * u * y0 + 2 * u * t * cy + t * t * y1;
+      const dx = 2 * u * (cx - x0) + 2 * t * (x1 - cx), dy = 2 * u * (cy - y0) + 2 * t * (y1 - cy); return [x, y, Math.atan2(dy, dx)]; }; };
+  const leaf = (x, y, a, len, w, fill) => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(len * 0.45, -w, len, 0); g.quadraticCurveTo(len * 0.45, w, 0, 0);
+    if (fill) { g.globalAlpha = fill; g.fill(); g.globalAlpha = 1; } g.stroke(); g.lineWidth *= 0.55; line([len * 0.1, 0, len * 0.8, 0]); g.lineWidth /= 0.55; g.restore(); };
+  const petals = (x, y, n, r, pr, rot, fill) => { for (let i = 0; i < n; i++) { const a = rot + i * 2 * P / n; g.save(); g.translate(x + Math.cos(a) * r, y + Math.sin(a) * r); g.rotate(a);
+      g.beginPath(); g.ellipse(0, 0, pr, pr * 0.62, 0, 0, 2 * P); if (fill) { g.globalAlpha = fill; g.fill(); g.globalAlpha = 1; } g.stroke(); g.restore(); }
+    g.beginPath(); g.arc(x, y, r * 0.55, 0, 2 * P); g.fill(); };
+  const along = (f, n, t0, t1, fn) => { for (let i = 0; i < n; i++) { const t = t0 + (t1 - t0) * i / Math.max(1, n - 1), [x, y, a] = f(t); fn(x, y, a, i, t); } };
+  switch (name) {
+    case 'fern': { const f = stem(120, 500, 150, 40, 40); along(f, 14, 0.12, 0.95, (x, y, a, i, t) => { const s = 1 - t * 0.7; leaf(x, y, a + (i % 2 ? 1.1 : -1.1), 74 * s, 16 * s, 0.25); }); break; }
+    case 'blossom': { const f = stem(110, 500, 140, 110, -30); along(f, 5, 0.2, 0.8, (x, y, a, i) => leaf(x, y, a + (i % 2 ? 0.9 : -0.9), 58, 15, 0.3));
+      const [bx, by] = f(0.55); const g2 = stem(bx, by, 205, 190, 20); const [cx, cy] = f(0.38); stem(cx, cy, 50, 250, -10);
+      petals(140, 110, 5, 30, 26, 0.3, 0.35); petals(205, 190, 5, 22, 19, 0.9, 0.35); petals(50, 250, 5, 20, 17, 0.1, 0.35); break; }
+    case 'wheat': { const f = stem(128, 505, 128, 40, 22); along(f, 4, 0.15, 0.4, (x, y, a, i) => leaf(x, y, a + (i % 2 ? 0.5 : -0.5), 120, 13, 0.18));
+      along(f, 9, 0.55, 0.97, (x, y, a, i) => { for (const s of [-1, 1]) { g.save(); g.translate(x, y); g.rotate(a + s * 0.55); g.beginPath(); g.ellipse(18, 0, 18, 9, 0, 0, 2 * P); g.globalAlpha = 0.4; g.fill(); g.globalAlpha = 1; g.stroke(); line([34, 0, 60, 0]); g.restore(); } }); break; }
+    case 'rose': { const f = stem(128, 505, 128, 180, 28); along(f, 4, 0.2, 0.75, (x, y, a, i) => leaf(x, y, a + (i % 2 ? 1.0 : -1.0), 62, 22, 0.4));
+      g.save(); g.translate(128, 128); g.globalAlpha = 0.4; g.beginPath(); g.arc(0, 4, 56, 0, 2 * P); g.fill(); g.globalAlpha = 1;
+      for (let k = 3; k >= 0; k--) { const r = 12 + k * 14, n = 3 + k; for (let i = 0; i < n; i++) { const a = i * 2 * P / n + k * 0.7; g.beginPath(); g.arc(Math.cos(a) * k * 3, Math.sin(a) * k * 3 + 4, r, a - 0.9, a + 0.9); g.stroke(); } }
+      g.beginPath(); g.arc(0, 4, 7, 0, 1.6 * P); g.stroke(); g.restore(); break; }
+    case 'olive': { const f = stem(60, 500, 196, 50, 60); along(f, 11, 0.08, 0.97, (x, y, a, i) => leaf(x, y, a + (i % 2 ? 0.75 : -0.75), 70, 11, 0.55));
+      along(f, 3, 0.3, 0.7, (x, y, a, i) => { g.beginPath(); g.ellipse(x + (i % 2 ? 26 : -26), y + 10, 10, 13, a, 0, 2 * P); g.fill(); }); break; }
+    case 'lily': { const f = stem(128, 505, 118, 190, -24); along(f, 3, 0.15, 0.55, (x, y, a, i) => leaf(x, y, a + (i % 2 ? 0.35 : -0.35), 150, 18, 0.2));
+      g.save(); g.translate(118, 150); for (let i = 0; i < 6; i++) { const a = -P / 2 + (i - 2.5) * 0.42; g.save(); g.rotate(a + P / 2); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-24, -60, 0, -110); g.quadraticCurveTo(24, -60, 0, 0);
+        g.globalAlpha = 0.3; g.fill(); g.globalAlpha = 1; g.stroke(); g.restore(); } for (const dx of [-14, 0, 14]) line([0, 0, dx, -70]); g.restore(); break; }
+    case 'snowdrop': { const f = stem(128, 505, 170, 120, -70); const [hx, hy] = f(1); g.beginPath(); g.moveTo(hx, hy); g.quadraticCurveTo(hx + 34, hy - 20, hx + 40, hy + 26); g.stroke();
+      g.save(); g.translate(hx + 40, hy + 30); for (const a of [-0.5, 0, 0.5]) { g.save(); g.rotate(a); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-20, 34, 0, 72); g.quadraticCurveTo(20, 34, 0, 0); g.globalAlpha = 0.4; g.fill(); g.globalAlpha = 1; g.stroke(); g.restore(); } g.restore();
+      leaf(116, 505, -P / 2 - 0.25, 300, 14, 0.25); leaf(140, 505, -P / 2 + 0.3, 240, 12, 0.25); break; }
+    case 'ridge': { for (let k = 0; k < 4; k++) { const y0 = 150 + k * 92; g.beginPath(); g.moveTo(0, y0 + 40); let x = 0; const seed = k * 7 + 3;
+        for (let i = 0; i < 6; i++) { x += 36 + ((seed * (i + 3)) % 17); g.lineTo(x, y0 + (i % 2 ? 40 : -10 - ((seed * i) % 30))); } g.lineTo(256, y0 + 30); g.stroke(); }
+      g.beginPath(); g.arc(196, 70, 26, 0, 2 * P); g.stroke(); break; }
+  }
+  return (MOTIF_CV[key] = cv);
+}
+function drawMotifTex(name, ink) { const t = new THREE.CanvasTexture(drawMotif(name, ink)); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; }
+
 function drawSki(kind, c1, c2) {
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 1024; const g = cv.getContext('2d');
   g.fillStyle = c1; g.fillRect(0, 0, 128, 1024);
@@ -10193,6 +10247,7 @@ function drawSki(kind, c1, c2) {
   if (kind === 'Flames-free bolt') { g.beginPath(); g.moveTo(80, 120); g.lineTo(30, 520); g.lineTo(70, 520); g.lineTo(46, 900); g.lineTo(104, 440); g.lineTo(62, 440); g.closePath(); g.fill(); }
   if (kind === 'Dots') { for (let y = 40; y < 1000; y += 34) for (let x = 18 + ((y / 34) % 2) * 17; x < 128; x += 34) { g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); } }
   if (kind === 'Fade') { const gr = g.createLinearGradient(0, 0, 0, 1024); gr.addColorStop(0, c1); gr.addColorStop(1, c2); g.fillStyle = gr; g.fillRect(0, 0, 128, 1024); g.fillStyle = c1; }
+  if (kind.startsWith('m:')) { const mc = drawMotif(kind.slice(2), c2); for (const [y, r] of [[120, 0], [560, 1]]) { g.save(); g.translate(64, y + 170); if (r) g.rotate(Math.PI); g.drawImage(mc, -60, -170, 120, 340); g.restore(); } }
   if (kind === 'Peaks') { g.beginPath(); g.moveTo(0, 1024); for (let y = 1024; y > 560; y -= 60) { g.lineTo(128, y - 30); g.lineTo(0, y - 60); } g.lineTo(0, 1024); g.fill(); }
   // wordmark on every ski
   g.save(); g.translate(64, 512); g.rotate(-Math.PI / 2);
@@ -10207,13 +10262,13 @@ function drawSki(kind, c1, c2) {
 function patternMaterial(src) {
   const m = new THREE.MeshStandardMaterial({ color: src.color, roughness: src.roughness, metalness: src.metalness, skinning: true });
   m.name = src.name;
-  m.userData.u = { uPat: { value: 0 }, uC2: { value: new THREE.Color() }, uPrint: { value: null }, uHasPrint: { value: 0 }, uRect: { value: new THREE.Vector4(-0.12, 1.12, 0.12, 1.36) }, uSplit: { value: (SPLIT[src.name.replace(/\.\d+$/, '')] !== undefined ? SPLIT[src.name.replace(/\.\d+$/, '')] : 1.2) }, uLegs: { value: src.name.startsWith('Pants') ? 1 : 0 }, uTime: PAT_T, uShift: { value: 0 } };
+  m.userData.u = { uPat: { value: 0 }, uC2: { value: new THREE.Color() }, uPrint: { value: null }, uHasPrint: { value: 0 }, uRect: { value: new THREE.Vector4(-0.12, 1.12, 0.12, 1.36) }, uSplit: { value: (SPLIT[src.name.replace(/\.\d+$/, '')] !== undefined ? SPLIT[src.name.replace(/\.\d+$/, '')] : 1.2) }, uLegs: { value: src.name.startsWith('Pants') ? 1 : 0 }, uTime: PAT_T, uShift: { value: 0 }, uPAx: { value: 0 }, uPZ: { value: 0.05 } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, m.userData.u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vBind; uniform int uPat; uniform vec3 uC2; uniform sampler2D uPrint; uniform int uHasPrint; uniform vec4 uRect; uniform float uSplit; uniform float uLegs; uniform float uTime; uniform float uShift; vec3 patGlow;
+      varying vec3 vBind; uniform int uPat; uniform vec3 uC2; uniform sampler2D uPrint; uniform int uHasPrint; uniform vec4 uRect; uniform float uSplit; uniform float uLegs; uniform float uTime; uniform float uShift; uniform float uPAx; uniform float uPZ; vec3 patGlow;
       vec3 hueC(float h){ return clamp(abs(mod(h*6.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.); }
       vec3 hrot(vec3 c, float a){ const mat3 T = mat3(.299,.596,.211, .587,-.274,-.523, .114,-.322,.312); const mat3 Ti = mat3(1.,1.,1., .956,-.272,-1.106, .621,-.647,1.703);
         vec3 y = T*c; float ca = cos(a), sa = sin(a); y.yz = vec2(y.y*ca - y.z*sa, y.y*sa + y.z*ca); return clamp(Ti*y, 0., 1.); }
@@ -10273,7 +10328,7 @@ function patternMaterial(src) {
             c = dm < .5 ? (par < .5 ? c1 : uC2) : (par < .5 ? uC2 : c1)*.62 + c1*.2; vec2 g = fract(uv + .5)-.5; float lnA = min(abs(g.x + g.y), abs(g.x - g.y)); c = mix(c, vec3(.93), (1.-smoothstep(.012, .03, lnA))*.55); }
         }
         if (uShift > 0.) { float ha = uTime*uShift + p.y*1.4; c = hrot(c, ha); patGlow = hrot(patGlow, ha); }
-        if (uHasPrint == 1 && p.z > 0.05) { vec2 uv = (p.xy - uRect.xy) / (uRect.zw - uRect.xy);
+        if (uHasPrint == 1 && (uPAx < .5 ? p.z > uPZ : uPAx < 1.5 ? abs(p.x) > uPZ : p.z < -uPZ)) { vec2 pq = uPAx < .5 ? p.xy : uPAx < 1.5 ? vec2(p.z * sign(p.x), p.y) : vec2(-p.x, p.y); vec2 uv = (pq - uRect.xy) / (uRect.zw - uRect.xy);
           if (uv.x > 0. && uv.x < 1. && uv.y > 0. && uv.y < 1.) { vec4 t = texture2D(uPrint, vec2(uv.x, uv.y)); c = mix(c, t.rgb, t.a); } }
         diffuseColor.rgb = c; }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -10284,7 +10339,7 @@ function patternMaterial(src) {
 
 const GARMENTS = ['Body', 'Eyes', 'Eyebrows', 'Puffer', 'PufferCollar', 'PufferZip', 'Shell', 'ShellHood', 'Hoodie', 'HoodiePocket', 'HoodieCords', 'HoodUp', 'HoodDown',
   'Pants', 'PantsBaggy', 'GaiterUp', 'GaiterDown', 'Helmet', 'StrapHelmet', 'Beanie', 'StrapLow', 'Goggles', 'Gloves', 'GloveCuffs', 'Boots', 'SkiL', 'SkiR'];
-const PATTERNED = new Set(['Puffer', 'Shell', 'Hoodie', 'Pants', 'Beanie', 'Gaiter', 'Boot']);
+const PATTERNED = new Set(['Puffer', 'Shell', 'Hoodie', 'Pants', 'Beanie', 'Gaiter', 'Boot', 'Helmet']);
 // height (bind space, metres) where the Two-tone pattern switches colour
 const SPLIT = { Boot: 0.165, Puffer: 1.22, Shell: 1.24, Hoodie: 1.24, Pants: 0.42, Beanie: 1.745, Gaiter: 1.56 };
 
@@ -10413,7 +10468,10 @@ HKRider.prototype.setOutfit = function (fit) {
       if (m.userData.u.uShift) m.userData.u.uShift.value = (fit.shift || {})[base] || 0;
       const hp = base === 'Hoodie' && fit.print && fit.print !== 'None';
       if (hp) { this.printTex[fit.print] = this.printTex[fit.print] || drawPrint(fit.print); m.userData.u.uPrint.value = this.printTex[fit.print]; }
-      m.userData.u.uHasPrint.value = hp ? 1 : 0;
+      const u = m.userData.u, ma = fit.motif && !hp && MOTIF_AT[base];
+      if (ma) { const k = 'm:' + fit.motif + fit.ink; this.printTex[k] = this.printTex[k] || drawMotifTex(fit.motif, fit.ink); u.uPrint.value = this.printTex[k]; u.uRect.value.set(...ma.r); u.uPAx.value = ma.ax; u.uPZ.value = ma.z; }
+      else { u.uRect.value.set(-0.12, 1.12, 0.12, 1.36); u.uPAx.value = 0; u.uPZ.value = 0.05; }
+      u.uHasPrint.value = hp || ma ? 1 : 0;
     }
     if (base === 'SkiTop') {
       if (this.skiTex) this.skiTex.dispose();
@@ -10776,10 +10834,24 @@ function hkFitFromLook() {
     Pants: lk.pants, Helmet: lk.helmet, Beanie: lk.helmet, Lens: lk.lens, Glove: lk.glove, Frame: lk.accent, Strap: lk.accent, Gaiter: lk.jacket, SkiTop: ski },
     pat: { Boot: [8, lk.jacket] } });
 }
+// Dec 8 sets: a set is a coat style that dresses the whole rider (puffer, baggy pants, lid, skis) with one line-art print.
+// print spots in bind space: r = [u0, v0, u1, v1], ax 0 front / 1 both sides / 2 back, z = how far out the surface must be
+const MOTIF_AT = {
+  Puffer: { r: [0.03, 1.23, 0.145, 1.46], ax: 0, z: 0.08 },
+  Pants: { r: [0.03, 0.26, 0.26, 0.72], ax: 0, z: 0.02 },
+  Helmet: { r: [-0.06, 1.655, 0.05, 1.875], ax: 1, z: 0.07 },
+};
+function hkSet(fit, S) {
+  fit.top = 'puffer'; fit.pants = 'wide'; fit.head = 'helmet'; fit.hood = 'down'; fit.gaiter = 'up';
+  fit.col = { ...fit.col, Puffer: S.j, PufferTrim: S.t, Shell: S.j, Hoodie: S.j, Pants: S.pa, Helmet: S.h, Beanie: S.h, Gaiter: S.j, Glove: S.g || '#17181b', Frame: S.t, Strap: S.t, Lens: S.l || fit.col.Lens, SkiTop: S.sk || S.pa };
+  fit.pat = { Boot: [8, S.j] }; fit.shift = {}; fit.motif = S.m; fit.ink = S.ink; fit.ski = 'm:' + S.m; fit.skiC2 = S.ink; fit.print = 'None';
+  return fit;
+}
 // coat + coat style (locker): the coat picks the jacket/pants/head meshes, the style paints a pattern (and maybe colour shift) on it
 function hkDress(fit, lo) {
   if (typeof COATS === 'undefined') { fit.gaiter = 'up'; return fit; }
   const L = hkLo(lo), co = COATS[L[0]], st = STYLES[L[1]], ps = STYLES[L[3]];
+  if (st && st.set) return hkSet(fit, st.set);
   fit.top = co.top; fit.pants = PANTS[L[2]].v; fit.head = HEADS[L[4]].v; fit.hood = HOODS[L[5]].v;
   const acc = fit.col.PufferTrim || '#ffd21f'; fit.pat = { ...fit.pat }; fit.shift = { ...(fit.shift || {}) }; fit.col = { ...fit.col };
   const paint = (s, gs) => { if (!s || !(s.p || s.shift)) return null; const c2 = s.c2 === 'acc' ? acc : (s.c2 || acc);
