@@ -2698,16 +2698,25 @@ terrain.renderOrder=-3;
 let trPts=[], trLast=null;
 let trDir=null;
 const trV=new THREE.Vector3();
+let _trI=null,_trM=null,_trR=null; const trQ=new THREE.Quaternion(), trF=new THREE.Vector3();
+// Dec 8 (user): how sideways the skis are to the way you're travelling (0 carving, 1 fully sideways in a skid / hockey stop)
+let _trSk=0; function trSkE(fx,fz){ const s=trSkid(fx,fz); P.trSk=(P.trSk||0)+(s-(P.trSk||0))*0.25; return P.trSk; }
+function trSkid(fx,fz){ if(BOARD||!R.body) return 0; R.body.getWorldQuaternion(trQ); trF.set(0,0,-1).applyQuaternion(trQ); trF.y=0; const l=trF.length()||1, s=Math.abs((trF.x*fz-trF.z*fx)/l); return s<0.22?0:Math.min(1,(s-0.22)/0.6); }
 function trailCentres(off){
   const fb=[P.x-off.fz*off.o,P.z+off.fx*off.o,P.x+off.fz*off.o,P.z-off.fx*off.o];
   if(!R.skiParts||!R.skiParts.L) return fb;
-  R.skiParts.L.updateWorldMatrix(true,false); R.skiParts.R.updateWorldMatrix(true,false);
-  const a=R.skiParts.L.getWorldPosition(trV), ax=a.x, az=a.z, b=R.skiParts.R.getWorldPosition(trV), bx=b.x, bz=b.z;
+  let ax,az,bx,bz; const hb=(typeof HK!=='undefined' && HK.on && HK.ready && HK.root && HK.rider && HK.rider.bones) ? HK.rider.bones : null;
+  if(hb && hb.footL && hb.footR){   // Dec 8 (user): the grooves come from the feet of the rider you see, carried onto this frame's body
+    _trI=_trI||new THREE.Matrix4(); _trM=_trM||new THREE.Matrix4(); _trR=_trR||new THREE.Matrix4().makeRotationY(Math.PI);
+    _trI.copy(HK.root.matrixWorld).invert(); R.body.updateWorldMatrix(true,false); _trM.copy(R.body.matrixWorld).multiply(_trR).multiply(_trI);
+    const a=trV.setFromMatrixPosition(hb.footL.matrixWorld).applyMatrix4(_trM); ax=a.x; az=a.z; const b=trV.setFromMatrixPosition(hb.footR.matrixWorld).applyMatrix4(_trM); bx=b.x; bz=b.z; }
+  else { R.skiParts.L.updateWorldMatrix(true,false); R.skiParts.R.updateWorldMatrix(true,false);
+    const a=R.skiParts.L.getWorldPosition(trV); ax=a.x; az=a.z; const b=R.skiParts.R.getWorldPosition(trV); bx=b.x; bz=b.z; }
   if(Math.hypot(ax-P.x,az-P.z)>1.4||Math.hypot(bx-P.x,bz-P.z)>1.4) return fb;   // tumbling: don't smear the groove
   if(BOARD){ const mx=(ax+bx)/2, mz=(az+bz)/2; return [mx,mz,mx,mz]; }
   return [ax,az,bx,bz];
 }
-let trRef=null;
+let trRef=null; const TRU={full:true,from:1e9,i0:1e9}; trail.onBeforeRender=()=>{ TRU.full=false; TRU.from=1e9; TRU.i0=1e9; };   // reset once the uploads for this frame are done
 function trailPush(on,live){
   const full=trPts!==trRef || trPts.length>=TN-2; if(trPts.length>=TN-2) trPts.splice(0,64); trRef=trPts;   // Dec 8: trim in chunks, then only the new end is rewritten
   const wasN=trPts.length; while(trPts.length && trPts[trPts.length-1].live) trPts.pop();
@@ -2719,7 +2728,7 @@ function trailPush(on,live){
     if(trDir){ fx=trDir.x; fz=trDir.z; } }
   const gx=(groundH(P.x+0.5,P.z)-groundH(P.x-0.5,P.z)), gz=(groundH(P.x,P.z+0.5)-groundH(P.x,P.z-0.5));
   const nl=Math.hypot(gx,1,gz);
-  const off=BOARD?0:SKI_OFF*(1-0.5*(RS.narrow||0)), pw=(BOARD?2.2:1)*(BOARD?1+(P.skD||0)*0.4:trPW()), dk=trDK();   // board: one groove ~30 cm wide (board 27 cm + about an inch)
+  const off=BOARD?0:SKI_OFF*(1-0.5*(RS.narrow||0)), pw=(BOARD?2.2:1)*(BOARD?1+(P.skD||0)*0.4:trPW())*(1+(_trSk=trSkE(fx,fz))*5), dk=trDK()*(1-0.8*_trSk);   // Dec 8: a skid scrapes a wide shallow track   // board: one groove ~30 cm wide (board 27 cm + about an inch)
   const cc0=trailCentres({fx,fz,o:off});
   const hs=new Float32Array(NPV); for(let s2=0;s2<2;s2++) for(let j=0;j<PROF.length;j++){ const o=PROF[j]*pw; hs[s2*PROF.length+j]=groundH(cc0[s2*2]-fz*o,cc0[s2*2+1]+fx*o)+0.03; }
   const gy=groundH(P.x,P.z), brk=!!(trLast && (Math.hypot(P.x-trLast.x,P.z-trLast.z)>2.5 || Math.abs(gy-(trLast.y==null?gy:trLast.y))>1.6));
@@ -2745,9 +2754,10 @@ function trailPush(on,live){
         if(u){ trIdx[c++]=a; trIdx[c++]=a+1; trIdx[c++]=b; trIdx[c++]=a+1; trIdx[c++]=b+1; trIdx[c++]=b; } else { for(let q=0;q<6;q++) trIdx[c++]=0; } }
       const a=i*4+s*2, b=a+4;
       if(u){ capIdx[cc++]=a; capIdx[cc++]=b; capIdx[cc++]=a+1; capIdx[cc++]=a+1; capIdx[cc++]=b; capIdx[cc++]=b+1; } else { for(let q=0;q<6;q++) capIdx[cc++]=0; } } }
-  { const rg=(at,o,k)=>{ at.updateRange.offset=full?0:o; at.updateRange.count=full?-1:Math.max(0,k); at.needsUpdate=true; }, vo=from*NPV*3, vk=(n-from)*NPV*3, sk=Math.max(0,n-1-i0);
-    rg(trGeo.attributes.position,vo,vk); rg(trGeo.attributes.normal,vo,vk); rg(trGeo.attributes.color,vo,vk); rg(trGeo.index,i0*SEG,sk*SEG); trGeo.setDrawRange(0,Math.max(0,n-1)*SEG);
-    rg(capGeo.attributes.position,from*12,(n-from)*12); rg(capGeo.index,i0*12,sk*12); capGeo.setDrawRange(0,Math.max(0,n-1)*12); }
+  { TRU.full=TRU.full||full; TRU.from=Math.min(TRU.from,from); TRU.i0=Math.min(TRU.i0,i0); const F=TRU.full, fr=TRU.from, j0=TRU.i0;   // ranges pile up until the trail is drawn (several pushes can land between two frames)
+    const rg=(at,o,k)=>{ at.updateRange.offset=F?0:o; at.updateRange.count=F?-1:Math.max(0,k); at.needsUpdate=true; }, vo=fr*NPV*3, vk=(n-fr)*NPV*3, sk=Math.max(0,n-1-j0);
+    rg(trGeo.attributes.position,vo,vk); rg(trGeo.attributes.normal,vo,vk); rg(trGeo.attributes.color,vo,vk); rg(trGeo.index,j0*SEG,sk*SEG); trGeo.setDrawRange(0,Math.max(0,n-1)*SEG);
+    rg(capGeo.attributes.position,fr*12,(n-fr)*12); rg(capGeo.index,j0*12,sk*12); capGeo.setDrawRange(0,Math.max(0,n-1)*12); }
   if(!live) trLast={x:P.x,z:P.z,y:groundH(P.x,P.z)};
 }
 
@@ -3274,7 +3284,7 @@ function groundStep(dt){
       m-=1; }
   }
   if(sp>8 && Math.random()<sp*0.9*dt){ emit(P.x+fx*0.5+rand(-0.3,0.3),P.y+0.1,P.z+fz*0.5+rand(-0.3,0.3),P.vx*0.75,rand(1.5,3),P.vz*0.75,rand(0.3,0.6),rand(0.4,0.7)); }
-  if(!trLast || Math.hypot(P.x-trLast.x,P.z-trLast.z)>0.35) trailPush(true); else trailPush(true,true);
+  if(!trLast || Math.hypot(P.x-trLast.x,P.z-trLast.z)>0.25) trailPush(true); else trailPush(true,true);
 }
 function airStep(dt){
   P.airT+=dt;
@@ -3406,11 +3416,11 @@ function updateRider(dt,now){
   // keep the skis on top of the snow: tilt and lean on a slope push the boots below the surface, so measure where they
   // actually ended up and lift the rider by however much the lower ski is buried (smoothed so it never pops)
   { let want=0;
-    if(!P.air && !P.grind && P.crash<=0){ R.rider.position.y-= (P.skiFix||0); R.rider.updateMatrixWorld(true); let lo=9;
-      for(const sd of ['L','R']){ const sk=R.skiParts[sd]; if(!sk||!sk.visible) continue; sk.getWorldPosition(tmpV); lo=Math.min(lo,tmpV.y-physH(tmpV.x,tmpV.z)); }
+    if(!P.air && P.crash<=0){ R.rider.position.y-= (P.skiFix||0); R.rider.updateMatrixWorld(true); let lo=9;
+      for(const sd of ['L','R']){ const sk=R.skiParts[sd]; if(!sk||!sk.visible) continue; sk.getWorldPosition(tmpV); lo=Math.min(lo,tmpV.y-(P.grind?P.y:physH(tmpV.x,tmpV.z))); }
       if(lo<9) want=clamp(0.015-lo,-0.3,0.3); R.rider.position.y+= (P.skiFix||0); }
     P.skiFix=(P.skiFix||0)+(want-(P.skiFix||0))*Math.min(1,dt*(want>(P.skiFix||0)?14:10));
-    { const sk=(!P.air && !P.grind && P.crash<=0) ? powSink() : 0; P.skD=(P.skD||0)+(sk-(P.skD||0))*Math.min(1,dt*(sk>(P.skD||0)?6:12)); }
+    { const sk=(!P.air && !P.grind && P.crash<=0) ? powSink() : 0; P.skD=(P.skD||0)+(sk-(P.skD||0))*Math.min(1,dt*(sk>(P.skD||0)?6:12)); if(P.grind||(sk===0&&kickerH(P.x,P.z)>0.01)) P.skD=0; }
     R.rider.position.y=P.y+lift+P.skiFix-P.skD; }
   hkUpdate();
 }
@@ -4909,7 +4919,7 @@ $('phRider').addEventListener('click',()=>{ PHO.hide=!PHO.hide; $('phRider').tex
 (function () {
   const T = document.getElementById('title'); if (!T) return;
   const menu = T.querySelector('.menu'); if (!menu) return;
-  const TABS = [['play', 'Play', null], ['locker', 'Locker', 'sheetFit'], ['gear', 'Gear', 'sheetRider'], ['challenges', 'Challenges', 'sheetChallenges'], ['shop', 'Shop', 'shop'], ['settings', 'Settings', 'sheetSettings'], ['resort', 'Resort', 'resort']];
+  const TABS = [['play', 'Play', null], ['locker', 'Locker', 'sheetFit'], ['challenges', 'Challenges', 'sheetChallenges'], ['shop', 'Shop', 'shop'], ['settings', 'Settings', 'sheetSettings'], ['resort', 'Resort', 'resort']];
   const bar = document.createElement('header'); bar.className = 'lbBar';
   bar.innerHTML = '<div class="lbLogo">Off <span>Piste</span></div><nav class="lbTabs" aria-label="Lobby"><kbd class="lbKey">Q</kbd>' +
     TABS.map((t) => '<button type="button" class="lbTab" data-tab="' + t[0] + '">' + t[1] + '</button>').join('') +
@@ -7165,6 +7175,9 @@ function pxVis() {
     gt.addEventListener('click', (e) => { e.stopImmediatePropagation(); e.preventDefault(); setRide(!BOARD); try { sfxClick && sfxClick(); } catch (er) {} }, true);
   }
 
+  // Dec 8 (user): the Skis tab is gone; the Skis / Snowboard row moves from the old Gear sheet into Settings
+  { const rb = $q('#sheetRider .rideBtn'), ss = $q('#sheetSettings'); if (rb && ss) { const row = rb.closest('.set'); const first = ss.querySelector('.set'); if (row) { if (first) first.after(row); else ss.append(row); } } }
+
   // ---------- Pause menu: Rider row out, quick toggles in ----------
   const pm = $q('#pause .menu');
   if (pm) {
@@ -7419,54 +7432,69 @@ function frPeerOk(r) {
   return false;
 }
 
-// ===== Dec 8 (user): the Park is a slopestyle course like a real one: flat groomed decks stepping down the hill,
-// each ending in a rounded knuckle and a long steep landing. Decks hold lines of tables, jib gardens (boxes,
-// rails, a tube, a kinked rail over the knuckle, an up-flat-down box) or rollers and a spine.
+// ===== Dec 8 (user): the Park is ONE designed slopestyle course, top to bottom, not a repeating loop.
+// A steep in-run, then seven sections that each step down: a flat groomed deck, a rounded knuckle and a landing.
+// Every section is different (warm-up jibs, a line of three tables, a jib garden, two big tables, rollers and a spine,
+// the big booter, a last jib line). At the bottom a flat finish area sends you back to the top for another lap.
 // Numbers are literals inside the functions: baseH can run before this file's top level does.
-function pkTab() {
-  if (pkTab.T) return pkTab.T;
-  const n = 84, DK = 50, sl = new Float32Array(n);
-  for (let i = 0; i < n; i++) sl[i] = i < DK ? 0.035 : 0.44;   // deck, then landing
-  const sm = new Float32Array(n); for (let i = 0; i < n; i++) { let a = 0; for (let j = -4; j <= 4; j++) a += sl[(i + j + n) % n]; sm[i] = a / 9; }   // rounded knuckle and transition
-  const cum = new Float32Array(n + 1); for (let i = 0; i < n; i++) cum[i + 1] = cum[i] + sm[i];
-  return (pkTab.T = cum);
+function pkLay() {
+  if (pkLay.L) return pkLay.L;
+  const T = [   // d: deck length, l: landing length, s: landing steepness
+    { k: 'warm', d: 44, l: 22, s: 0.40 }, { k: 'tables', d: 50, l: 28, s: 0.44 }, { k: 'jib', d: 62, l: 26, s: 0.42 },
+    { k: 'big', d: 52, l: 32, s: 0.46 }, { k: 'roll', d: 56, l: 24, s: 0.40 }, { k: 'booter', d: 58, l: 38, s: 0.48 }, { k: 'jib2', d: 50, l: 24, s: 0.40 }];
+  let u = 45; for (const t of T) { t.u0 = u; t.uK = u + t.d; u += t.d + t.l; t.uE = u; }
+  const fin = u, N = Math.ceil(fin + 500), sl = new Float32Array(N);
+  for (let i = 0; i < N; i++) { let v = i < 45 ? 0.3 : 0.04; for (const t of T) if (i >= t.u0 && i < t.uE) v = i < t.uK ? 0.035 : t.s; sl[i] = v; }
+  const cum = new Float32Array(N + 1); for (let i = 0; i < N; i++) { let a = 0, n = 0; for (let j = -4; j <= 4; j++) { const q = i + j; if (q >= 0 && q < N) { a += sl[q]; n++; } } cum[i + 1] = cum[i] + a / n; }   // rounded knuckles
+  return (pkLay.L = { T, fin, N, cum });
 }
-// metres dropped after travelling u metres down the park: a plain 0.3 start, then 84 m tiers
 function parkDrop(u) {
-  if (u < 70) return u * 0.3;
-  const T = pkTab(), v = u - 70, c = Math.floor(v / 84), f = v - c * 84, i = Math.min(83, Math.floor(f)), t = f - i;
-  return 21 + c * T[84] + T[i] + (T[i + 1] - T[i]) * t;
+  if (u < 0) return u * 0.3;
+  const L = pkLay(); if (u >= L.N) return L.cum[L.N] + (u - L.N) * 0.04;
+  const i = Math.floor(u), t = u - i; return L.cum[i] + (L.cum[i + 1] - L.cum[i]) * t;
 }
-// build tier k (the one starting at or near z) and return where the next tier starts
+// called by the course generator; builds the next section and says where the one after it starts
 function pkTier(z) {
-  const k = Math.max(0, Math.round((-z - 70) / 84)), u0 = 70 + k * 84, zD = -u0, zK = -(u0 + 50);
+  const L = pkLay(); if (z > -91) pkTier.k = 0;
+  const k = pkTier.k || 0, t = L.T[k];
+  if (!t) { pkFinish(L.fin); return -1e9; }
+  pkTier.k = k + 1;
+  const zD = -t.u0, zK = -t.uK, zE = -t.uE, K = (x, g, H, Ln, W) => makeKicker(x, zK + g + Ln, { H, L: Ln, W }, false);
   spawnGate(zD - 4);   // invisible checkpoint at the top of every deck
-  const kind = k === 0 ? 0 : [0, 1, 2, 3][k % 4];
-  if (kind === 0 || kind === 2) {
-    // a line of tables side by side; the bigger the kicker, the further back it sits from the knuckle
-    const S = kind === 0 ? [{ H: 1.7, L: 7, W: 6.5, g: 5 }, { H: 2.7, L: 10, W: 8, g: 8 }, { H: 3.7, L: 12.5, W: 9.5, g: 11 }]
-      : [{ H: 2.7, L: 10, W: 8, g: 8 }, { H: 4.2, L: 14, W: 11, g: 13 }, { H: 2.7, L: 10, W: 8, g: 8 }];
-    const X = kind === 0 ? [-13, 0, 13] : [-14, 0, 14];
-    S.forEach((s, i) => makeKicker(X[i], zK + s.g + s.L, { H: s.H, L: s.L, W: s.W }, false));
-    // something to warm up on at the top of the deck
-    pkRail(zD - 8, WR() < 0.5 ? -13 : 13, 16, 'box'); pkRail(zD - 8, 0, 14, WR() < 0.5 ? 'rail' : 'tube');
-  } else if (kind === 1) {
-    // jib garden: box, arched rail, tube, then an up-flat-down box and a flat rail, and a flat-down rail over the knuckle
-    pkRail(zD - 6, -14, 18, 'box'); pkRail(zD - 6, -5, 18, 'arc'); pkRail(zD - 8, 5, 14, 'tube');
-    pkRail(zD - 31, -10, 16, 'ufd'); pkRail(zD - 31, 0, 14, 'rail');
-    pkRail(zK + 15, 14, 28, 'kink');
-    makeKicker(-14, zK + 8 + 10, { H: 2.6, L: 10, W: 8 }, false);
-  } else {
-    // rollers across the deck, a spine to transfer, and a kinked rail on the side
-    for (const f of [5, 17]) makeKicker(0, zD - f, { H: 1.3, L: 9, W: 44, prof: 'roll' }, false);
-    makeKicker(-6, zD - 30, { H: 2.3, L: 9, W: 14, prof: 'spine' }, false);
-    pkRail(zD - 30, 10, 14, 'box');
-    pkRail(zK + 15, -15, 28, 'kink');
-    makeKicker(12, zK + 9 + 11, { H: 3, L: 11, W: 9 }, false);
-  }
-  pkDeco(k, zD, zK);
-  return -(u0 + 84) - 0.5;
+  if (t.k === 'warm') { pkRail(zD - 6, -12, 14, 'box'); pkRail(zD - 6, 0, 12, 'rail'); pkRail(zD - 6, 12, 14, 'box'); K(-15, 5, 1.5, 6.5, 6); K(0, 6, 2, 8, 7); K(15, 5, 1.5, 6.5, 6); }
+  else if (t.k === 'tables') { K(-14, 5, 1.7, 7, 6.5); K(0, 8, 2.8, 10, 8.5); K(14, 11, 3.8, 12.5, 10); pkRail(zD - 8, -14, 16, 'tube'); pkRail(zD - 8, 14, 16, 'box'); }
+  else if (t.k === 'jib') {
+    pkRail(zD - 6, -15, 18, 'box'); pkRail(zD - 6, -5, 18, 'arc'); pkRail(zD - 8, 5, 14, 'tube'); pkRail(zD - 6, 15, 18, 'rail');
+    pkRail(zD - 33, -10, 16, 'ufd'); pkRail(zD - 33, 1, 14, 'box'); pkRail(zK + 15, 13, 28, 'kink'); pkRail(zK + 15, -15, 28, 'kink'); }
+  else if (t.k === 'big') { K(-10, 12, 4.2, 14, 11); K(10, 12, 4.2, 14, 11); K(-25, 6, 2.2, 9, 7); K(25, 6, 2.2, 9, 7); pkRail(zD - 8, 0, 18, 'ufd'); }
+  else if (t.k === 'roll') {
+    for (const f of [5, 16]) makeKicker(0, zD - f, { H: 1.3, L: 9, W: 48, prof: 'roll' }, false);
+    makeKicker(-7, zD - 29, { H: 2.4, L: 9, W: 15, prof: 'spine' }, false); pkRail(zD - 29, 11, 14, 'box');
+    K(-13, 9, 3, 11, 9); K(13, 9, 3, 11, 9); }
+  else if (t.k === 'booter') { K(0, 15, 5.2, 16, 13); K(-20, 8, 2.8, 10, 8); K(20, 8, 2.8, 10, 8); pkRail(zD - 8, -20, 16, 'rail'); pkRail(zD - 8, 20, 16, 'tube'); }
+  else { pkRail(zD - 6, -12, 20, 'arc'); pkRail(zD - 6, 0, 16, 'box'); pkRail(zD - 6, 12, 20, 'ufd'); pkRail(zK + 15, 0, 28, 'kink'); K(-17, 7, 2.6, 10, 8); K(17, 7, 2.6, 10, 8); }
+  pkDeco(k, zD, zK, zE);
+  return -(L.T[k + 1] ? L.T[k + 1].u0 : L.fin) - 0.1;
 }
+// the finish: a flat run-out with signs, then you're taken back to the top (pkLapTick)
+function pkFinish(u) {
+  const grp = new THREE.Group(), M = pkMats(), d = pkSeg.d || (pkSeg.d = new THREE.Mesh()), so = [], sb = [];
+  const tri = new THREE.CylinderGeometry(0.42, 0.42, 1.3, 3); tri.rotateZ(Math.PI / 2); tri.rotateX(-Math.PI / 2); tri.translate(0, 0.21, 0);
+  for (let i = 0; i < 9; i++) { const x = -28 + i * 7, z = -(u + 30), g = groundH(x, z); d.position.set(x, g - 0.05, z); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); d.updateMatrix(); (i % 2 ? sb : so).push(tri.clone().applyMatrix4(d.matrix)); }
+  pkMerge(grp, so, M.signO, true); pkMerge(grp, sb, M.signB, true); tri.dispose();
+  scene.add(grp); objs.push({ type: 'pkdeco', x: 0, z: -(u + 40), mesh: grp });
+}
+// lap: past the finish line you go back up to the top. Score and time carry on
+setInterval(function () {
+  try {
+    if (LEVEL !== 'park' || state !== 'play' || RUNMODE !== 'free' || P.air || P.grind || P.crash > 0) return;
+    const L = pkLay(); if (P.z > -(L.fin + 45)) return;
+    const sc = stats.score, best = stats.best, cnt = stats.count, air = stats.air, top = stats.top, el = elapsed;
+    resetWorld(); Object.assign(stats, { score: sc, best, count: cnt, air, top }); elapsed = el;
+    pkLapTick.n = (pkLapTick.n || 0) + 1; try { netToast('Lap ' + (pkLapTick.n + 1) + ' · back to the top'); } catch (e) {}
+  } catch (e) {}
+}, 150);
+function pkLapTick() {}
 // jibs: a feeder ramp then the rail. ys is the height of the riding surface along the rail
 function pkRail(zs, x, len, kind) {
   const N = 24, ys = new Array(N + 1), z1 = zs - len, H = kind === 'tube' ? 0.75 : kind === 'box' || kind === 'ufd' ? 0.6 : 0.95;
@@ -7520,7 +7548,7 @@ function pkBuildRail(r) {
   scene.add(grp); r.mesh = grp;
 }
 // signs on the knuckle, blue dye line, flags, and orange netting down both sides of the park
-function pkDeco(k, zD, zK) {
+function pkDeco(k, zD, zK, zE) {
   const grp = new THREE.Group(), M = pkMats(), d = pkSeg.d || (pkSeg.d = new THREE.Mesh());
   const put = (proto, x, y, z, ry) => { d.position.set(x, y, z); d.rotation.set(0, ry || 0, 0); d.scale.set(1, 1, 1); d.updateMatrix(); return proto.clone().applyMatrix4(d.matrix); };
   const tri = new THREE.CylinderGeometry(0.42, 0.42, 1.3, 3); tri.rotateZ(Math.PI / 2); tri.rotateX(-Math.PI / 2); tri.translate(0, 0.21, 0);
@@ -7533,12 +7561,12 @@ function pkDeco(k, zD, zK) {
   pkMerge(grp, so, M.signO, true); pkMerge(grp, sb, M.signB, true); pkMerge(grp, dye, lipMat, false); pkMerge(grp, poles, poleMat, true); pkMerge(grp, flags, M.flagB, false);
   // netting: a 1.2 m strip that follows the snow, on both sides, the whole length of the tier
   for (const x of [-38, 38]) { const pos = [], uv = [], idx = []; let n = 0;
-    for (let z = zD + 2; z >= zD - 86; z -= 3, n++) { const g = groundH(x, z); pos.push(x, g - 0.1, z, x, g + 1.2, z); uv.push(n * 1.5, 0, n * 1.5, 1);
+    for (let z = zD + 2; z >= zE - 2; z -= 3, n++) { const g = groundH(x, z); pos.push(x, g - 0.1, z, x, g + 1.2, z); uv.push(n * 1.5, 0, n * 1.5, 1);
       if (n) { const a = (n - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
     const ng = new THREE.BufferGeometry(); ng.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ng.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); ng.setIndex(idx); ng.computeVertexNormals();
     grp.add(new THREE.Mesh(ng, M.net)); }
   [tri, dash, pole, flag].forEach((q) => q.dispose());
-  scene.add(grp); objs.push({ type: 'pkdeco', x: 0, z: zD - 86, mesh: grp });
+  scene.add(grp); objs.push({ type: 'pkdeco', x: 0, z: zE, mesh: grp });
 }
 
 // ===== Dec 8 (user): grab controls on the right while riding. On by default, = hides / shows it =====
