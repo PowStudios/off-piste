@@ -2458,7 +2458,8 @@ function animateRig(dt,now){
       c+=k*0.1+tk*0.26-op*0.16*(1-P.grab); lift+=k*0.04+tk*0.12; RS.tk=tk; RS.op=op; }
     { let o=null; try{ o=alAir(); }catch(e){} RS.al=o; if(o){ c+=o.c; lean+=o.l; lift+=o.lf; side+=o.s; twist+=o.t; pitch+=o.p; } }
     headYaw=clamp(wrap(-(P.takeStance+P.spin)),-1.25,1.25)*0.75-twist; headPitch=0.35+(RS.al?RS.al.h:0);
-    if(gd){ const tw=Math.min(gd.twMax||1.5,1+0.5*clamp((P.grabT-0.35)/0.4,0,1)); pitch=gd.pitch*P.grab*tw; cross=gd.cross*P.grab*tw; roll=gd.roll*P.grab*tw; side=(gd.hand==='L'?0.3:gd.hand==='R'?-0.3:0)*P.grab; headPitch+=0.5*P.grab; lift+=0.12*P.grab; }
+    if(gd){ const tw=Math.min(gd.twMax||1.5,1+0.5*clamp((P.grabT-0.35)/0.4,0,1)); pitch=gd.pitch*P.grab*tw; cross=gd.cross*P.grab*tw; roll=gd.roll*P.grab*tw; side=(gd.hand==='L'?0.3:gd.hand==='R'?-0.3:0)*P.grab; headPitch+=0.5*P.grab; lift+=0.12*P.grab;
+      { let o=null; try{ o=grRig(); }catch(e){} if(o){ c+=o.c; lean+=o.l; lift+=o.lf; twist+=o.tw; side+=o.sd; } } }
   } else if(mode==='lift'){ c=0.95; lean=0.02; headYaw=Math.sin(now*0.0006)*0.6; headPitch=0.1;
   } else if(mode==='grind'){
     const gv=wrap(-(P.stance+(P.visYaw||0))), gk=Math.abs(Math.sin(gv)), gh=P.grind&&P.grind.hop>0?P.grind.hop/0.3:0;
@@ -8633,6 +8634,7 @@ function asPose(mode, dt, now) {
   // the rig never sets the skis' height itself, so put it back to the built value every frame before offsetting it
   if (SG.byL === undefined) { SG.byL = R.skiParts.L.position.y; SG.byR = R.skiParts.R.position.y; }
   R.skiParts.L.position.y = SG.byL; R.skiParts.R.position.y = SG.byR;
+  try { if (typeof grSkis === 'function') grSkis(); } catch (e) {}   // Dec 8: each grab moves the skis its own way (grabstyle.js)
   if (!P.air) P.st = Math.max(0, (P.st || 0) - Math.min(0.05, dt || 0) * 10);
   const e0 = P.st || 0; if (e0 < 0.002 || BOARD || !P.stName || P.grind) return;
   const e = e0 * e0 * (3 - 2 * e0), L = R.skiParts.L, Rr = R.skiParts.R, sd = P.stSd || 1, t = now * 0.001;
@@ -8650,6 +8652,7 @@ function asPose(mode, dt, now) {
 const AS_S = { tip: 1, roll: 1 };   // sign conventions of the ski rig (tip: +1 = tips up; roll: +1 = left ski rolls onto its outside edge)
 // body of the visible rider: runs in hkUpdate after the grab curl
 function asBody(H) {
+  try { if (typeof grBody === 'function') grBody(H); } catch (e) {}
   const e0 = P.st || 0; if (e0 < 0.002 || !P.stName) return; const e = e0 * e0 * (3 - 2 * e0), n = P.stName;
   if (n === 'Lazy Boy') { H.spine -= 0.95 * e; H.hipPitch -= 0.6 * e; H.look.y += 0.3 * e; }
   else if (n === 'Backscratcher') { H.spine -= 0.2 * e; H.hipPitch += 0.25 * e; H.look.y += 0.2 * e; }
@@ -10053,6 +10056,45 @@ function alArm(sgn, i, now) {
   z -= h.le * 0.12; y -= h.le * 0.06;
   return [x * w, y * w + py, z * w + pz];
 }
+
+/* ===== Dec 8 (user): "all the grabs look exactly the same". Every grab used one shared curl (crouch +0.5, lean +0.72,
+   lift +0.44, chest +0.38) and only the hand spot moved, so from any normal camera they all read as the same hunched ball.
+   Now each grab has its own shape on top of that: where the skis go (forward / back / to the side / tails up / tips up /
+   tilted), how the hips and shoulders twist, and whether you're folded, tall or sat back.
+   Ski offsets are in the ski rig's space: x + = right, y + = up, z - = forward; tip + = tips up; roll tilts both skis the same way;
+   yaw swings both skis round under you. Body: c crouch, l lean, lf lift, tw twist, sd side, sp chest fold, lk head yaw.
+   window.__sameGrabs = true turns it off. */
+const GS = {
+  'Mute':          { sx: 0.14, roll: 0.4,  yaw: -0.25, tw: 0.4,  sd: 0.12, sp: 0.05 },                              // skis shoved out to the side and laid over, body turned into them
+  'Japan':         { dz: 0.4,  dy: 0.32, tip: -0.55, roll: 0.25, l: -0.3, sp: -0.2, c: 0.1 },                         // knees up, skis yanked back behind you, tips pointing down
+  'Safety':        { sx: 0.1,  dy: 0.05, roll: -0.15, c: -0.2, l: -0.4, sp: -0.3, lf: -0.15 },                       // stand tall, reach straight down to the ski under your foot
+  'Indy':          { dz: 0.12, roll: -0.3, yaw: 0.2, tw: -0.25, sd: -0.1 },                                            // hips turned, skis tipped onto their edges
+  'Tail':          { dz: 0.18, dy: 0.12, tip: -0.6, yaw: 0.45, tw: 0.7, sp: 0.05, lk: 0.6 },                          // tails up to the hand, shoulders twisted round to look back at it
+  'Stalefish':     { dz: 0.45, dy: 0.32, tip: -0.45, sx: -0.1, roll: -0.25, tw: -0.35, sd: -0.15 },                  // legs bent back behind you, reaching round behind the knees
+  'Truck driver':  { dz: -0.55, dy: 0.38, tip: 0.55, c: 0.15, l: -0.45, sp: 0.15 },                                   // sat back, legs straight out in front, both hands on the tips like a steering wheel
+  'Octo':          { sx: -0.22, dz: 0.25, dy: 0.15, tip: -0.35, roll: 0.45, yaw: 0.3, tw: 0.45, sd: 0.15 },          // skis kicked out to one side and back, laid right over
+  'Nose':          { dz: -0.45, dy: 0.22, tip: 0.65, c: -0.12, l: 0.15, sp: 0.2 },                                    // legs shot forward, tips pulled up to the hand
+  'Blunt':         { dz: 0.42, dy: 0.38, tip: -0.95, yaw: 0.35, tw: 0.55, sp: -0.12, lk: 0.5 },                      // skis pulled near vertical behind you
+  'Critical':      { dz: 0.2,  dy: 0.2, roll: -0.45, yaw: -0.3, tw: -0.5, sd: 0.2 },                                  // hand round behind the leg, skis tipped the other way
+  'Seatbelt':      { dz: 0.28, dy: 0.12, tip: -0.45, yaw: -0.35, tw: -0.75, sp: 0.15, lk: -0.5 },                   // arm across the body to the far ski's tail
+  'Crossed Japan': { dz: 0.22, dy: 0.15, tip: -0.4, roll: 0.5, sd: 0.25, tw: 0.25, l: -0.15 },
+};
+function grE() {
+  if (window.__sameGrabs || BOARD || !P.air || P.grind || !(P.grab > 0.02) || !P.grabName || !GS[P.grabName]) return 0;
+  const g = Math.min(1, P.grab * 1.1); return g * g * (3 - 2 * g);
+}
+// animateRig: body targets
+function grRig() { const e = grE(); if (!e) return null; const g = GS[P.grabName];
+  return { c: (g.c || 0) * e, l: (g.l || 0) * e, lf: (g.lf || 0) * e, tw: (g.tw || 0) * e, sd: (g.sd || 0) * e }; }
+// asPose: move the skis
+function grSkis() {
+  const e = grE(); if (!e) return; const g = GS[P.grabName], L = R.skiParts.L, Rr = R.skiParts.R;
+  for (const s of [L, Rr]) { s.position.x += (g.sx || 0) * e; s.position.y += (g.dy || 0) * e; s.position.z += (g.dz || 0) * e;
+    s.rotation.x += AS_S.tip * (g.tip || 0) * e; s.rotation.z += (g.roll || 0) * e; s.rotation.y += (g.yaw || 0) * e; }
+}
+// asBody: chest fold and head
+function grBody(H) { const e = grE(); if (!e) return; const g = GS[P.grabName];
+  H.spine += (g.sp || 0) * e; H.twist += (g.tw || 0) * 0.5 * e; H.look.x += (g.lk || 0) * e; }
 
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
