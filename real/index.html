@@ -7283,14 +7283,39 @@ function pxVis() {
 
 // ===== Dec 7: Names + Friends.
 // Your name in the game is your account username (change it in Settings > Display name). Friends are added by
-// typing their username; you see when they're online, where they're riding, and can join or invite them.
+// typing their username (a request they accept); you see when they're online, where they're riding, and can join or invite them.
 // Presence rides the same public relays as the public-room directory (PUB.clients), keyed by lowercase username,
 // so no server change. The friends list lives under an op-daily-* key so the account carries it between devices.
 const FR = { on: {}, subs: new WeakMap(), seenReq: new Set(), lastInv: 0, el: null, user: undefined };
 const FR_OK = /^[a-z0-9_]{3,16}$/;
 const frMe = () => (typeof ACCT !== 'undefined' && ACCT.user && ACCT.tok) ? String(ACCT.user).toLowerCase() : null;
-function frList() { try { const l = JSON.parse(localStorage.getItem('op-daily-friends2') || '[]'); return Array.isArray(l) ? l.filter((f) => f && FR_OK.test(f.id)).slice(0, 60) : []; } catch (e) { return []; } }
-function frSave(l) { try { localStorage.setItem('op-daily-friends2', JSON.stringify(l.slice(0, 60))); } catch (e) {} if (typeof acctPush === 'function') acctPush(); }
+// Dec 8 (user: you could add anyone, even names that don't exist). Friends now live on the account server: adding someone sends
+// a request, they accept or decline, and only accepted friends are listed. The relays just carry a nudge so the other side re-syncs.
+FR.srv = { f: [], in: [], out: [] }; FR.syncAt = 0; FR.asked = new Set();
+try { const c = JSON.parse(localStorage.getItem('op-fr-srv') || 'null'); if (c && c.me && Array.isArray(c.f)) { FR.srv = c; } } catch (e) {}
+const frIds = (l) => (l || []).map((u) => ({ id: String(u).toLowerCase(), u: String(u) })).filter((f) => FR_OK.test(f.id));
+function frList() { return FR.srv.me && FR.srv.me === frMe() ? frIds(FR.srv.f) : []; }
+const frIn = () => FR.srv.me === frMe() ? frIds(FR.srv.in) : [], frOut = () => FR.srv.me === frMe() ? frIds(FR.srv.out) : [];
+const frNudge = (id, k) => frPub('offpiste/v1/frq/' + id, { k, f: frMe(), n: myName(), t: Date.now() });
+async function frSync(force) {
+  const me = frMe(); if (!me) { FR.srv = { f: [], in: [], out: [] }; return; }
+  if (!force && Date.now() - FR.syncAt < 4000) return; FR.syncAt = Date.now();
+  let d; try { d = await acctCall('/friends/get', { token: ACCT.tok }); } catch (e) { if (e.status === 401) FR.srv = { f: [], in: [], out: [] }; frRender(); return; }
+  FR.srv = { me, f: d.friends || [], in: d.in || [], out: d.out || [] };
+  try { localStorage.setItem('op-fr-srv', JSON.stringify(FR.srv)); } catch (e) {}
+  for (const id in FR.on) if (!frList().some((f) => f.id === id)) delete FR.on[id];
+  frWire(); frRender(); frMigrate();
+  for (const r of frIn()) if (!FR.asked.has(r.id)) { FR.asked.add(r.id); frAsk(r.u + ' wants to be friends', 'Accept', () => frRespond(r.id, true)); }
+}
+// the old lists were just names typed on this device: turn each into a real request, once
+async function frMigrate() {
+  let old; try { old = JSON.parse(localStorage.getItem('op-daily-friends2') || '[]'); } catch (e) { old = []; }
+  if (!Array.isArray(old) || !old.length || FR.migr) return; FR.migr = true;
+  for (const f of old.slice(0, 30)) { if (!f || !FR_OK.test(f.id) || f.id === frMe()) continue;
+    try { const r = await acctCall('/friends/request', { token: ACCT.tok, user: f.id }); if (r.state === 'sent') frNudge(f.id, 'req'); if (r.state === 'friends') frNudge(f.id, 'acc'); } catch (e) {} }
+  try { localStorage.removeItem('op-daily-friends2'); } catch (e) {} if (typeof acctPush === 'function') acctPush();
+  frSync(true);
+}
 const frClients = () => { try { return (PUB && PUB.clients) || []; } catch (e) { return []; } };
 function frPub(topic, obj, keep) { const m = JSON.stringify(obj); let ok = false; for (const c of frClients()) if (c.connected) { c.publish(topic, m, { qos: 0, retain: !!keep }); ok = true; } return ok; }
 // Dec 8 (user: online status was wrong). A friend is online while their heartbeat keeps coming: 25 s, or 90 s when their tab is
@@ -7348,21 +7373,29 @@ function frMsg(topic, buf, pk) {
       const code = cleanCode(d.r || ''); if (code.length < 3 || !frList().some((f) => f.id === from)) return;
       const key = from + '|' + code; FR.inv = FR.inv || new Map(); if (Date.now() - (FR.inv.get(key) || 0) < 30000) return; FR.inv.set(key, Date.now());   // the same invite arrives once per relay
       frInvite(name, code, LEVELS[d.lv] ? d.lv : null); }
-    else if (d.k === 'add' && !FR.seenReq.has(from)) { FR.seenReq.add(from);
-      if (!frList().some((f) => f.id === from)) frAsk(from + ' added you as a friend', 'Add back', () => frAdd(from)); }
+    else if (d.k === 'req' || d.k === 'acc' || d.k === 'rm') { if (pk && pk.retain) return; frSync(true);
+      if (d.k === 'acc') setTimeout(() => { if (frList().some((f) => f.id === from) && typeof netToast === 'function') netToast(name + ' accepted your friend request'); }, 1500); }
   }
 }
-function frAdd(raw) {
+async function frAdd(raw) {
   if (!frMe()) return 'Sign in first: friends are added by username.';
   const id = String(raw || '').trim().replace(/^@/, '').toLowerCase();
   if (!FR_OK.test(id)) return 'Usernames are 3 to 16 letters, numbers or _.';
   if (id === frMe()) return 'That\'s you!';
-  const l = frList(); if (l.some((f) => f.id === id)) return id + ' is already on your list.';
-  l.push({ id }); frSave(l); frWire();
-  frPub('offpiste/v1/frq/' + id, { k: 'add', f: frMe(), n: myName() });
-  frRender(); return '';
+  if (frList().some((f) => f.id === id)) return id + ' is already your friend.';
+  if (frOut().some((f) => f.id === id)) return 'Request already sent to ' + id + '.';
+  let r; try { r = await acctCall('/friends/request', { token: ACCT.tok, user: id }); } catch (e) { return e.message; }
+  frNudge(id, r.state === 'friends' ? 'acc' : 'req'); await frSync(true);
+  return r.state === 'friends' ? 'You and ' + r.user + ' are friends now!' : 'Request sent to ' + r.user + '. They\'ll show up once they accept.';
 }
-function frRemove(id) { frSave(frList().filter((f) => f.id !== id)); delete FR.on[id]; frRender(); }
+async function frRespond(id, yes) {
+  try { await acctCall('/friends/respond', { token: ACCT.tok, user: id, accept: !!yes }); } catch (e) { if (typeof netToast === 'function') netToast(e.message); return; }
+  if (yes) frNudge(id, 'acc'); await frSync(true);
+}
+async function frRemove(id) {
+  try { await acctCall('/friends/remove', { token: ACCT.tok, user: id }); } catch (e) { if (typeof netToast === 'function') netToast(e.message); return; }
+  frNudge(id, 'rm'); delete FR.on[id]; await frSync(true);
+}
 function frJoin(f) { const o = FR.on[f.id]; if (!o || !o.r) return;
   if (NET.room && NET.code === o.r) return; if (NET.room) leaveRoom(); if (o.lv !== LEVEL && LEVELS[o.lv]) setLevel(o.lv); joinRoom(o.r); closeSheet(); }
 function frInviteSend(f) {
@@ -7392,13 +7425,14 @@ function frSheet() {
     '<div class="frMe"><small>Your username</small><b id="frMyId"></b></div>' +
     '<button type="button" class="frSign" hidden>Sign in to add friends</button>' +
     '<form class="frAdd"><input id="frIn" maxlength="17" placeholder="Their username" autocomplete="off" spellcheck="false"><button type="submit">Add</button></form>' +
-    '<p class="note" id="frNote">Type a friend\'s username exactly. You\'ll see when they\'re online and can join their game.</p>' +
+    '<p class="note" id="frNote">Type a friend\'s username to send a request. Once they accept, you\'ll see when they\'re online and can join their game.</p>' +
     '<button type="button" class="frLink">Copy invite link</button><div class="frList" id="frList"></div>';
   (document.querySelector('.sheet') ? document.querySelector('.sheet').parentNode : document.body).append(s);
   s.querySelector('.back').addEventListener('click', () => closeSheet());
   s.querySelector('.frSign').addEventListener('click', () => { if (typeof acctOpen === 'function') acctOpen(); });
-  s.querySelector('.frAdd').addEventListener('submit', (e) => { e.preventDefault(); const inp = s.querySelector('#frIn'), err = frAdd(inp.value);
-    s.querySelector('#frNote').textContent = err || 'Added! They\'ll show as online when they\'re playing.'; if (!err) inp.value = ''; });
+  s.querySelector('.frAdd').addEventListener('submit', async (e) => { e.preventDefault(); const inp = s.querySelector('#frIn'), btn = s.querySelector('.frAdd button'), note = s.querySelector('#frNote');
+    if (btn.disabled) return; btn.disabled = true; note.textContent = 'Sending…';
+    const msg = await frAdd(inp.value); btn.disabled = false; note.textContent = msg; if (/^(Request sent|You and)/.test(msg)) inp.value = ''; });
   s.querySelector('#frIn').addEventListener('keydown', (e) => e.stopPropagation());
   s.querySelector('.frLink').addEventListener('click', (e) => { const b = e.currentTarget; if (typeof partyShare === 'function') partyShare(b); setTimeout(() => { b.textContent = 'Copy invite link'; }, 2700); });
   FR.el = s; return s;
@@ -7410,29 +7444,38 @@ function frRender() {
   FR.el.querySelector('.frMe').hidden = !me; FR.el.querySelector('#frMyId').textContent = me ? ACCT.user : '';
   FR.el.querySelector('.frSign').hidden = !!me; FR.el.querySelector('.frAdd').hidden = !me;
   const box = FR.el.querySelector('#frList'); box.textContent = ''; const now = Date.now();
+  const head = (txt) => { const h = document.createElement('p'); h.className = 'frHead'; h.textContent = txt; box.append(h); };
+  const btn = (txt, cls, fn, aria) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = txt; if (aria) b.setAttribute('aria-label', aria); b.addEventListener('click', fn); return b; };
+  const pend = (f, sub, ...bs) => { const row = document.createElement('div'); row.className = 'frRow req'; const who = document.createElement('div'); who.className = 'frWho';
+    const nm = document.createElement('b'); nm.textContent = f.u; const st = document.createElement('small'); st.textContent = sub; who.append(nm, st); row.append(who, ...bs); box.append(row); };
+  const inc = frIn(), out = frOut();
+  if (me && inc.length) { head('Requests · ' + inc.length);
+    for (const f of inc) pend(f, 'Wants to be friends', btn('Accept', 'frJoin', () => frRespond(f.id, true)), btn('✕', 'frX', () => frRespond(f.id, false), 'Decline ' + f.u)); }
   const live = (f) => frLive(f.id);
   const l = frList().sort((a, b) => live(b) - live(a) || a.id.localeCompare(b.id));
-  if (!l.length) { const p = document.createElement('p'); p.className = 'note'; p.textContent = me ? 'No friends yet. Add someone\'s username above.' : 'Sign in, then add friends by their username.'; box.append(p); }
+  if (!l.length && !inc.length && !out.length) { const p = document.createElement('p'); p.className = 'note'; p.textContent = me ? 'No friends yet. Add someone\'s username above.' : 'Sign in, then add friends by their username.'; box.append(p); }
   let lastOn = null;
   for (const f of l) {
     const o = FR.on[f.id], on = live(f);
     if (on !== lastOn) { lastOn = on; const h = document.createElement('p'); h.className = 'frHead'; h.textContent = (on ? 'Online · ' : 'Offline · ') + l.filter((g) => live(g) === on).length; box.append(h); }
     const row = document.createElement('div'); row.className = 'frRow' + (on ? ' live' : '');
     const who = document.createElement('div'); who.className = 'frWho';
-    const nm = document.createElement('b'); nm.textContent = o && o.n && o.n.toLowerCase() !== f.id ? o.n + ' (' + f.id + ')' : f.id; const st = document.createElement('small');
+    const nm = document.createElement('b'); nm.textContent = o && o.n && o.n.toLowerCase() !== f.id ? o.n + ' (' + f.u + ')' : f.u; const st = document.createElement('small');
     st.textContent = !on ? 'Offline' : o.r ? (o.r === NET.code ? 'In your room' : (o.s === 'play' ? 'Riding ' : 'In a room on ') + LEVELS[o.lv].name) : o.s === 'play' ? 'Riding ' + LEVELS[o.lv].name : 'In the lobby';
     who.append(nm, st); row.append(who);
     if (on && o.r && o.r !== NET.code) { const j = document.createElement('button'); j.type = 'button'; j.className = 'frJoin'; j.textContent = 'Join'; j.addEventListener('click', () => frJoin(f)); row.append(j); }
     if (on && me && (!NET.room || o.r !== NET.code)) { const j = document.createElement('button'); j.type = 'button'; j.className = 'frJoin'; j.textContent = 'Invite'; j.addEventListener('click', () => frInviteSend(f)); row.append(j); }
     const x = document.createElement('button'); x.type = 'button'; x.className = 'frX'; x.textContent = '✕'; x.setAttribute('aria-label', 'Remove ' + f.id);
-    x.addEventListener('click', () => frRemove(f.id)); row.append(x); box.append(row);
+    x.addEventListener('click', () => { if (x.dataset.sure) frRemove(f.id); else { x.dataset.sure = 1; x.textContent = 'Remove?'; x.classList.add('sure'); } }); row.append(x); box.append(row);
   }
+  if (me && out.length) { head('Sent · ' + out.length);
+    for (const f of out) pend(f, 'Waiting for them to accept', btn('Cancel', 'frX wide', () => frRemove(f.id), 'Cancel request to ' + f.u)); }
 }
 // the Friends button on the play screen (where Multiplayer used to be)
 function frSide() { const em = document.getElementById('frSum'); if (!em) return; const now = Date.now();
-  const n = frList().filter((f) => frLive(f.id)).length;
-  em.textContent = !frMe() ? 'Sign in to add' : n ? n + ' online' : frList().length ? 'None online' : 'Add friends'; }
-function frOpen() { frSheet(); openSheet('sheetFriends'); frRender(); }
+  const n = frList().filter((f) => frLive(f.id)).length, q = frIn().length;
+  em.textContent = !frMe() ? 'Sign in to add' : q ? q + (q > 1 ? ' requests' : ' request') : n ? n + ' online' : frList().length ? 'None online' : 'Add friends'; }
+function frOpen() { frSheet(); openSheet('sheetFriends'); frRender(); frSync(true); }
 setTimeout(function () {
   const side = document.querySelector('.lbSide');
   const mp = side && side.querySelector('[data-sheet=sheetPlay]'); if (mp) mp.style.display = 'none';   // Multiplayer button: gone (user, Dec 7)
@@ -7441,6 +7484,8 @@ setTimeout(function () {
   // announce ourselves every 8 s (only when signed in, only to the relays the game already holds open)
   const beat = () => { try { nameSync(); frWire(); const me = frMe(); if (me) frPub('offpiste/v1/fr/' + me, frStatus(), true); } catch (e) {} frRender(); };
   setTimeout(beat, 2500); setInterval(beat, 8000);
+  setTimeout(() => frSync(true), 1800); setInterval(() => { if (!document.hidden) frSync(); }, 45000);
+  let lastMe = frMe(); setInterval(() => { const m = frMe(); if (m !== lastMe) { lastMe = m; FR.asked.clear(); FR.on = {}; frSync(true); } }, 1500);
   setInterval(() => { try { frWire(); frRender(); } catch (e) {} }, 2000);   // drop friends who went quiet without waiting for our next beat
   document.addEventListener('visibilitychange', beat);
   window.addEventListener('pagehide', () => { try { const me = frMe(); if (me) frPub('offpiste/v1/fr/' + me, { u: me, s: 'off', t: Date.now() }, true); } catch (e) {} });
@@ -7461,7 +7506,8 @@ setTimeout(function () {
     '.frAsk button.no{background:rgba(255,255,255,.12);color:#fff}' +
     '.frHead{margin:10px 0 0;font:700 11px var(--body,system-ui,sans-serif);letter-spacing:.08em;text-transform:uppercase;color:#aab2c5}' +
     '.frLink{width:100%;margin-top:8px;padding:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;font:800 italic 17px/1 var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase;cursor:pointer}.frLink:hover{background:rgba(255,255,255,.12)}' +
-    '.frRow:not(.live) .frJoin{background:rgba(255,255,255,.14);color:#fff}';
+    '.frRow:not(.live):not(.req) .frJoin{background:rgba(255,255,255,.14);color:#fff}.frRow.req{border-left-color:var(--lb,#ffd21f)}' +
+    '.frX.wide,.frX.sure{width:auto;padding:0 10px;font:800 italic 15px var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase}.frX.sure{background:rgba(255,80,80,.35)}.frAdd button:disabled{opacity:.6}';
   document.head.append(st);
 }, 0);
 
