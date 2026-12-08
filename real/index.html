@@ -2656,10 +2656,10 @@ function updateParticles(dt){
   if(typeof trailTick==='function') trailTick(dt);
   if(typeof swTick==='function') swTick(dt);
   if(pColDirty){ pGeo.attributes.aCol.needsUpdate=true; pColDirty=false; }
-  pUni.uMaxPx.value=Math.max(60,renderer.domElement.height*0.2);
+  pUni.uMaxPx.value=Math.max(60,renderer.domElement.height*(GFX.level==='low'?0.14:0.2));
   const drag=Math.exp(-1.7*dt);
   for(let i=0;i<MAXP;i++){
-    if(pAge[i]>=pLife[i]){ if(pAlpha[i]!==0) pAlpha[i]=0; continue; }
+    if(pAge[i]>=pLife[i]){ if(pAlpha[i]!==0){ pAlpha[i]=0; pSize[i]=0; } continue; }
     pAge[i]+=dt; const k=i*3;
     pVel[k]*=drag; pVel[k+1]=pVel[k+1]*drag-3.6*dt; pVel[k+2]*=drag;
     pPos[k]+=pVel[k]*dt; pPos[k+1]+=pVel[k+1]*dt; pPos[k+2]+=pVel[k+2]*dt;
@@ -2784,6 +2784,7 @@ function trailCentres(off){
   else { R.skiParts.L.updateWorldMatrix(true,false); R.skiParts.R.updateWorldMatrix(true,false);
     const a=R.skiParts.L.getWorldPosition(trV); ax=a.x; az=a.z; const b=R.skiParts.R.getWorldPosition(trV); bx=b.x; bz=b.z; }
   if(Math.hypot(ax-P.x,az-P.z)>1.4||Math.hypot(bx-P.x,bz-P.z)>1.4) return fb;   // tumbling: don't smear the groove
+  { const sx=-off.fz, sz=off.fx, la=(ax-P.x)*sx+(az-P.z)*sz, lb=(bx-P.x)*sx+(bz-P.z)*sz; ax=P.x+sx*la; az=P.z+sz*la; bx=P.x+sx*lb; bz=P.z+sz*lb; }
   if(BOARD){ const mx=(ax+bx)/2, mz=(az+bz)/2; return [mx,mz,mx,mz]; }
   return [ax,az,bx,bz];
 }
@@ -9177,6 +9178,7 @@ function rdTick(dt, now) {
       ['No rider', () => { try { HK.root.traverse((o) => { hkMasks.push([o, o.layers.mask]); o.layers.mask = 1 << 30; }); } catch (e) {} }, () => { for (const [o, m] of hkMasks) o.layers.mask = m; hkMasks.length = 0; }],
       ['Half res', () => { bench.pr = renderer.getPixelRatio(); renderer.setPixelRatio(bench.pr * 0.5); }, () => { renderer.setPixelRatio(bench.pr); }],
       ['No HUD blur', () => { bench.st = document.createElement('style'); bench.st.textContent = '*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}'; document.head.appendChild(bench.st); }, () => { bench.st.remove(); }],
+      ['No tracks', () => { trail.visible = trCap.visible = trPunch.visible = false; }, () => { trail.visible = trCap.visible = trPunch.visible = true; }],
       ['Nothing drawn', () => { bench.cm = camera.layers.mask; camera.layers.mask = 1 << 29; }, () => { camera.layers.mask = bench.cm; }],
       ['Normal again', () => {}, () => {}],
     ];
