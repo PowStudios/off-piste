@@ -922,6 +922,7 @@ body:not(.lobby) .sheet::before,body:not(.lobby) .sheet::after{display:none}
 .lbpJoin input{text-transform:uppercase;letter-spacing:.1em}
 .lbpJoin button,.lbpLeave{border:0;padding:8px 14px;background:rgba(255,255,255,.12);color:#fff;font:italic 800 16px/1 var(--lbFont);text-transform:uppercase;cursor:pointer}
 .lbpJoin button:hover,.lbpLeave:hover{background:rgba(255,255,255,.22)}
+.lbpPubRow button.lv{background:#ff5a4e;color:#fff}
 .lbpLeave{justify-self:start;padding:6px 10px;font-size:14px;color:rgba(255,255,255,.7);background:none}
 .lbpPub{display:grid;gap:5px;margin-top:4px;padding-top:9px;border-top:1px solid var(--lbLine)}
 .lbpPub[hidden]{display:none}
@@ -4659,7 +4660,7 @@ function trailTick(dt){ if(!dt) return; trAcc+=dt; if(trAcc<1/45) return; const 
     (r.trP||(r.trP=gp.clone())).copy(gp); } }
 
 // shop art: the rider wearing the item, rendered off-screen once and cached
-const PV={}; const PVW=360, PVH=450;
+const PV={}; const PVW=540, PVH=675;   // Dec 7: sharper, the item popup is full screen now
 // a relaxed cruising stance (captured from the rig) so shop renders don't use whatever pose the menu rider is in
 const PV_POSE=[0,0,0,-0.119,0,0,0.993,0,-0.7,0,0,0,0,1,0,0,0,0,0,0,1,-0.14,0,0,0,0,0,1,0.14,0,0,0,0,0,1,-0.09,0.91,0.07,-0.873,0,0.312,0.374,0.1,0.91,0.07,-0.873,0,-0.312,0.374,-0.2,0.58,-0.23,0.922,0,-0.217,0.322,0.2,0.58,-0.23,0.922,0,0.217,0.322,0,0.98,0.07,-0.13,0,0,0.992,0,0.63,0,0.041,0,0,0.999,-0.2,1.4,-0.04,0.679,0,0.685,0.264,-0.31,1.14,0.07,-0.896,0,-0.195,0.399,-0.28,0.98,-0.11,-0.896,0,-0.195,0.399,-0.27,0.95,-0.13,-0.896,0,-0.195,0.399,-0.26,0.92,-0.17,0.909,0,0.177,0.378,0.21,1.4,-0.04,0.679,0,-0.685,0.264,0.31,1.14,0.07,-0.896,0,0.195,0.399,0.28,0.98,-0.11,-0.896,0,0.195,0.399,0.27,0.95,-0.13,-0.896,0,0.195,0.399,0.26,0.92,-0.17,0.909,0,-0.177,0.378];
 function pvInit(){ if(PV.scene) return; PV.scene=new THREE.Scene(); PV.cam=new THREE.PerspectiveCamera(28,PVW/PVH,0.05,60);
@@ -5009,7 +5010,7 @@ function partyBeams() {
   $p('.lbpCode').addEventListener('click', (e) => partyShare($p('.lbpInvite')));
   $p('.lbpLeave').addEventListener('click', () => leaveRoom());
   $p('.lbpQuick').addEventListener('click', () => { if (typeof playOnline === 'function') playOnline(); });
-  $p('.lbpPubList').addEventListener('click', (e) => { const b = e.target.closest('[data-code]'); if (!b || b.disabled) return; const r = PUB.rooms.get(b.dataset.code); if (!r) return;
+  $p('.lbpPubList').addEventListener('click', (e) => { const b = e.target.closest('[data-code]'); if (!b || b.disabled) return; if (b.dataset.code === NET.code) { leaveRoom(); return; } const r = PUB.rooms.get(b.dataset.code); if (!r) return;
     if (NET.room) leaveRoom(); if (r.lv !== LEVEL) setLevel(r.lv); joinRoom(r.code); });
   function renderPubBox() {
     const box = $p('.lbpPub'), inP = partyIn(); box.hidden = inP && !isPub(NET.code || ''); if (box.hidden || typeof PUB === 'undefined') return;
@@ -5021,7 +5022,7 @@ function partyBeams() {
     L.querySelectorAll('.lbpPubRow').forEach((el, i) => { const r = list[i], here = r.code === NET.code, full = r.n >= PUB_MAX && !here;
       el.classList.toggle('here', here); el.querySelector('b').textContent = LEVELS[r.lv] ? LEVELS[r.lv].name : r.lv;
       el.querySelector('small').textContent = r.n + (r.n === 1 ? ' rider' : ' riders');
-      const b = el.querySelector('button'); b.dataset.code = r.code; b.textContent = here ? 'In' : full ? 'Full' : 'Join'; b.disabled = here || full; });
+      const b = el.querySelector('button'); b.dataset.code = r.code; b.textContent = here ? 'Leave' : full ? 'Full' : 'Join'; b.disabled = full; b.classList.toggle('lv', here); });
   }
   function renderParty() {
     const inP = partyIn(), L = NET.room ? partyLeader() : null;
@@ -5033,7 +5034,7 @@ function partyBeams() {
     $p('.lbpCode').hidden = !NET.room; $p('.lbpCode').textContent = NET.room ? (isPub(NET.code) ? 'Public · ' : 'Code ') + NET.code : '';
     $p('.lbpHead b').textContent = inP ? 'Party · ' + (NET.peers.size + 1) : isPub(NET.code || '') ? 'Public room' : 'Party';
     $p('.lbpInvite').textContent = inP ? 'Copy invite link' : '+ Invite friends';
-    $p('.lbpJoin').hidden = inP; $p('.lbpLeave').hidden = !NET.room;
+    $p('.lbpJoin').hidden = inP; $p('.lbpLeave').hidden = !NET.room; $p('.lbpLeave').textContent = isPub(NET.code || '') ? 'Leave lobby' : 'Leave party';
     $p('.lbpList').innerHTML = rows.map((r) => '<div class="lbpRow" style="--c:' + r.col + '"><i></i><b></b><small></small></div>').join('');
     $p('.lbpList').querySelectorAll('.lbpRow').forEach((el, i) => { el.querySelector('b').textContent = rows[i].name + (rows[i].lead && rows.length > 1 ? '  ★' : ''); el.querySelector('small').textContent = rows[i].me ? (rows[i].lead && rows.length > 1 ? 'Leader' : 'You') : rows[i].st; });
     const hint = rows.length > 1 ? (L && L.me ? 'You lead. When you drop in, your party drops in with you.' : 'The leader\'s Drop in takes the whole party.') : inP ? 'Waiting for friends. Send them the link.' : '';
@@ -5228,8 +5229,8 @@ function grabKeyName() {
   dl.after(h, g);
 })();
 // ===== challenges pay coins =====
-const CH_COINS = { cork7: 600, dbl: 600, s1080: 600, c10k: 600, hut: 600, race: 600, gates10: 600, misty: 300, rodeo: 300, sw540: 300, x5: 300, rails3: 300, air3: 300, spd90: 300 };
-function chCoins(id) { return CH_COINS[id] || 150; }
+const CH_COINS = { cork7: 200, dbl: 200, s1080: 200, c10k: 200, hut: 200, race: 200, misty: 100, rodeo: 100, sw540: 100, x5: 100, rails3: 100, air3: 100, spd90: 100 };   // Dec 7: user had too many coins (was 600/300/150)
+function chCoins(id) { return CH_COINS[id] || 50; }
 const CH_PAID = new Set(); try { for (const id of JSON.parse(localStorage.getItem('op-ch-paid') || '[]')) CH_PAID.add(id); } catch (e) {}
 function chPay(id) { if (CH_PAID.has(id)) return 0; CH_PAID.add(id); try { localStorage.setItem('op-ch-paid', JSON.stringify([...CH_PAID])); } catch (e) {}
   const n = chCoins(id); STORE.coins += n; coinSave(); coinSync(); return n; }
@@ -6755,135 +6756,6 @@ function passOpen() { passSheet(); passRender(); openSheet('sheetPass'); }
   '.passK{font:12px system-ui,sans-serif;color:#aeb4c2}.passS{margin-top:auto;font:700 12px system-ui,sans-serif;color:#cfd3de}.passCard.can .passS{color:var(--acc,#ffd21f)}';
   document.head.appendChild(st); }
 
-// ===== Emotes: press 1-8 (or the Emotes button) in the lobby or on the snow. Your party sees them too
-// (sent in your presence, played on your rider in their lobby and on the hill). Upper body only, so you can emote mid-run.
-const EMOTES = [
-  { id: 'wave', name: 'Wave', icon: '👋', dur: 2.4 },
-  { id: 'hype', name: 'Hype', icon: '🙌', dur: 2.8 },
-  { id: 'dab', name: 'Dab', icon: '😎', dur: 1.8 },
-  { id: 'flex', name: 'Flex', icon: '💪', dur: 2.4 },
-  { id: 'point', name: 'Number 1', icon: '☝️', dur: 2.2 },
-  { id: 'clap', name: 'Clap', icon: '👏', dur: 2.2 },
-  { id: 'shrug', name: 'Shrug', icon: '🤷', dur: 1.8 },
-  { id: 'bow', name: 'Bow', icon: '🙇', dur: 2.2 },
-];
-const EM = { cur: null, t0: 0, seq: 0, open: false };
-const emNow = () => performance.now() / 1000;
-const emDef = (id) => EMOTES.find((e) => e.id === id);
-function emPlay(id) {
-  const d = emDef(id); if (!d) return;
-  if (state !== 'title' && state !== 'play') return;
-  if (state === 'play' && (P.air || P.crash > 0)) return;
-  EM.cur = id; EM.t0 = emNow(); EM.seq = (EM.seq + 1) % 1000; emClose();
-  emBubble(d.icon);
-}
-const emActive = () => EM.cur && emNow() - EM.t0 < emDef(EM.cur).dur;
-// ---- the pose: hands, spine and head on top of whatever the rider is doing (root space: +Z forward, +Y up)
-function emApply(rd, p, id, t) {
-  const d = emDef(id); if (!d || t < 0 || t > d.dur) return false;
-  const sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
-  const k = sm(Math.min(t / 0.25, (d.dur - t) / 0.3));
-  const W = rd.restW, Lf = HK_LIFT, hp = W.hips.p, hd = W.head.p;
-  const dy = p.hip.y - (hp.y - Lf), shY = hd.y - Lf - 0.18 + dy;
-  const sgL = Math.sign(W.handL.p.x - hp.x) || 1, sg = { L: sgL, R: -sgL };
-  const tgt = {};
-  const H = (s, x, y, z) => { tgt[s] = hv(hp.x + sg[s] * x, y, hp.z + z); };
-  let spine = 0, lookX = 0, lookY = 0, twist = 0, hipY = 0;
-  const w = Math.sin(t * 9), u = Math.sin(t * 8);
-  if (id === 'wave') { H('R', 0.38 + w * 0.08, shY + 0.26, 0.1); lookX = sg.R * 0.25; }
-  else if (id === 'hype') { H('L', 0.27, shY + 0.42 + 0.05 * u, 0.06); H('R', 0.27, shY + 0.42 - 0.05 * u, 0.06); hipY = 0.035 * Math.abs(Math.sin(t * 8)); spine = -0.12; lookY = -0.25; }
-  else if (id === 'dab') { H('R', 0.58, shY + 0.24, 0.14); H('L', -0.12, shY + 0.06, 0.24); spine = 0.1; lookY = 0.32; lookX = sg.L * 0.55; twist = sg.R * 0.15; }
-  else if (id === 'flex') { const b = 0.03 * Math.sin(t * 6); H('L', 0.36, shY + 0.1 + b, 0.04); H('R', 0.36, shY + 0.1 + b, 0.04); spine = -0.06; lookY = -0.1; }
-  else if (id === 'point') { H('R', 0.2, shY + 0.46, 0.1); spine = -0.1; lookY = -0.45; }
-  else if (id === 'clap') { const c = 0.5 + 0.5 * Math.sin(t * 15); H('L', 0.03 + 0.08 * c, shY - 0.16, 0.34); H('R', 0.03 + 0.08 * c, shY - 0.16, 0.34); spine = 0.05; }
-  else if (id === 'shrug') { H('L', 0.4, shY - 0.26, 0.2); H('R', 0.4, shY - 0.26, 0.2); lookX = 0.25 * Math.sin(t * 3); lookY = -0.05; hipY = 0.02; }
-  else if (id === 'bow') { const b = sm(t / 0.6) * sm((d.dur - t) / 0.6); spine = 0.95 * b; lookY = 0.35 * b; H('L', 0.24, hp.y - Lf + dy + 0.05 - 0.15 * b, 0.12 + 0.25 * b); H('R', 0.24, hp.y - Lf + dy + 0.05 - 0.15 * b, 0.12 + 0.25 * b); }
-  for (const s of ['L', 'R']) if (tgt[s]) p.hands[s].lerp(tgt[s], k);
-  p.spine += spine * k; p.look.x += lookX * k; p.look.y += lookY * k; p.twist += twist * k; p.hip.y += hipY * k;
-  return k > 0.15;
-}
-// play an emote for a remote rider: their presence carries [id, seq]; a new seq starts it here
-function emFromPeer(r) {
-  const e = r && r.pres && r.pres.em; if (!Array.isArray(e) || !emDef(e[0])) return null;
-  if (r._emSeq !== e[1]) { r._emSeq = e[1]; r._emT0 = emNow(); }
-  return { id: e[0], t0: r._emT0 };
-}
-setTimeout(() => { try { emHook(); } catch (e) { console.warn('[emotes]', e); } }, 0);
-function emHook() {
-  const _pose = HKRider.prototype.pose;
-  HKRider.prototype.pose = function (p) {
-    const e = this._em, on = e && emApply(this, p, e.id, emNow() - e.t0);
-    _pose.call(this, p);
-    // poles stay out of the way while the hands are up
-    if (on) { for (const pl of this.poles) if (pl.visible) { pl.visible = false; this._emPoles = true; } }
-    else if (this._emPoles) { this._emPoles = false; if (!BOARD || this !== HK.rider) for (const pl of this.poles) pl.visible = true; }
-  };
-  if (typeof netExtra === 'function') { const _ne = netExtra; netExtra = function () { const o = _ne(); if (emActive()) o.em = [EM.cur, EM.seq]; return o; }; }
-}
-// every frame: who is emoting (you, your lobby mates, riders on the hill)
-// (never run at load: HK/NET are declared later in the script, so touching them early throws and stops everything)
-function emLoop() { requestAnimationFrame(emLoop); try { emTick(); } catch (e) {} }
-requestAnimationFrame(emLoop);
-function emTick() {
-  if (!HK.rider) return;
-  if (EM.cur && state === 'play' && (P.air || P.crash > 0)) EM.cur = null;   // airborne or bailing cancels it
-  HK.rider._em = emActive() ? { id: EM.cur, t0: EM.t0 } : null;
-  if (typeof NET === 'undefined' || !NET.peers) return;
-  for (const [id, r] of NET.peers) {
-    const e = emFromPeer(r);
-    if (r.hk && r.hk.rd) r.hk.rd._em = e;
-    const m = typeof LOBBY !== 'undefined' && LOBBY && LOBBY.mates && LOBBY.mates.get(id); if (m) m.r._em = e;
-  }
-}
-// ---- UI: Emotes button + picker, keys 1-8
-function emBubble(icon) {
-  const b = document.createElement('div'); b.className = 'emPop'; b.textContent = icon; document.body.appendChild(b);
-  setTimeout(() => b.remove(), 1400);
-}
-function emClose() { EM.open = false; const w = document.getElementById('emWheel'); if (w) w.hidden = true; }
-function emToggle() {
-  let w = document.getElementById('emWheel');
-  if (!w) {
-    w = document.createElement('div'); w.id = 'emWheel'; w.className = 'emWheel'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Emotes'); w.hidden = true;
-    w.innerHTML = '<p class="emHead">Emotes <small>press 1-8</small></p>';
-    const g = document.createElement('div'); g.className = 'emGrid'; w.append(g);
-    EMOTES.forEach((e, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'emB';
-      b.innerHTML = '<span class="emI"></span><b></b><kbd></kbd>'; b.querySelector('.emI').textContent = e.icon; b.querySelector('b').textContent = e.name; b.querySelector('kbd').textContent = i + 1;
-      b.addEventListener('click', () => emPlay(e.id)); g.append(b); });
-    document.body.appendChild(w);
-  }
-  EM.open = w.hidden; w.hidden = !w.hidden;
-  if (EM.open) { const f = w.querySelector('.emB'); if (f) f.focus(); }
-}
-(function () {
-  const b = document.createElement('button'); b.type = 'button'; b.id = 'emBtn'; b.className = 'emBtn'; b.setAttribute('aria-label', 'Emotes (keys 1 to 8)'); b.textContent = '😀';
-  b.addEventListener('click', (e) => { e.stopPropagation(); emToggle(); }); document.body.appendChild(b);
-  setInterval(() => { let on = false; try { on = state === 'title' || state === 'play'; } catch (e) {} b.hidden = !on; if (!on) emClose(); }, 250);
-  window.addEventListener('keydown', (e) => {
-    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) return;
-    const m = /^Digit([1-8])$/.exec(e.code);
-    if (m) { emPlay(EMOTES[+m[1] - 1].id); return; }
-    if (e.key === 'Escape' && EM.open) { emClose(); e.stopPropagation(); }
-  }, true);
-  document.addEventListener('click', (e) => { if (EM.open && !e.target.closest('#emWheel') && !e.target.closest('#emBtn')) emClose(); });
-})();
-{ const st = document.createElement('style'); st.textContent =
-  '.emBtn{position:fixed;left:14px;bottom:96px;z-index:40;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(16,19,34,.72);font-size:22px;line-height:1;cursor:pointer;backdrop-filter:blur(6px)}' +
-  '.emBtn:hover,.emBtn:focus-visible{background:rgba(16,19,34,.9);outline:2px solid var(--acc,#ffd21f);outline-offset:2px}' +
-  'body.lobby .emBtn{bottom:auto;top:84px}' +
-  '.emWheel{position:fixed;left:14px;bottom:150px;z-index:41;background:rgba(16,19,34,.92);border:1px solid rgba(255,255,255,.14);padding:10px;backdrop-filter:blur(8px);animation:emIn .16s ease-out}' +
-  'body.lobby .emWheel{bottom:auto;top:138px}' +
-  '@keyframes emIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}' +
-  '.emHead{margin:0 0 8px;font:800 italic 16px "Barlow Condensed",sans-serif;text-transform:uppercase;color:#fff;letter-spacing:.04em}.emHead small{font:500 12px system-ui,sans-serif;color:#9aa0b0;text-transform:none;margin-left:6px}' +
-  '.emGrid{display:grid;grid-template-columns:repeat(4,72px);gap:5px}' +
-  '.emB{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px 6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#fff;cursor:pointer}' +
-  '.emB:hover,.emB:focus-visible{background:rgba(255,210,31,.16);border-color:var(--acc,#ffd21f);outline:none}' +
-  '.emI{font-size:24px;line-height:1.1}.emB b{font:700 11px system-ui,sans-serif}.emB kbd{position:absolute;top:3px;right:5px;font:700 10px system-ui,sans-serif;color:#9aa0b0}' +
-  '.emPop{position:fixed;left:50%;top:14%;z-index:39;font-size:40px;pointer-events:none;transform:translate(-50%,0);animation:emPop 1.4s ease-out forwards}' +
-  '@keyframes emPop{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}15%{opacity:1;transform:translate(-50%,0) scale(1.1)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-40px) scale(1)}}' +
-  '@media (prefers-reduced-motion:reduce){.emPop,.emWheel{animation:none}}';
-  document.head.appendChild(st); }
-
 // ===== Admin (account based): only accounts the server lists as admin (Rauley) get this. Every player action
 // (coins, ban, delete, resort reset) goes through the account server, which checks the admin's token itself, so
 // showing this panel to someone else would do nothing for them. The ride toggles only change your own game. =====
@@ -7226,82 +7098,49 @@ function pxVis() {
   { const _rm = renderModes; renderModes = function () { _rm.apply(this, arguments); syncMode(); }; }
   syncMode();
 
-  // ---------- Map picker on Drop in ----------
-  const SKY = { back: ['#1b2550', '#5b6fb0'], park: ['#1c3d72', '#7fb0e6'], alpine: ['#21346a', '#8aa8de'], basin: ['#2a2d5c', '#9a8fc9'],
-    spines: ['#16203f', '#6f86b8'], creek: ['#1a2c4f', '#6aa0c8'], cattrack: ['#24365e', '#93b2d8'], glades: ['#14243f', '#4f6e8f'],
-    mega: ['#2b1f4f', '#c0739a'], steep: ['#151a33', '#5a6694'], everest: ['#0e1630', '#7c8fc4'] };
-  function tree(c, x, y, s) { c.fillStyle = '#1d3b2f'; c.beginPath(); c.moveTo(x, y - 18 * s); c.lineTo(x + 7 * s, y); c.lineTo(x - 7 * s, y); c.fill();
-    c.fillStyle = 'rgba(255,255,255,.75)'; c.beginPath(); c.moveTo(x, y - 18 * s); c.lineTo(x + 3 * s, y - 11 * s); c.lineTo(x - 3 * s, y - 11 * s); c.fill(); }
-  function kick(c, x, y, w, h) { c.fillStyle = 'rgba(60,80,140,.35)'; c.beginPath(); c.ellipse(x + w * 0.6, y + 2, w * 0.7, 3, 0, 0, Math.PI * 2); c.fill();
-    const g = c.createLinearGradient(x - w, y, x + w * 0.4, y - h); g.addColorStop(0, '#dfe7fa'); g.addColorStop(1, '#9fb3dd');
-    c.fillStyle = g; c.beginPath(); c.moveTo(x - w, y); c.quadraticCurveTo(x, y, x + w * 0.35, y - h); c.lineTo(x + w * 0.45, y - h * 0.9); c.lineTo(x + w * 0.45, y); c.closePath(); c.fill();
-    c.strokeStyle = '#5d74ad'; c.lineWidth = 1.5; c.stroke(); c.strokeStyle = '#ffd21f'; c.lineWidth = 2; c.beginPath(); c.moveTo(x + w * 0.35, y - h); c.lineTo(x + w * 0.45, y - h * 0.9); c.stroke(); }
-  function rail(c, x1, y1, x2, y2, rainbow, arc) {
-    const n = 14; for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 1) / n, a = (t) => -(arc || 0) * 4 * t * (1 - t);
-      c.strokeStyle = rainbow ? 'hsl(' + (i / n * 300) + ',85%,58%)' : '#cfd6e6'; c.lineWidth = 3; c.beginPath();
-      c.moveTo(x1 + (x2 - x1) * t0, y1 + (y2 - y1) * t0 + a(t0)); c.lineTo(x1 + (x2 - x1) * t1, y1 + (y2 - y1) * t1 + a(t1)); c.stroke(); }
-    c.strokeStyle = '#8a93a6'; c.lineWidth = 2; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x1, y1 + 7); c.moveTo(x2, y2); c.lineTo(x2, y2 + 7); c.stroke(); }
-  function drawMap(cv, id) {
-    const c = cv.getContext('2d'), W = cv.width, H = cv.height, sk = SKY[id] || SKY.back;
-    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, sk[0]); g.addColorStop(1, sk[1]); c.fillStyle = g; c.fillRect(0, 0, W, H);
-    c.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 18; i++) { const x = (i * 97 + id.length * 31) % W, y = (i * 53) % (H * 0.4); c.fillRect(x, y, 1.5, 1.5); }
-    // distant peaks
-    c.fillStyle = 'rgba(210,222,255,.35)'; c.beginPath(); c.moveTo(0, H * 0.5);
-    for (let i = 0; i <= 8; i++) c.lineTo(i * W / 8, H * (0.28 + ((i * 37 + id.length * 13) % 20) / 100)); c.lineTo(W, H); c.lineTo(0, H); c.fill();
-    const snow = (pts) => { const sg = c.createLinearGradient(0, H * 0.35, 0, H); sg.addColorStop(0, '#dfe8fb'); sg.addColorStop(1, '#ffffff'); c.fillStyle = sg; c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach((p) => c.lineTo(p[0], p[1])); c.closePath(); c.fill(); };
-    if (id === 'steep' || id === 'everest') {
-      snow([[0, H], [W * 0.12, H * 0.2], [W * 0.55, H * (id === 'everest' ? 0.08 : 0.15)], [W, H * 0.55], [W, H]]);
-      if (id === 'everest') { c.fillStyle = '#e53935'; c.fillRect(W * 0.55, H * 0.02, 2, 10); c.fillRect(W * 0.55, H * 0.02, 9, 5);
-        c.fillStyle = '#ffb300'; [[0.3, 0.7], [0.7, 0.75]].forEach(([x, y]) => { c.beginPath(); c.moveTo(W * x - 8, H * y); c.lineTo(W * x, H * y - 9); c.lineTo(W * x + 8, H * y); c.fill(); }); }
-      else { kick(c, W * 0.35, H * 0.55, 14, 7); kick(c, W * 0.6, H * 0.78, 14, 7); }
-      return;
-    }
-    snow([[0, H * 0.5], [W, H * 0.42], [W, H], [0, H]]);
-    if (id === 'back') { for (let i = 0; i < 7; i++) tree(c, 12 + i * 14 + (i % 2) * 5, H * 0.58 + (i % 3) * 6, 0.9); for (let i = 0; i < 5; i++) tree(c, W - 14 - i * 13, H * 0.54 + (i % 2) * 8, 0.9);
-      kick(c, W * 0.66, H * 0.82, 34, 22); rail(c, W * 0.18, H * 0.86, W * 0.44, H * 0.8, true, 6); }
-    else if (id === 'park') { kick(c, W * 0.24, H * 0.7, 18, 9); kick(c, W * 0.52, H * 0.72, 24, 14); kick(c, W * 0.82, H * 0.74, 30, 20);
-      rail(c, W * 0.1, H * 0.92, W * 0.34, H * 0.88, true, 5); rail(c, W * 0.44, H * 0.93, W * 0.68, H * 0.89, false); rail(c, W * 0.74, H * 0.95, W * 0.95, H * 0.91, true); }
-    else if (id === 'alpine') { c.strokeStyle = '#2b2f3a'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, H * 0.3); c.lineTo(W, H * 0.62); c.stroke();
-      [0.25, 0.6].forEach((t) => { c.fillStyle = '#3a3f4c'; c.fillRect(W * t, H * (0.3 + 0.32 * t), 3, 40); });
-      for (let i = 0; i < 4; i++) { c.fillStyle = '#e53935'; c.fillRect(W * (0.12 + i * 0.22), H * (0.32 + 0.32 * (0.12 + i * 0.22)) + 2, 7, 5); }
-      for (let i = 0; i < 4; i++) tree(c, W * 0.1 + i * 10, H * 0.82, 0.8); }
-    else if (id === 'basin') { c.fillStyle = '#5a5f6e'; c.fillRect(W * 0.3, H * 0.66, W * 0.25, 6); c.fillStyle = '#eef3ff';
-      [[0.2, 0.84], [0.28, 0.88], [0.7, 0.8], [0.78, 0.86]].forEach(([x, y]) => { c.beginPath(); c.arc(W * x, H * y, 8, Math.PI, 0); c.fill(); });
-      for (let i = 0; i < 3; i++) tree(c, W * 0.85 + i * 9, H * 0.62, 0.8); }
-    else if (id === 'spines') { c.fillStyle = '#ffffff'; c.strokeStyle = 'rgba(70,95,150,.5)'; c.lineWidth = 1;
-      for (let i = 0; i < 6; i++) { const x = W * (0.08 + i * 0.17); c.beginPath(); c.moveTo(x - 14, H); c.lineTo(x, H * 0.38); c.lineTo(x + 14, H); c.fill(); c.stroke(); } }
-    else if (id === 'creek') { c.fillStyle = '#b9c9e6'; c.beginPath(); c.moveTo(W * 0.35, H * 0.5); c.quadraticCurveTo(W * 0.2, H * 0.75, W * 0.4, H); c.lineTo(W * 0.62, H); c.quadraticCurveTo(W * 0.45, H * 0.75, W * 0.6, H * 0.48); c.fill();
-      c.fillStyle = '#7fd0ff'; c.fillRect(W * 0.47, H * 0.5, 6, 18); c.fillStyle = '#fff'; [[0.22, 0.7], [0.72, 0.68], [0.76, 0.76]].forEach(([x, y]) => { c.beginPath(); c.arc(W * x, H * y, 7, Math.PI, 0); c.fill(); }); }
-    else if (id === 'cattrack') { c.fillStyle = '#c9d4ea'; [0.6, 0.78, 0.94].forEach((y) => { c.beginPath(); c.moveTo(0, H * y); c.lineTo(W, H * (y - 0.06)); c.lineTo(W, H * (y - 0.02)); c.lineTo(0, H * (y + 0.04)); c.fill(); });
-      kick(c, W * 0.5, H * 0.72, 16, 8); }
-    else if (id === 'glades') { for (let i = 0; i < 22; i++) tree(c, (i * 47) % W + 6, H * 0.55 + ((i * 29) % 45) / 100 * H, 0.8 + (i % 3) * 0.15); }
-    else if (id === 'mega') { c.fillStyle = '#f7f9ff'; c.beginPath(); c.moveTo(W * 0.05, H * 0.2); c.lineTo(W * 0.12, H * 0.2); c.quadraticCurveTo(W * 0.22, H * 0.85, W * 0.4, H * 0.82);
-      c.quadraticCurveTo(W * 0.5, H * 0.8, W * 0.52, H * 0.6); c.lineTo(W * 0.55, H * 0.95); c.lineTo(W * 0.05, H * 0.95); c.fill(); c.strokeStyle = 'rgba(80,110,170,.45)'; c.stroke();
-      c.fillStyle = '#eef3ff'; c.beginPath(); c.moveTo(W * 0.7, H * 0.62); c.lineTo(W, H * 0.95); c.lineTo(W * 0.7, H * 0.95); c.fill(); }
-  }
+  // ---------- Map picker on Drop in: full screen, real screenshots (violet-hour-web/maps/<id>.jpg) ----------
+  const MAPS_DIR = /\/real\//.test(location.pathname) ? '../maps/' : 'maps/';
   function signSvg2(sign) { return typeof signSvg === 'function' ? signSvg(sign) : ''; }
-  let ov = null;
+  let ov = null, mpSel = null;
+  function mpShow(id) {
+    if (!ov || !LEVELS[id]) return; mpSel = id; const l = LEVELS[id];
+    const hero = ov.querySelector('.mpHero'), nx = new Image(); nx.src = MAPS_DIR + id + '.jpg';
+    nx.onload = () => { if (mpSel === id) { hero.style.backgroundImage = 'url(' + nx.src + ')'; hero.classList.remove('swap'); void hero.offsetWidth; hero.classList.add('swap'); } };
+    ov.querySelector('.mpName').textContent = l.name; ov.querySelector('.mpSign').innerHTML = signSvg2(l.sign);
+    ov.querySelector('.mpDesc').textContent = l.desc;
+    ov.querySelectorAll('.mpThumb').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
+    const cur = ov.querySelector('.mpThumb[aria-pressed=true]'); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  function mpGo(id) { id = id || mpSel; if (!LEVELS[id]) return; if (typeof roomBlock === 'function' && roomBlock(id)) return; closePick(); if (LEVEL !== id || USER_LEVEL !== id) setLevel(id); startRun(); }
   function picker() {
     if (ov) return ov;
     ov = mk('div', 'mapPick'); ov.hidden = true; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Choose a map');
-    const head = mk('div', 'mpHead'); head.append(mk('h2', '', 'Pick a map'));
-    const x = mk('button', 'mpX', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', closePick); head.append(x);
-    const grid = mk('div', 'mpGrid'); ov.append(head, grid);
+    ov.innerHTML = '<div class="mpHero"></div><div class="mpShade"></div>' +
+      '<div class="mpTop"><h2>Pick a map</h2><button type="button" class="mpX" aria-label="Close">✕</button></div>' +
+      '<div class="mpInfo"><div class="mpTitle"><span class="mpSign"></span><b class="mpName"></b></div><p class="mpDesc"></p>' +
+      '<button type="button" class="mpGo">Drop in<span aria-hidden="true">›</span></button></div>' +
+      '<div class="mpStrip" role="listbox" aria-label="Maps"></div>';
+    const strip = ov.querySelector('.mpStrip');
     for (const [id, l] of Object.entries(LEVELS)) {
-      const b = mk('button', 'mpCard'); b.type = 'button'; b.dataset.id = id;
-      const cv = document.createElement('canvas'); cv.width = 240; cv.height = 130; drawMap(cv, id);
-      const t = mk('div', 'mpT'); t.innerHTML = signSvg2(l.sign); t.append(mk('b', '', l.name));
-      b.append(cv, t, mk('small', '', l.desc));
-      b.addEventListener('click', () => { if (typeof roomBlock === 'function' && roomBlock(id)) return; closePick(); if (LEVEL !== id || USER_LEVEL !== id) setLevel(id); startRun(); });
-      grid.append(b);
+      const b = mk('button', 'mpThumb'); b.type = 'button'; b.dataset.id = id; b.setAttribute('role', 'option');
+      const im = new Image(); im.loading = 'lazy'; im.alt = ''; im.src = MAPS_DIR + id + '.jpg';
+      b.append(im, mk('b', '', l.name));
+      b.addEventListener('click', () => { if (mpSel === id) mpGo(id); else mpShow(id); });
+      b.addEventListener('dblclick', () => mpGo(id));
+      b.addEventListener('mouseenter', () => mpShow(id)); b.addEventListener('focus', () => mpShow(id));
+      strip.append(b);
     }
+    ov.querySelector('.mpX').addEventListener('click', closePick);
+    ov.querySelector('.mpGo').addEventListener('click', () => mpGo());
     (document.getElementById('title') || document.body).append(ov);
     return ov;
   }
-  function openPick() { const o = picker(); o.querySelectorAll('.mpCard').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === (USER_LEVEL || LEVEL)))); o.hidden = false;
-    const c = o.querySelector('[aria-pressed=true]') || o.querySelector('.mpCard'); if (c) c.focus(); }
+  function openPick() { const o = picker(); o.hidden = false; mpShow(USER_LEVEL || LEVEL); const g = o.querySelector('.mpGo'); if (g) g.focus(); }
   function closePick() { if (ov) ov.hidden = true; }
-  window.addEventListener('keydown', (e) => { if (ov && !ov.hidden && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closePick(); } }, true);
+  window.addEventListener('keydown', (e) => { if (!ov || ov.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closePick(); }
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const ids = Object.keys(LEVELS), i = ids.indexOf(mpSel); mpShow(ids[(i + (e.key === 'ArrowRight' ? 1 : -1) + ids.length) % ids.length]); e.preventDefault(); e.stopImmediatePropagation(); }
+    else if (e.key === 'Enter' && !(document.activeElement && document.activeElement.classList.contains('mpX'))) { e.preventDefault(); e.stopImmediatePropagation(); mpGo(); } }, true);
   const sb = $q('#startBtn');
   if (sb) sb.addEventListener('click', (e) => {
     if (state !== 'title' || RACE.pending) return;
@@ -7365,19 +7204,26 @@ function pxVis() {
   // ---------- styles ----------
   const st = document.createElement('style'); st.textContent =
     '#title .lbPlay .mtn.modePick{display:grid;grid-template-columns:1fr}#title .lbPlay .modePick .mtnCur{width:100%}' +
-    '.mapPick{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;padding:26px 28px;background:rgba(6,10,28,.86);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}' +
-    '.mapPick[hidden]{display:none}' +
-    '.mpHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}' +
-    '.mpHead h2{margin:0;font:800 italic 40px/1 var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase;color:#fff}' +
-    '.mpX{width:44px;height:44px;border:0;background:rgba(255,255,255,.1);color:#fff;font-size:20px;cursor:pointer}.mpX:hover{background:rgba(255,255,255,.2)}' +
-    '.mpGrid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;align-content:start;padding-bottom:12px}' +
-    '.mpCard{display:flex;flex-direction:column;gap:6px;padding:0 0 12px;border:2px solid transparent;background:var(--lbGlass,rgba(12,18,44,.72));color:#fff;text-align:left;font:inherit;cursor:pointer;transition:transform .12s,border-color .12s}' +
-    '.mpCard canvas{width:100%;height:auto;aspect-ratio:240/130;display:block}' +
-    '.mpCard:hover,.mpCard:focus-visible{transform:translateY(-3px);border-color:var(--lb,#ffd21f);outline:none}' +
-    '.mpCard[aria-pressed=true]{border-color:rgba(255,210,31,.6)}' +
-    '.mpT{display:flex;align-items:center;gap:8px;padding:0 12px}.mpT svg{width:16px;height:16px;flex:none}' +
-    '.mpT b{font:800 italic 22px/1 var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase}' +
-    '.mpCard small{padding:0 12px;font:13px/1.35 var(--body,system-ui,sans-serif);color:#c3cadb;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}' +
+    '.mapPick{position:fixed;inset:0;z-index:200;background:#060a1c;color:#fff;overflow:hidden}.mapPick[hidden]{display:none}' +
+    '.mpHero{position:absolute;inset:0;background:#0b1230 center/cover no-repeat}.mpHero.swap{animation:mpFade .35s ease}@keyframes mpFade{from{opacity:.35;transform:scale(1.03)}to{opacity:1;transform:none}}' +
+    '.mpShade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(4,8,26,.82) 0%,rgba(4,8,26,.35) 42%,transparent 65%),linear-gradient(0deg,rgba(4,8,26,.92) 0%,rgba(4,8,26,.4) 26%,transparent 45%),linear-gradient(180deg,rgba(4,8,26,.55),transparent 18%)}' +
+    '.mpTop{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;justify-content:space-between;padding:22px 28px}' +
+    '.mpTop h2{margin:0;font:800 italic 34px/1 var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase;letter-spacing:.02em}' +
+    '.mpX{width:48px;height:48px;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:22px;cursor:pointer}.mpX:hover{background:rgba(255,255,255,.26)}' +
+    '.mpInfo{position:absolute;left:36px;bottom:190px;width:min(560px,calc(100% - 72px));display:grid;gap:12px}' +
+    '.mpTitle{display:flex;align-items:center;gap:12px}.mpSign svg{width:30px;height:30px;display:block}' +
+    '.mpName{font:800 italic clamp(48px,7vw,96px)/.9 var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase;text-shadow:0 4px 24px rgba(0,0,0,.45)}' +
+    '.mpDesc{margin:0;font:16px/1.45 var(--body,system-ui,sans-serif);color:#e3e8f5;text-shadow:0 1px 8px rgba(0,0,0,.6);max-width:520px}' +
+    '.mpGo{justify-self:start;display:flex;align-items:center;gap:26px;height:68px;padding:0 28px;border:0;background:var(--lb,#ffd21f);color:#101322;font:800 italic 38px/1 var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase;cursor:pointer;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}.mpGo:hover{background:#ffe152}' +
+    '.mpStrip{position:absolute;left:0;right:0;bottom:0;display:flex;gap:10px;padding:16px 28px 22px;overflow-x:auto;scrollbar-width:thin}' +
+    '.mpThumb{position:relative;flex:none;width:200px;aspect-ratio:16/9;padding:0;border:0;background:#111a3d;cursor:pointer;overflow:hidden;box-shadow:inset 0 0 0 2px rgba(255,255,255,.18);transition:transform .14s,box-shadow .14s}' +
+    '.mpThumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}' +
+    '.mpThumb b{position:absolute;left:0;right:0;bottom:0;padding:16px 10px 7px;background:linear-gradient(0deg,rgba(4,8,26,.9),transparent);font:800 italic 17px/1 var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase;color:#fff;text-align:left}' +
+    '.mpThumb:hover,.mpThumb:focus-visible{transform:translateY(-4px);outline:none}' +
+    '.mpThumb[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--lb,#ffd21f);transform:translateY(-4px)}' +
+    '.shopModal{padding:0!important}.smCard{width:100vw!important;height:100vh;max-height:none!important;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr)!important;clip-path:none!important;box-shadow:none!important}' +
+    '.smArt{height:100%!important}.smInfo{padding:56px 48px!important;justify-content:center}.smInfo h2{font-size:clamp(46px,5vw,76px)!important}.smDesc{font-size:17px}' +
+    '@media (max-width:700px){.smCard{grid-template-columns:1fr!important;grid-template-rows:55vh auto}.smInfo{padding:20px!important}}' +
     '.pQuick{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}' +
     '.pqBtn{display:grid;gap:2px;padding:10px 12px;border:0;border-left:4px solid var(--lb,#ffd21f);background:rgba(255,255,255,.08);color:#fff;text-align:left;font:inherit;cursor:pointer}' +
     '.pqBtn:hover,.pqBtn:focus-visible{background:rgba(255,255,255,.16);outline:none}' +
@@ -7393,29 +7239,49 @@ function pxVis() {
     '.drRow b{font:800 italic 19px var(--lbFont,"Barlow Condensed",sans-serif)}' +
     '.drRow .got{opacity:.45}.drRow .now{background:var(--lb,#ffd21f);color:#101322}.drRow .now small{color:#3a3410}' +
     '.drClaim{width:100%;height:56px;border:0;background:var(--lb,#ffd21f);color:#101322;font:800 italic 26px var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase;cursor:pointer}' +
-    '@media (max-width:600px){.mapPick{padding:14px}.mpGrid{grid-template-columns:1fr 1fr;gap:8px}.mpCard small{display:none}.mpT b{font-size:17px}.pqBtn b{font-size:16px}.drRow b{font-size:15px}}';
+    '@media (max-width:600px){.mpInfo{left:16px;bottom:140px}.mpThumb{width:150px}.mpGo{height:56px;font-size:30px}.pqBtn b{font-size:16px}.drRow b{font-size:15px}}';
   document.head.appendChild(st);
 })();
 
-// ===== Dec 7: Friends. Each player has a friend code; add a friend's code to see when they're online,
-// where they're riding, join their room or invite them to yours. Presence rides the same public relays as the
-// public-room directory (PUB.clients), so no server change. Codes and the list live under op-daily-* keys so a
-// signed-in account carries them between devices.
-const FR = { on: {}, subs: new WeakMap(), seenReq: new Set(), lastInv: 0, el: null };
-const FR_A = 'ABCDEFGHJKMNQRSTVWXYZ23456789';   // no P/U (so a code can never look like a PUBxx room), no look-alikes
-function frId() {
-  let id = ''; try { id = localStorage.getItem('op-daily-fid') || ''; } catch (e) {}
-  if (!/^[A-Z2-9]{6}$/.test(id)) { id = ''; for (let i = 0; i < 6; i++) id += FR_A[Math.floor(Math.random() * FR_A.length)]; try { localStorage.setItem('op-daily-fid', id); } catch (e) {} }
-  return id;
-}
-function frList() { try { const l = JSON.parse(localStorage.getItem('op-daily-friends') || '[]'); return Array.isArray(l) ? l.filter((f) => f && /^[A-Z2-9]{6}$/.test(f.id)).slice(0, 50) : []; } catch (e) { return []; } }
-function frSave(l) { try { localStorage.setItem('op-daily-friends', JSON.stringify(l.slice(0, 50))); } catch (e) {} if (typeof acctPush === 'function') acctPush(); }
+// ===== Dec 7: Names + Friends.
+// Your name in the game is your account username (change it in Settings > Display name). Friends are added by
+// typing their username; you see when they're online, where they're riding, and can join or invite them.
+// Presence rides the same public relays as the public-room directory (PUB.clients), keyed by lowercase username,
+// so no server change. The friends list lives under an op-daily-* key so the account carries it between devices.
+const FR = { on: {}, subs: new WeakMap(), seenReq: new Set(), lastInv: 0, el: null, user: undefined };
+const FR_OK = /^[a-z0-9_]{3,16}$/;
+const frMe = () => (typeof ACCT !== 'undefined' && ACCT.user && ACCT.tok) ? String(ACCT.user).toLowerCase() : null;
+function frList() { try { const l = JSON.parse(localStorage.getItem('op-daily-friends2') || '[]'); return Array.isArray(l) ? l.filter((f) => f && FR_OK.test(f.id)).slice(0, 60) : []; } catch (e) { return []; } }
+function frSave(l) { try { localStorage.setItem('op-daily-friends2', JSON.stringify(l.slice(0, 60))); } catch (e) {} if (typeof acctPush === 'function') acctPush(); }
 const frClients = () => { try { return (PUB && PUB.clients) || []; } catch (e) { return []; } };
 function frPub(topic, obj) { const m = JSON.stringify(obj); let ok = false; for (const c of frClients()) if (c.connected) { c.publish(topic, m, { qos: 0 }); ok = true; } return ok; }
-function frStatus() { return { n: myName(), r: NET.room ? NET.code : '', lv: LEVEL, s: state === 'play' ? 'play' : 'lobby', t: Date.now() }; }
+function frStatus() { return { u: frMe(), n: myName(), r: NET.room ? NET.code : '', lv: LEVEL, s: state === 'play' ? 'play' : 'lobby', t: Date.now() }; }
+
+// ---------- names: username by default, a custom display name from Settings ----------
+function nameSync() {
+  const mn = document.getElementById('mpName'); if (!mn) return;
+  let custom = ''; try { custom = localStorage.getItem('op-daily-dname') || ''; } catch (e) {}
+  const want = cleanName(custom) || (typeof ACCT !== 'undefined' && ACCT.user) || cleanName(mn.value) || 'Rider';
+  if (mn.value !== want) { mn.value = want; mn.dispatchEvent(new Event('input')); }
+  const si = document.getElementById('dnameIn'); if (si && document.activeElement !== si) si.value = cleanName(custom);
+  if (si) si.placeholder = (typeof ACCT !== 'undefined' && ACCT.user) || 'Rider';
+}
+setTimeout(function () {   // deferred: ACCT/NET are declared further down the game script
+  const set = document.getElementById('sheetSettings'); if (!set) return;
+  const row = document.createElement('div'); row.className = 'set dnameSet';
+  row.innerHTML = '<span>Display name</span><input id="dnameIn" maxlength="16" autocomplete="off" spellcheck="false">';
+  const first = set.querySelector('.set'); if (first) first.before(row); else set.append(row);
+  const inp = row.querySelector('input');
+  inp.addEventListener('keydown', (e) => e.stopPropagation());
+  inp.addEventListener('change', () => { const v = cleanName(inp.value); try { if (v) localStorage.setItem('op-daily-dname', v); else localStorage.removeItem('op-daily-dname'); } catch (e) {} nameSync(); if (typeof acctPush === 'function') acctPush(); });
+  // the party panel no longer asks for a name
+  const pn = document.querySelector('.lbpName'); if (pn) pn.style.display = 'none';
+  nameSync(); setTimeout(nameSync, 1500);
+}, 0);
+
 // keep each relay subscribed to our friends' presence and our own inbox
 function frWire() {
-  const me = frId(), want = ['offpiste/v1/frq/' + me, ...frList().map((f) => 'offpiste/v1/fr/' + f.id)];
+  const me = frMe(), want = [...(me ? ['offpiste/v1/frq/' + me] : []), ...frList().map((f) => 'offpiste/v1/fr/' + f.id)];
   for (const c of frClients()) {
     if (!c.connected) continue;
     let s = FR.subs.get(c);
@@ -7429,23 +7295,24 @@ function frMsg(topic, buf) {
   const parts = topic.split('/'), kind = parts[2], id = parts[3];
   if (kind === 'fr') {
     if (!frList().some((f) => f.id === id)) return;
-    FR.on[id] = { n: cleanName(String(d.n || '')).slice(0, 16) || 'Rider', r: cleanCode(d.r || ''), lv: LEVELS[d.lv] ? d.lv : 'back', s: d.s === 'play' ? 'play' : 'lobby', at: Date.now() };
+    FR.on[id] = { n: cleanName(String(d.n || '')).slice(0, 16) || id, r: cleanCode(d.r || ''), lv: LEVELS[d.lv] ? d.lv : 'back', s: d.s === 'play' ? 'play' : 'lobby', at: Date.now() };
     frRender();
-  } else if (kind === 'frq' && id === frId()) {
-    const from = String(d.f || ''); if (!/^[A-Z2-9]{6}$/.test(from) || from === frId()) return;
-    const name = cleanName(String(d.n || '')).slice(0, 16) || 'Rider';
+  } else if (kind === 'frq' && id === frMe()) {
+    const from = String(d.f || '').toLowerCase(); if (!FR_OK.test(from) || from === frMe()) return;
+    const name = cleanName(String(d.n || '')).slice(0, 16) || from;
     if (d.k === 'inv') { const code = cleanCode(d.r || ''); if (code.length < 3 || !frList().some((f) => f.id === from)) return; frInvite(name, code, LEVELS[d.lv] ? d.lv : null); }
     else if (d.k === 'add' && !FR.seenReq.has(from)) { FR.seenReq.add(from);
-      if (!frList().some((f) => f.id === from)) frAsk(name + ' added you as a friend', 'Add back', () => frAdd(from, name)); }
+      if (!frList().some((f) => f.id === from)) frAsk(from + ' added you as a friend', 'Add back', () => frAdd(from)); }
   }
 }
-function frAdd(id, name) {
-  id = String(id || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (!/^[A-Z2-9]{6}$/.test(id)) return 'Friend codes are 6 letters and numbers.';
-  if (id === frId()) return 'That\'s your own code.';
-  const l = frList(); if (l.some((f) => f.id === id)) return 'Already on your list.';
-  l.push({ id, n: name || '' }); frSave(l); frWire();
-  frPub('offpiste/v1/frq/' + id, { k: 'add', f: frId(), n: myName() });
+function frAdd(raw) {
+  if (!frMe()) return 'Sign in first: friends are added by username.';
+  const id = String(raw || '').trim().replace(/^@/, '').toLowerCase();
+  if (!FR_OK.test(id)) return 'Usernames are 3 to 16 letters, numbers or _.';
+  if (id === frMe()) return 'That\'s you!';
+  const l = frList(); if (l.some((f) => f.id === id)) return id + ' is already on your list.';
+  l.push({ id }); frSave(l); frWire();
+  frPub('offpiste/v1/frq/' + id, { k: 'add', f: frMe(), n: myName() });
   frRender(); return '';
 }
 function frRemove(id) { frSave(frList().filter((f) => f.id !== id)); delete FR.on[id]; frRender(); }
@@ -7454,8 +7321,8 @@ function frJoin(f) { const o = FR.on[f.id]; if (!o || !o.r) return;
 function frInviteSend(f) {
   if (Date.now() - FR.lastInv < 4000) return; FR.lastInv = Date.now();
   if (!NET.room) partyNew();
-  frPub('offpiste/v1/frq/' + f.id, { k: 'inv', f: frId(), n: myName(), r: NET.code, lv: LEVEL });
-  if (typeof netToast === 'function') netToast('Invite sent to ' + (FR.on[f.id] ? FR.on[f.id].n : f.n || 'your friend'));
+  frPub('offpiste/v1/frq/' + f.id, { k: 'inv', f: frMe(), n: myName(), r: NET.code, lv: LEVEL });
+  if (typeof netToast === 'function') netToast('Invite sent to ' + f.id);
 }
 // small popup for invites and friend requests
 function frAsk(text, yes, fn) {
@@ -7465,72 +7332,78 @@ function frAsk(text, yes, fn) {
   a.addEventListener('click', () => { box.remove(); fn(); }); b.addEventListener('click', () => box.remove());
   box.append(p, a, b); document.body.append(box); setTimeout(() => box.remove(), 20000);
 }
-function frInvite(name, code, lv) { frAsk(name + ' invited you to ride', 'Join', () => { if (state === 'play') { try { goMenu && goMenu(); } catch (e) {} }
+function frInvite(name, code, lv) { frAsk(name + ' invited you to ride', 'Join', () => {
+  if (state === 'play') { try { const mb = document.getElementById('menuBtn'); if (mb) mb.click(); } catch (e) {} }
   if (NET.room) leaveRoom(); if (lv && lv !== LEVEL) setLevel(lv); joinRoom(code); }); }
 
 function frSheet() {
   if (FR.el) return FR.el;
   const s = document.createElement('section'); s.className = 'sheet'; s.id = 'sheetFriends'; s.hidden = true; s.setAttribute('aria-label', 'Friends');
   s.innerHTML = '<header><button class="back">‹ Back</button><h2>Friends</h2></header>' +
-    '<div class="frMe"><small>Your friend code</small><b id="frMyId"></b><button type="button" class="frCopy">Copy</button></div>' +
-    '<form class="frAdd"><input id="frIn" maxlength="6" placeholder="Friend\'s code" autocomplete="off" spellcheck="false"><button type="submit">Add</button></form>' +
-    '<p class="note" id="frNote">Swap codes with a friend. You\'ll see when they\'re online and can join their room.</p><div class="frList" id="frList"></div>';
+    '<div class="frMe"><small>Your username</small><b id="frMyId"></b></div>' +
+    '<button type="button" class="frSign" hidden>Sign in to add friends</button>' +
+    '<form class="frAdd"><input id="frIn" maxlength="17" placeholder="Their username" autocomplete="off" spellcheck="false"><button type="submit">Add</button></form>' +
+    '<p class="note" id="frNote">Type a friend\'s username exactly. You\'ll see when they\'re online and can join their game.</p><div class="frList" id="frList"></div>';
   (document.querySelector('.sheet') ? document.querySelector('.sheet').parentNode : document.body).append(s);
   s.querySelector('.back').addEventListener('click', () => closeSheet());
-  s.querySelector('.frCopy').addEventListener('click', async (e) => { try { await navigator.clipboard.writeText(frId()); e.target.textContent = 'Copied!'; } catch (er) { e.target.textContent = frId(); } setTimeout(() => { e.target.textContent = 'Copy'; }, 1500); });
+  s.querySelector('.frSign').addEventListener('click', () => { if (typeof acctOpen === 'function') acctOpen(); });
   s.querySelector('.frAdd').addEventListener('submit', (e) => { e.preventDefault(); const inp = s.querySelector('#frIn'), err = frAdd(inp.value);
     s.querySelector('#frNote').textContent = err || 'Added! They\'ll show as online when they\'re playing.'; if (!err) inp.value = ''; });
   s.querySelector('#frIn').addEventListener('keydown', (e) => e.stopPropagation());
   FR.el = s; return s;
 }
 function frRender() {
-  if (!FR.el || FR.el.hidden) { frDot(); return; }
-  FR.el.querySelector('#frMyId').textContent = frId();
+  frSide();
+  if (!FR.el || FR.el.hidden) return;
+  const me = frMe();
+  FR.el.querySelector('.frMe').hidden = !me; FR.el.querySelector('#frMyId').textContent = me ? ACCT.user : '';
+  FR.el.querySelector('.frSign').hidden = !!me; FR.el.querySelector('.frAdd').hidden = !me;
   const box = FR.el.querySelector('#frList'); box.textContent = ''; const now = Date.now();
-  const l = frList().sort((a, b) => !!(FR.on[b.id] && now - FR.on[b.id].at < 25000) - !!(FR.on[a.id] && now - FR.on[a.id].at < 25000));
-  if (!l.length) { const p = document.createElement('p'); p.className = 'note'; p.textContent = 'No friends yet. Add someone\'s code above.'; box.append(p); }
+  const live = (f) => !!(FR.on[f.id] && now - FR.on[f.id].at < 25000);
+  const l = frList().sort((a, b) => live(b) - live(a) || a.id.localeCompare(b.id));
+  if (!l.length) { const p = document.createElement('p'); p.className = 'note'; p.textContent = me ? 'No friends yet. Add someone\'s username above.' : 'Sign in, then add friends by their username.'; box.append(p); }
   for (const f of l) {
-    const o = FR.on[f.id], live = !!(o && now - o.at < 25000), row = document.createElement('div'); row.className = 'frRow' + (live ? ' live' : '');
-    if (o && o.n && o.n !== f.n) { f.n = o.n; frSave(frList().map((x) => x.id === f.id ? { id: x.id, n: o.n } : x)); }
+    const o = FR.on[f.id], on = live(f), row = document.createElement('div'); row.className = 'frRow' + (on ? ' live' : '');
     const who = document.createElement('div'); who.className = 'frWho';
-    const nm = document.createElement('b'); nm.textContent = f.n || f.id; const st = document.createElement('small');
-    st.textContent = !live ? 'Offline · ' + f.id : o.r ? (o.r === NET.code ? 'In your room' : (o.s === 'play' ? 'Riding ' : 'In a room on ') + LEVELS[o.lv].name) : o.s === 'play' ? 'Riding ' + LEVELS[o.lv].name : 'In the lobby';
+    const nm = document.createElement('b'); nm.textContent = o && o.n && o.n.toLowerCase() !== f.id ? o.n + ' (' + f.id + ')' : f.id; const st = document.createElement('small');
+    st.textContent = !on ? 'Offline' : o.r ? (o.r === NET.code ? 'In your room' : (o.s === 'play' ? 'Riding ' : 'In a room on ') + LEVELS[o.lv].name) : o.s === 'play' ? 'Riding ' + LEVELS[o.lv].name : 'In the lobby';
     who.append(nm, st); row.append(who);
-    if (live && o.r && o.r !== NET.code) { const j = document.createElement('button'); j.type = 'button'; j.className = 'frJoin'; j.textContent = 'Join'; j.addEventListener('click', () => frJoin(f)); row.append(j); }
-    else if (live && o.r !== NET.code || live && !NET.room) { const j = document.createElement('button'); j.type = 'button'; j.className = 'frJoin'; j.textContent = 'Invite'; j.addEventListener('click', () => frInviteSend(f)); row.append(j); }
-    const x = document.createElement('button'); x.type = 'button'; x.className = 'frX'; x.textContent = '✕'; x.setAttribute('aria-label', 'Remove ' + (f.n || f.id));
+    if (on && o.r && o.r !== NET.code) { const j = document.createElement('button'); j.type = 'button'; j.className = 'frJoin'; j.textContent = 'Join'; j.addEventListener('click', () => frJoin(f)); row.append(j); }
+    else if (on && me && (!NET.room || o.r !== NET.code)) { const j = document.createElement('button'); j.type = 'button'; j.className = 'frJoin'; j.textContent = 'Invite'; j.addEventListener('click', () => frInviteSend(f)); row.append(j); }
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'frX'; x.textContent = '✕'; x.setAttribute('aria-label', 'Remove ' + f.id);
     x.addEventListener('click', () => frRemove(f.id)); row.append(x); box.append(row);
   }
-  frDot();
 }
-function frDot() { const b = document.querySelector('.lbTab[data-tab=friends]'); if (!b) return; const now = Date.now();
-  const n = frList().filter((f) => FR.on[f.id] && now - FR.on[f.id].at < 25000).length; b.textContent = n ? 'Friends · ' + n : 'Friends'; }
+// the Friends button on the play screen (where Multiplayer used to be)
+function frSide() { const em = document.getElementById('frSum'); if (!em) return; const now = Date.now();
+  const n = frList().filter((f) => FR.on[f.id] && now - FR.on[f.id].at < 25000).length;
+  em.textContent = !frMe() ? 'Sign in to add' : n ? n + ' online' : frList().length ? 'None online' : 'Add friends'; }
 function frOpen() { frSheet(); openSheet('sheetFriends'); frRender(); }
-(function () {
-  const bar = document.querySelector('.lbTabs'); if (!bar) return;
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'lbTab'; b.dataset.tab = 'friends'; b.textContent = 'Friends';
-  b.addEventListener('click', (e) => { e.stopPropagation(); frOpen(); bar.querySelectorAll('.lbTab').forEach((x) => x.setAttribute('aria-current', x === b ? 'page' : 'false')); });
-  const ref = bar.querySelector('[data-tab=settings]') || bar.querySelector('.lbKey:last-of-type'); if (ref) ref.before(b); else bar.append(b);
-  frId();
-  // announce ourselves every 8 s (only to the relays the game already holds open)
-  const beat = () => { try { frWire(); frPub('offpiste/v1/fr/' + frId(), frStatus()); } catch (e) {} frRender(); };
+setTimeout(function () {
+  const side = document.querySelector('.lbSide');
+  const mp = side && side.querySelector('[data-sheet=sheetPlay]'); if (mp) mp.style.display = 'none';   // Multiplayer button: gone (user, Dec 7)
+  if (side) { const b = document.createElement('button'); b.type = 'button'; b.className = 'mi frBtn'; b.innerHTML = '<span>Friends</span><em id="frSum">Add friends</em>';
+    b.addEventListener('click', (e) => { e.stopPropagation(); frOpen(); }); side.prepend(b); }
+  // announce ourselves every 8 s (only when signed in, only to the relays the game already holds open)
+  const beat = () => { try { nameSync(); frWire(); const me = frMe(); if (me) frPub('offpiste/v1/fr/' + me, frStatus()); } catch (e) {} frRender(); };
   setTimeout(beat, 2500); setInterval(beat, 8000);
   const st = document.createElement('style'); st.textContent =
-    '.frMe{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 10px;padding:12px 14px;background:rgba(255,255,255,.06);border-left:4px solid var(--lb,#ffd21f);margin-bottom:10px}' +
-    '.frMe small{grid-column:1;font:700 11px var(--body,system-ui,sans-serif);letter-spacing:.08em;text-transform:uppercase;color:#aab2c5}' +
-    '.frMe b{grid-column:1;font:800 italic 30px/1 var(--lbFont,"Barlow Condensed",sans-serif);letter-spacing:.12em}' +
-    '.frMe button,.frAdd button,.frJoin{border:0;padding:9px 16px;background:var(--lb,#ffd21f);color:#101322;font:800 italic 17px/1 var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase;cursor:pointer}' +
-    '.frMe button{grid-column:2;grid-row:1/3}' +
-    '.frAdd{display:grid;grid-template-columns:1fr auto;gap:6px}.frAdd input{padding:9px 12px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.25);color:#fff;font:700 16px var(--body,system-ui,sans-serif);text-transform:uppercase;letter-spacing:.12em}' +
+    '.dnameSet input{width:150px;padding:7px 9px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.25);color:#fff;font:700 15px var(--body,system-ui,sans-serif)}' +
+    '.frMe{display:grid;gap:2px;padding:12px 14px;background:rgba(255,255,255,.06);border-left:4px solid var(--lb,#ffd21f);margin-bottom:10px}.frMe[hidden],.frAdd[hidden],.frSign[hidden]{display:none}' +
+    '.frMe small{font:700 11px var(--body,system-ui,sans-serif);letter-spacing:.08em;text-transform:uppercase;color:#aab2c5}' +
+    '.frMe b{font:800 italic 28px/1 var(--lbFont,"Barlow Condensed",sans-serif)}' +
+    '.frAdd button,.frJoin,.frSign{border:0;padding:9px 16px;background:var(--lb,#ffd21f);color:#101322;font:800 italic 17px/1 var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase;cursor:pointer}' +
+    '.frSign{width:100%;padding:14px;font-size:20px;margin-bottom:8px}' +
+    '.frAdd{display:grid;grid-template-columns:1fr auto;gap:6px}.frAdd input{padding:9px 12px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.25);color:#fff;font:700 16px var(--body,system-ui,sans-serif)}' +
     '.frList{display:grid;gap:6px;margin-top:6px}.frRow{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:8px;padding:10px 12px;background:rgba(255,255,255,.05);border-left:4px solid rgba(255,255,255,.15)}' +
-    '.frRow.live{border-left-color:#35c98b}.frWho{display:grid;gap:1px}.frWho b{font:800 italic 20px/1.1 var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase}' +
+    '.frRow.live{border-left-color:#35c98b}.frWho{display:grid;gap:1px;min-width:0}.frWho b{font:800 italic 20px/1.1 var(--lbFont,"Barlow Condensed",sans-serif);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
     '.frWho small{font:13px var(--body,system-ui,sans-serif);color:#aab2c5}.frRow.live .frWho small{color:#7fe0b4}' +
     '.frX{border:0;width:32px;height:32px;background:rgba(255,255,255,.08);color:#cfd3de;cursor:pointer}.frX:hover{background:rgba(255,80,80,.3)}' +
     '.frAsk{position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:220;display:flex;align-items:center;gap:8px;padding:10px 12px 10px 16px;background:rgba(12,18,44,.95);border-left:4px solid var(--lb,#ffd21f);color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.4)}' +
     '.frAsk p{margin:0 6px 0 0;font:700 15px var(--body,system-ui,sans-serif)}.frAsk button{border:0;padding:8px 14px;background:var(--lb,#ffd21f);color:#101322;font:800 italic 16px var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase;cursor:pointer}' +
     '.frAsk button.no{background:rgba(255,255,255,.12);color:#fff}';
   document.head.append(st);
-})();
+}, 0);
 
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
