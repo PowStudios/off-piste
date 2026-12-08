@@ -3388,14 +3388,8 @@ function airStep(dt){
     if(ix && P.airT>0.05 && P.tLand<5){ const cur=dI*(P.takeStance+P.spin), tl=Math.max(P.tLand,0.2);
       if(P.spinGoal==null || P.spinDir!==dI || (cur>P.spinGoal+0.25 && ((Math.floor(cur/Math.PI+0.05)+1)*Math.PI-cur)/tl<=7.5)){ let k=Math.floor(cur/Math.PI+0.05)+1, n=0; while(n++<12 && ((k+1)*Math.PI-cur)/tl<=7.0) k++; P.spinGoal=k*Math.PI; P.spinDir=dI; }
       sT=dI*clamp((P.spinGoal-cur)/Math.max(0.1,tl*0.8-0.04),cur<P.spinGoal-0.05?5.2:-2.5,11)*Math.min(1,Math.abs(IN.x)/0.6); }
-    else { P.spinGoal=null;
-      if(window.__airDrift!==false && P.airT>0.05 && Math.abs(P.spinRate)>1){ const d=Math.sign(P.spinRate), r0=Math.abs(P.spinRate), cur=d*(P.takeStance+P.spin);
-        if(!P.spinDrift) P.spinDG=null;
-        if(P.tLand<5){ const tl=Math.max(P.tLand,0.2), tf=Math.max(0.1,tl-0.12), lo=Math.ceil(cur/Math.PI-0.1)*Math.PI;
-          if(P.spinDG==null){ const pr=(cur+r0*tf)/Math.PI; let best=null; for(const c of [Math.floor(pr)*Math.PI,Math.ceil(pr)*Math.PI]){ if(c<lo || (c-cur)/tf>11) continue; if(best==null || Math.abs((c-cur)/tf-r0)<Math.abs((best-cur)/tf-r0)) best=c; } P.spinDG=best!=null?best:lo; }
-          const g=Math.max(lo,P.spinDG); sT=d*clamp((g-cur)/tf,-2.5,11); }
-        else sT=d*r0; P.spinDrift=1; } else P.spinDrift=0; }
-    if(ix) P.spinDG=null; P.spinRate+=(sT-P.spinRate)*Math.min(1,(ix?(P.spinGoal!=null?8:6):P.spinDrift?5:2.2)*dt); }
+    else P.spinGoal=null;
+    P.spinRate+=(sT-P.spinRate)*Math.min(1,(ix?(P.spinGoal!=null?8:6):2.2)*dt); }
   // flip pacing: holding forward/back aims for the next whole flip that fits in the air you have;
   // if there isn't room for one, it holds you level instead of over/under-rotating you into the snow
   let fT=-yIn*6.0;
@@ -3408,11 +3402,10 @@ function airStep(dt){
       const capR=clamp(3.8+4.4*tl,5.4,11); if(P.flipN==null || P.flipDir!==dir || P.flipHold){ let n=Math.min(k+3,Math.floor((cur+0.5+5.2*Math.min(tl,3))/TAU)); if(n<=k) n=k+1; P.flipN=Math.max(n,mid?k+1:k); }
       while(P.flipN>k+1 && (P.flipN*TAU-cur-0.5)/tf>capR) P.flipN--;
       const go=P.flipN*TAU>cur+0.2, goal = go ? P.flipN*TAU : k*TAU+(k===0 && cur<1.5 ? 0.3 : 0);
-      P.flipHold=!go; P.flipGoal=goal; P.flipDir=dir; P.flipFinD=0; P.flipDG=null; if(go && dir*P.flipRate<6.5) P.flipRate=dir*6.5;
+      P.flipHold=!go; P.flipGoal=goal; P.flipDir=dir; P.flipFinD=0; if(go && dir*P.flipRate<6.5) P.flipRate=dir*6.5;
       fT=dir*(go ? clamp((goal-cur)/tf, 5, capR+1.5) : clamp((goal-cur)/tf, -3, 6));
     } else { P.flipGoal=null; P.flipN=null; if(iy) fT=-yIn*(P.airT<0.2?6.5:2.5);
-      if(!iy && P.airT>0.12 && P.tLand<5 && (P.flipFinD || Math.abs(P.flipRate)>1.5)){ const d=P.flipFinD||Math.sign(P.flipRate), cur=d*P.flip; let goal=Math.ceil((cur-0.6)/TAU)*TAU;
-        if(window.__airDrift!==false){ if(!P.flipFinD){ const lo=goal; goal=Math.max(lo,Math.round((cur+Math.abs(P.flipRate)*tl)/TAU)*TAU); while(goal>lo && (goal-cur)/tf>11) goal-=TAU; P.flipDG=goal; } else if(P.flipDG!=null) goal=Math.max(goal,P.flipDG); }
+      if(!iy && P.airT>0.12 && P.tLand<5 && (P.flipFinD || Math.abs(P.flipRate)>1.5)){ const d=P.flipFinD||Math.sign(P.flipRate), cur=d*P.flip, goal=Math.ceil((cur-0.6)/TAU)*TAU;
         if(goal-cur>0.05){ fT=d*clamp((goal-cur)/tf,5,11); P.flipFinD=d; fin=true; } else { fT=d*clamp((goal-cur)/0.15,-4,4); P.flipFinD=d; fin=true; } } }
   } else {
   if(iy && P.airT>0.12 && P.tLand<5){
