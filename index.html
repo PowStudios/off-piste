@@ -3417,21 +3417,21 @@ function airStep(dt){
     P.spinRate+=(sT-P.spinRate)*Math.min(1,(ix?(P.spinGoal!=null?8:6):2.2)*dt); }
   // flip pacing: holding forward/back aims for the next whole flip that fits in the air you have;
   // if there isn't room for one, it holds you level instead of over/under-rotating you into the snow
-  let fT=-yIn*4.0;   // Dec 8 (user: flips way too quick, esp. W): all flip rates ~35% slower
+  let fT=-yIn*6.0;
   let fin=false;
   if(window.__flipFix!==false){
     const tl=Math.max(P.tLand,0.18), tf=Math.max(0.15,tl*0.85-0.05);
     if(iy && P.airT>0.04 && P.tLand<5){
       const dir=-Math.sign(yIn), cur=dir*P.flip, next=(Math.floor(cur/TAU+0.02)+1)*TAU;
       const k=Math.floor(cur/TAU+0.02), mid=!P.flipHold && cur-k*TAU>0.6;
-      const capR=clamp(2.8+3.0*tl,4.0,8); if(P.flipN==null || P.flipDir!==dir || P.flipHold){ let n=Math.min(k+3,Math.floor((cur+0.5+3.8*Math.min(tl,3))/TAU)); if(n<=k) n=k+1; P.flipN=Math.max(n,mid?k+1:k); }
+      const capR=clamp(3.8+4.4*tl,5.4,11); if(P.flipN==null || P.flipDir!==dir || P.flipHold){ let n=Math.min(k+3,Math.floor((cur+0.5+5.2*Math.min(tl,3))/TAU)); if(n<=k) n=k+1; P.flipN=Math.max(n,mid?k+1:k); }
       while(P.flipN>k+1 && (P.flipN*TAU-cur-0.5)/tf>capR) P.flipN--;
       const go=P.flipN*TAU>cur+0.2, goal = go ? P.flipN*TAU : k*TAU+(k===0 && cur<1.5 ? 0.3 : 0);
-      P.flipHold=!go; P.flipGoal=goal; P.flipDir=dir; P.flipFinD=0; if(go && dir*P.flipRate<4.4) P.flipRate=dir*4.4;
-      fT=dir*(go ? clamp((goal-cur)/tf, 3.6, capR+1) : clamp((goal-cur)/tf, -3, 4.5));
-    } else { P.flipGoal=null; P.flipN=null; if(iy) fT=-yIn*(P.airT<0.2?4.4:2.0);
+      P.flipHold=!go; P.flipGoal=goal; P.flipDir=dir; P.flipFinD=0; if(go && dir*P.flipRate<6.5) P.flipRate=dir*6.5;
+      fT=dir*(go ? clamp((goal-cur)/tf, 5, capR+1.5) : clamp((goal-cur)/tf, -3, 6));
+    } else { P.flipGoal=null; P.flipN=null; if(iy) fT=-yIn*(P.airT<0.2?6.5:2.5);
       if(!iy && P.airT>0.12 && P.tLand<5 && (P.flipFinD || Math.abs(P.flipRate)>1.5)){ const d=P.flipFinD||Math.sign(P.flipRate), cur=d*P.flip, goal=Math.ceil((cur-0.6)/TAU)*TAU;
-        if(goal-cur>0.05){ fT=d*clamp((goal-cur)/tf,3.6,8); P.flipFinD=d; fin=true; } else { fT=d*clamp((goal-cur)/0.15,-4,4); P.flipFinD=d; fin=true; } } }
+        if(goal-cur>0.05){ fT=d*clamp((goal-cur)/tf,5,11); P.flipFinD=d; fin=true; } else { fT=d*clamp((goal-cur)/0.15,-4,4); P.flipFinD=d; fin=true; } } }
   } else {
   if(iy && P.airT>0.12 && P.tLand<5){
     const dir=-Math.sign(yIn), cur=dir*P.flip, tl=Math.max(P.tLand,0.18);
@@ -3439,8 +3439,8 @@ function airStep(dt){
       P.flipGoal=(next-cur)/tl<=10.5 ? next : Math.round(cur/TAU)*TAU; P.flipDir=dir; }
     fT = dir*clamp((P.flipGoal-cur)/tl, P.flipGoal>cur+0.2?5:-3, 10.5);
   } else P.flipGoal=null; }
-  if(iy && P.airT<=0.04 && -Math.sign(yIn)*P.flipRate<3.8) P.flipRate=-Math.sign(yIn)*3.8;
-  P.flipRate+=(fT-P.flipRate)*Math.min(1,(iy||fin?9:2.5)*dt);
+  if(iy && P.airT<=0.04 && -Math.sign(yIn)*P.flipRate<5.5) P.flipRate=-Math.sign(yIn)*5.5;
+  P.flipRate+=(fT-P.flipRate)*Math.min(1,(iy||fin?20:2.5)*dt);
   if(P.airT>0.04){
     let tL;
     if(window.__flipFix!==false){ const ds=0.05; let prev=P.y-physH(P.x,P.z); tL=prev<=0?0:4;
@@ -3457,6 +3457,11 @@ function airStep(dt){
       if((!iy && !P.flipFinD) || tL<0.12) P.flipRate+=(clamp(eF/tt,-6.5,6.5)-P.flipRate)*k;
     }
   }
+  // Dec 8 (user): "if u do a short jump and do more than 3 keys it makes it look really fast bc of landing assist". The spin/flip
+  // planners and the assist would whip up to 8.5-11 rad/s to finish an extra rotation in the last few tenths of a second. Cap the
+  // rotation speed by how big the air is: short airs stay at normal hold speed (landing already forgives ~90 deg), big airs unchanged.
+  if(P.air && !window.__noRotCap){ const T=(P.airT||0)+Math.min(Math.max(P.tLand||0,0),4), cap=clamp(6.6+(T-1.0)*4,6.6,11);
+    P.spinRate=clamp(P.spinRate,-cap,cap); P.flipRate=clamp(P.flipRate,-cap,cap); }
   { const a=Math.min(1,dt*6); P.spinRateV=(P.spinRateV||0)+(P.spinRate-(P.spinRateV||0))*a; P.flipRateV=(P.flipRateV||0)+(P.flipRate-(P.flipRateV||0))*Math.min(1,dt*12); }
   P.spin+=P.spinRate*dt; P.flip+=P.flipRate*dt; P.spinMax=Math.max(P.spinMax||0,Math.abs(P.spin));
   try{ asRand(); }catch(e){}
