@@ -2121,7 +2121,7 @@ function genChunk(z0,z1){
       else if(LEVEL==='creek'){ if(r<0.55) spawnRail(nextFeatureZ,r<0.2,0); nextFeatureZ -= GENMOD.feat*wrand(90,140); }
       else if(LEVEL==='cattrack'){ if(r<0.35) spawnKicker(nextFeatureZ); nextFeatureZ -= GENMOD.feat*wrand(140,200); }
       else if(LEVEL==='back'){ if(r<0.16) spawnRail(nextFeatureZ,false,null,{arc:wrand(0.8,1.3),rainbow:true}); else if(r<0.24) spawnRail(nextFeatureZ,false,null,{rainbow:true}); else if(r<0.48) spawnRail(nextFeatureZ); else if(r<0.58 && nextFeatureZ<-200){ spawnBigKicker(nextFeatureZ); nextFeatureZ -= 60; } else spawnKicker(nextFeatureZ); nextFeatureZ -= GENMOD.feat*wrand(70,115); }
-      else { if(r<0.45) spawnRail(nextFeatureZ); else spawnKicker(nextFeatureZ); nextFeatureZ -= GENMOD.feat*wrand(70,115); } }
+      else { if(r<0.2) spawnRail(nextFeatureZ); else if(r<0.36) spawnRail(nextFeatureZ,true); else if(r<0.44) spawnRail(nextFeatureZ,false,null,{arc:wrand(0.6,1.1),rainbow:WR()<0.5}); else if(r<0.54){ const s=WR()<0.5?-1:1; spawnRail(nextFeatureZ,true,-4*s); spawnRail(nextFeatureZ,false,4*s); } else spawnKicker(nextFeatureZ); nextFeatureZ -= GENMOD.feat*wrand(70,115); } }   // Dec 8 v3 (user: add boxes and stuff)
     while(LEVEL!=='everest' && LEVEL!=='park' && nextGateZ > z1 && !pastEnd(nextGateZ)){ spawnGate(nextGateZ); nextGateZ -= 160; }
   }
   const nP = LEVEL==='basin' ? 4+Math.floor(WR()*4) : LEVEL==='creek' ? 2+Math.floor(WR()*3) : LEVEL==='spines'||LEVEL==='cattrack' ? 0 : LEVEL==='park'||LEVEL==='mega'||LEVEL==='pipe'||LEVEL==='everest' ? 0 : LEVEL==='glades' ? 1+Math.floor(WR()*3) : WR()<0.75 ? (WR()<0.45?2:1) : 0;
@@ -2428,7 +2428,7 @@ function animateRig(dt,now){
   if(mode==='idle'){ c=0.1+Math.sin(now*0.0021)*0.025; lean=0.24; headYaw=Math.sin(now*0.0007)*0.5; }
   else if(mode==='ride'){
     c=0.17+tuck*0.45+charge*0.62+P.squash*0.55+Math.abs(P.turn)*0.12; lean=0.26+tuck*0.55+charge*0.18+P.squash*0.2;
-    side=-P.lean*0.6; twist=charge*IN.x*0.6 + P.turn*0.12; headYaw=-P.turn*0.25;
+    side=-P.lean*0.6; twist=charge*IN.x*1.05 + P.turn*0.12; headYaw=-P.turn*0.25-charge*IN.x*0.75; c+=charge*Math.abs(IN.x)*0.08;   // Dec 8 spin feel: wind-up
     { const swk=(!BOARD && Math.cos(P.stance)<-0.5)?1:0; RS.sw=(RS.sw||0)+(swk-(RS.sw||0))*Math.min(1,dt*4); const s=P.swSide||1;
       twist+=RS.sw*s*0.55; headYaw+=RS.sw*s*1.1; lean+=RS.sw*0.06; }
     { const vy=clamp(P.visYaw||0,-1.2,1.2); twist+=-vy*0.5; headYaw+=-vy*0.7; side+=vy*0.12; }
@@ -2439,8 +2439,9 @@ function animateRig(dt,now){
     const bk=clamp(fR/3.5,0,1)*(1-0.5*Math.min(1,Math.abs(sR)/5))*(1-P.grab)*Math.min(1,Math.sin(P.flip*0.5)**2*1.6+0.55*clamp(1-Math.abs(P.flip)/1.4,0,1))*clamp(((P.tLand||9)-0.18)/0.35,0,1); RS.bk=bk;
     c=0.2+fr*0.26+bk*0.55+P.grab*0.5; lift=fr*0.14+bk*0.12+P.grab*0.44; lean=0.18+fr*0.3*(1-bk)-bk*0.85+P.grab*0.72;
     { const k=Math.min(1,Math.abs(sR)/5);                      // committed spin: shoulders lead; slow tweak: shifty (upper body stays put)
-      twist=k*clamp(sR*0.1,-0.7,0.7)+(1-k)*clamp(-P.spin*0.85,-0.95,0.95);
-      c+=k*0.16; lift+=k*0.06; }
+      const op=clamp(1-((P.tLand||9)-0.12)/0.3,0,1)*Math.min(1,P.airT/0.25), tk=k*(1-op)*(1-P.grab*0.6)*Math.min(1,P.airT/0.18);   // Dec 8 spin feel
+      twist=clamp(k*sR*0.12*(1-op*0.6)+(P.spLag||0)*0.8,-1.05,1.05)+(1-k)*clamp(-P.spin*0.85,-0.95,0.95);
+      c+=k*0.1+tk*0.26-op*0.16*(1-P.grab); lift+=k*0.04+tk*0.12; RS.tk=tk; RS.op=op; }
     headYaw=clamp(wrap(-(P.takeStance+P.spin)),-1.25,1.25)*0.75-twist; headPitch=0.35;
     if(gd){ const tw=Math.min(gd.twMax||1.5,1+0.5*clamp((P.grabT-0.35)/0.4,0,1)); pitch=gd.pitch*P.grab*tw; cross=gd.cross*P.grab*tw; roll=gd.roll*P.grab*tw; side=(gd.hand==='L'?0.3:gd.hand==='R'?-0.3:0)*P.grab; headPitch+=0.5*P.grab; lift+=0.12*P.grab; }
   } else if(mode==='lift'){ c=0.95; lean=0.02; headYaw=Math.sin(now*0.0006)*0.6; headPitch=0.1;
@@ -2476,7 +2477,46 @@ function animateRig(dt,now){
     const w=0.14-0.066*RS.narrow, lead=0.07*RS.narrow*Math.sign(P.turn||P.hkSide||0);
     R.skiParts.L.position.x=-w; R.skiParts.R.position.x=w;
     R.skiParts.L.position.z=-lead; R.skiParts.R.position.z=lead;
-    R.skiParts.L.rotation.y=RS.cross*(1-RS.narrow); R.skiParts.R.rotation.y=-RS.cross*(1-RS.narrow); }
+    R.skiParts.L.rotation.y=RS.cross*(1-RS.narrow); R.skiParts.R.rotation.y=-RS.cross*(1-RS.narrow);
+    { const gr=P.grind&&!P.grind.rail.box&&!P.grind.rail.tube, gk=gr?Math.abs(Math.sin(P.stance+(P.visYaw||0))):1, tg=gr?1-gk:0;   // Dec 8 v3: feet together on top of a rail
+      RS.gn=(RS.gn||0)+(tg-(RS.gn||0))*Math.min(1,Math.max(0,dt)*16); const wg=0.072, ww=Math.abs(R.skiParts.R.position.x);
+      if(RS.gn>0.001){ R.skiParts.L.position.x=-(ww+(wg-ww)*RS.gn); R.skiParts.R.position.x=ww+(wg-ww)*RS.gn; }
+      if(P.grind){ R.skiParts.L.position.z*=1-RS.gn; R.skiParts.R.position.z*=1-RS.gn; R.skiParts.L.rotation.y=R.skiParts.R.rotation.y=0; R.skis.rotation.z=0; } }
+    // Dec 8: the skis move on their own instead of being welded parallel. Slow = a small wedge (more when braking slow),
+    // carving = the outside ski bites harder, speed = each ski chatters on its own, air = they drift and scissor a touch
+    // (tips apart while you tuck a spin) and come back parallel as you open up for the landing; landing = they slap and rebound a beat apart
+    if(window.__parallelSkis!==true){
+      const SI=RS.si||(RS.si={yL:0,yR:0,yLv:0,yRv:0,pL:0,pR:0,pLv:0,pRv:0,eL:0,eR:0,zL:0,zR:0,wasAir:false});
+      const sp=Math.hypot(P.vx,P.vz), tt=now*0.001, D=Math.min(0.05,Math.max(0.001,dt));
+      let yL=0,yR=0,pL=0,pR=0,eL=0,eR=0,zL=0,zR=0;
+      if(mode==='ride'){
+        const slow=clamp(1-(sp-2.5)/6,0,1), brk=clamp(P.brake||0,0,1)*clamp(1-(sp-5)/12,0,1), wedge=Math.max(slow*0.075,brk*0.2)*(1-RS.narrow)*(1-(P.hk||0));
+        yL-=wedge; yR+=wedge;
+        const tr=clamp((P.turn||0)/0.3,-1,1), sk=Math.min(1,sp/14); eL=eR=-tr*0.11*sk; if(tr>0) eR*=1.4; else eL*=1.4;
+        const ch=Math.min(1,sp/24)*(1-RS.narrow*0.5);
+        yL+=ch*(0.016*Math.sin(tt*5.3)+0.009*Math.sin(tt*13.1)); yR+=ch*(0.016*Math.sin(tt*4.7+2)+0.009*Math.sin(tt*11.9+1));
+        pL+=ch*0.012*Math.sin(tt*9.7); pR+=ch*0.012*Math.sin(tt*8.9+1.7);
+        zL+=ch*0.02*Math.sin(tt*1.7)+Math.abs(tr)*0.015; zR-=ch*0.02*Math.sin(tt*1.7)-Math.abs(tr)*0.015;
+      } else if(mode==='air'){
+        const fl=Math.min(1,P.airT/0.35)*(1-(P.grab||0))*(1-(RS.op||0)), tk=(RS.tk||0)*(1-(P.grab||0));
+        yL+=fl*(0.045*Math.sin(tt*2.3)+0.03)+tk*0.07; yR+=fl*(0.045*Math.sin(tt*2.9+1.3)-0.03)-tk*0.07;
+        pL+=fl*0.09*Math.sin(tt*2.1+0.4); pR+=fl*0.09*Math.sin(tt*2.6+2.2);
+        zL+=fl*0.045*Math.sin(tt*1.9); zR-=fl*0.045*Math.sin(tt*1.9);
+      }
+      if(SI.wasAir && !P.air && !P.grind && mode!=='crash'){ const v=Math.min(1,Math.max(0,P.lastVn||0)/9)+0.15, a=Math.random()<0.5?1:-1;
+        SI.pLv-=2.4*v; SI.pRv-=1.5*v; SI.yLv+=a*0.9*v; SI.yRv-=a*0.7*v; }
+      SI.wasAir=!!P.air;
+      for(const s of ['L','R']){ const ty=s==='L'?yL:yR, tp=s==='L'?pL:pR;
+        SI['y'+s+'v']+=((ty-SI['y'+s])*130-2*0.62*11.4*SI['y'+s+'v'])*D; SI['y'+s]+=SI['y'+s+'v']*D;
+        SI['p'+s+'v']+=((tp-SI['p'+s])*160-2*0.5*12.6*SI['p'+s+'v'])*D; SI['p'+s]+=SI['p'+s+'v']*D; }
+      const ke=Math.min(1,D*9); SI.eL+=(eL-SI.eL)*ke; SI.eR+=(eR-SI.eR)*ke; SI.zL+=(zL-SI.zL)*ke; SI.zR+=(zR-SI.zR)*ke;
+      if(P.grind||mode==='grind'){ SI.yL=SI.yR=SI.pL=SI.pR=SI.yLv=SI.yRv=SI.pLv=SI.pRv=SI.eL=SI.eR=SI.zL=SI.zR=0; }   // on a rail: skis flat and straight on top, nothing extra
+      const cl=(x,m)=>Math.max(-m,Math.min(m,x));
+      R.skiParts.L.rotation.y+=cl(SI.yL,0.3); R.skiParts.R.rotation.y+=cl(SI.yR,0.3);
+      R.skiParts.L.rotation.x=cl(SI.pL,0.3); R.skiParts.R.rotation.x=cl(SI.pR,0.3);
+      R.skiParts.L.rotation.z=SI.eL; R.skiParts.R.rotation.z=SI.eR;
+      R.skiParts.L.position.z+=SI.zL; R.skiParts.R.position.z+=SI.zR;
+    } }
   R.skis.updateMatrix(); R.skiParts.L.updateMatrix(); R.skiParts.R.updateMatrix();
   const ankle=(s,out)=>out.copy(R.ankles[s].position).applyMatrix4(R.skiParts[s].matrix).applyMatrix4(R.skis.matrix);
   // hips
@@ -2815,8 +2855,15 @@ function initAudio(){
   loop().connect(windF); windF.connect(windG); windG.connect(master);
   carveF=AC.createBiquadFilter(); carveF.type='bandpass'; carveF.frequency.value=2400; carveF.Q.value=0.6; carveG=AC.createGain(); carveG.gain.value=0;
   loop().connect(carveF); carveF.connect(carveG); carveG.connect(master);
-  const gf=AC.createBiquadFilter(); gf.type='bandpass'; gf.frequency.value=3400; gf.Q.value=5; grindG=AC.createGain(); grindG.gain.value=0;
-  loop().connect(gf); gf.connect(grindG); grindG.connect(master);
+  grindG=AC.createGain(); grindG.gain.value=0;   // Dec 8 v2: real metal = noise through tuned feedback combs (a ringing steel body)
+  { const mIn=AC.createGain(), mOut=AC.createGain(); mOut.gain.value=9; const hp=AC.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=900; mIn.connect(hp);
+    for(const [f,q,a] of [[1873,60,1],[2931,70,0.9],[3517,60,0.7],[4407,55,0.8],[5260,50,0.6],[6230,45,0.55],[7790,40,0.4],[8890,35,0.3]]){ const b=AC.createBiquadFilter(); b.type='bandpass'; b.frequency.value=f; b.Q.value=q; const g=AC.createGain(); g.gain.value=a; hp.connect(b); b.connect(g); g.connect(mOut); }
+    { const gT=AC.createGain(); gT.gain.value=0; gT.connect(master); AC._gT=gT; for(const [f,a] of [[1240,1],[2871,0.6],[4630,0.3]]){ const o=AC.createOscillator(); o.frequency.value=f; const g=AC.createGain(); g.gain.value=a; o.connect(g); g.connect(gT); o.start(); } }
+    const sh=AC.createBiquadFilter(); sh.type='peaking'; sh.frequency.value=3200; sh.gain.value=4; sh.Q.value=0.8; mOut.connect(sh); sh.connect(master); AC._mIn=mIn;
+    // the scrape: noise with a fast random flutter (that gritty chatter) into the metal body, plus a little dry hiss on top
+    const src=loop(), fl=AC.createGain(); fl.gain.value=0.5; const mod=loop(), ml=AC.createBiquadFilter(); ml.type='lowpass'; ml.frequency.value=38; const md=AC.createGain(); md.gain.value=3.5;
+    mod.connect(ml); ml.connect(md); md.connect(fl.gain); src.connect(fl); fl.connect(grindG); grindG.connect(mIn);
+    const dry=AC.createBiquadFilter(); dry.type='bandpass'; dry.frequency.value=5200; dry.Q.value=0.9; const dg=AC.createGain(); dg.gain.value=0.35; grindG.connect(dry); dry.connect(dg); dg.connect(master); }
 }
 function tone(f,t0,dur,vol,type){ if(!AC) return; const o=AC.createOscillator(), g=AC.createGain(); o.type=type||'sine'; o.frequency.value=f;
   g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(vol,t0+0.012); g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
@@ -2825,12 +2872,27 @@ function noiseHit(t0,dur,vol,freq){ if(!AC) return; const s=AC.createBufferSourc
   g.gain.setValueAtTime(vol,t0); g.gain.exponentialRampToValueAtTime(0.0001,t0+dur); s.connect(f); f.connect(g); g.connect(master); s.start(t0, Math.random()); s.stop(t0+dur+0.05); }
 const SCALE=[523.25,587.33,659.25,783.99,880,1046.5,1174.66,1318.51,1567.98,1760,2093];
 function sfxLand(mult,perfect){}   // no chime on landing a trick
-function sfxThump(v){ if(!AC) return; const t=AC.currentTime; noiseHit(t,0.35+v*0.3,0.35+v*0.4,700);
+function sfxThump(v){ if(!AC) return; const t=AC.currentTime; noiseHit(t,0.22+v*0.25,0.32+v*0.4,800); sfxCrunch(Math.min(1,0.2+v),t);
   const o=AC.createOscillator(), g=AC.createGain(); o.frequency.setValueAtTime(110,t); o.frequency.exponentialRampToValueAtTime(42,t+0.25);
-  g.gain.setValueAtTime(0.4*v+0.1,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.3); o.connect(g); g.connect(master); o.start(t); o.stop(t+0.35); }
+  g.gain.setValueAtTime(0.6*v+0.2,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.32); o.connect(g); g.connect(master); o.start(t); o.stop(t+0.36); }
 function sfxTick(n){}
-function sfxPop(v){ if(!AC) return; noiseHit(AC.currentTime,0.18,0.2+v*0.2,2500); }   // just the snow, no beep
-function sfxClank(){}
+function sfxPop(v){ if(!AC) return; const t=AC.currentTime; noiseHit(t,0.2,0.22+v*0.22,2600); noiseHit(t,0.12,0.25+v*0.2,500);
+  const o=AC.createOscillator(), g=AC.createGain(); o.frequency.setValueAtTime(150,t); o.frequency.exponentialRampToValueAtTime(55,t+0.12); g.gain.setValueAtTime(0.22+v*0.2,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.16); o.connect(g); g.connect(master); o.start(t); o.stop(t+0.2); }   // just the snow, no beep
+// Dec 8 sound pass: snow crunch grains + struck-steel rail ring
+function sfxGrain(t,dur,vol,f,q,type){ if(!AC) return; const s=AC.createBufferSource(); s.buffer=noiseBuf; const b=AC.createBiquadFilter(); b.type=type||'bandpass'; b.frequency.value=f; b.Q.value=q||1; const g=AC.createGain();
+  g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(vol,t+0.002); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); s.connect(b); b.connect(g); g.connect(master); s.start(t,Math.random()*1.5); s.stop(t+dur+0.03); }
+function sfxCrunch(v,t){ if(!AC) return; t=t||AC.currentTime;   // packed snow: a burst of tiny grains, dense at first, thinning out
+  const n=Math.round(12+v*26), span=0.09+v*0.17;
+  for(let i=0;i<n;i++){ const u=Math.pow(Math.random(),1.7), fall=1-u*0.8;
+    sfxGrain(t+u*span,0.01+Math.random()*0.028,(0.3+v*0.5)*fall*(0.45+Math.random()*0.55),1000+Math.random()*3600,0.9+Math.random()*1.6); }
+  sfxGrain(t,0.16+v*0.14,0.35+v*0.45,380,0.7,'lowpass'); }
+function sfxRing(v,t,base){ if(!AC) return; t=t||AC.currentTime; base=base||(1050+Math.random()*160);   // struck steel rail: bright inharmonic partials + a strike burst through the metal body, no low knock
+  const g0=AC.createGain(); g0.gain.value=0.05+v*0.09; g0.connect(master);
+  for(const [r,a,d] of [[1,1,0.9],[2.32,0.75,0.7],[4.25,0.5,0.5],[6.63,0.32,0.35],[9.38,0.18,0.22]]){ const o=AC.createOscillator(), g=AC.createGain(); o.frequency.value=base*r*(1+(Math.random()-0.5)*0.01);
+    const dd=d*(0.7+v*0.7); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(a,t+0.002); g.gain.exponentialRampToValueAtTime(0.0001,t+dd); o.connect(g); g.connect(g0); o.start(t); o.stop(t+dd+0.05); }
+  if(AC._mIn){ const s=AC.createBufferSource(); s.buffer=noiseBuf; const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.3+v*0.4,t+0.002); g.gain.exponentialRampToValueAtTime(0.0001,t+0.05+v*0.04); s.connect(g); g.connect(AC._mIn); s.start(t,Math.random()*1.5); s.stop(t+0.12); }
+  sfxGrain(t,0.018,0.25+v*0.3,5200,0.8,'highpass'); }
+function sfxClank(v){ if(!AC) return; sfxRing(v==null?0.7:v); }
 function sfxCrash(){}   // no bail sound
 function sfxBank(){}
 function sfxGate(){}
@@ -3134,7 +3196,7 @@ function land(){
   if(tr && P.railOut && half){ tr.name+=' out'; tr.pts=Math.round(tr.pts*1.3); }
   P.railOut=false;
   if(tr&&sketchy){ tr.pts=Math.round(tr.pts*0.75); tr.sketchy=true; }
-  P.grab=0; P.sqV=Math.min(4.2,0.9+airT*0.9+Math.max(0,P.lastVn||0)*0.17); P.noBrake=true;
+  P.grab=0; P.sqV=Math.min(5.2,1.15+airT*1.1+Math.max(0,P.lastVn||0)*0.2); P.noBrake=true;
   burst(P.x,P.y,P.z,25+airT*45+(tr?50:0),0.7+Math.min(1.2,airT*0.3));
   shake=Math.max(shake,(reduceMotion?0.3:1)*Math.min(0.7,airT*0.3));
   sfxThump(Math.min(1,airT/1.4));
@@ -3172,7 +3234,7 @@ function tryRail(){
   }
   return false;
 }
-function exitGrind(popped){
+function exitGrind(popped){ try{ if(AC && P.grind) sfxRing(0.22,0,520+Math.random()*80); }catch(e){}
   const g=P.grind, r=g.rail, full=g.t>=1;
   P.grind=null; P.railLock=0.3; RS.gImp=0; if(!popped) RS.exT=1; // don't snap straight back onto the rail you just left
   const scored=P.stance;
@@ -3431,11 +3493,11 @@ function updateRider(dt,now){
     else slope=(physH(P.x+fx*0.7,P.z+fz*0.7)-physH(P.x-fx*0.7,P.z-fz*0.7))/1.4;
     const tgtTilt=state==='title'&&LOBBY&&LOBBY.on ? 0 : P.air ? P.vtilt*0.97 : Math.atan(slope);
     P.vtT=P.air?0:(P.vtT||0)+dt; P.vtilt+=(tgtTilt-P.vtilt)*Math.min(1,(P.air?2:14*Math.min(1,0.2+P.vtT/0.22))*dt);   // just after touching down (snow or rail) the pitch eases in instead of jumping
-    { P.landFix=Math.max(0,(P.landFix||0)-dt); const w=P.grind?9.5:P.landFix>0?4.4:5.2, zt=P.grind?0.88:P.landFix>0?1:0.92; const yt=(P.grind && window.__straightRail!==true)?clamp(P.visYaw,-0.75,0.75)*(1-Math.min(1,P.grind.time*0.22)*dt*3):0; P.visYawV=(P.visYawV||0)+(-w*w*(P.visYaw-yt)-2*zt*w*(P.visYawV||0))*dt; P.visYaw+=P.visYawV*dt; const wf=7.5; P.visFlipV=(P.visFlipV||0)+(-wf*wf*P.visFlip-2*0.95*wf*(P.visFlipV||0))*dt; P.visFlip+=P.visFlipV*dt; }
+    { P.landFix=Math.max(0,(P.landFix||0)-dt); const w=P.grind?9.5:P.landFix>0?4.4:5.2, zt=P.grind?0.88:P.landFix>0?1:0.92; const yt=(P.grind && window.__straightRail===false)?clamp(P.visYaw,-0.75,0.75)*(1-Math.min(1,P.grind.time*0.22)*dt*3):0; P.visYawV=(P.visYawV||0)+(-w*w*(P.visYaw-yt)-2*zt*w*(P.visYawV||0))*dt; P.visYaw+=P.visYawV*dt; const wf=7.5; P.visFlipV=(P.visFlipV||0)+(-wf*wf*P.visFlip-2*0.95*wf*(P.visFlipV||0))*dt; P.visFlip+=P.visFlipV*dt; }
     const leanT = P.air ? clamp((P.spinRateV||0)/7,-1,1)*0.2*(1-Math.min(1,Math.abs(P.flipRateV||0)/4)) : P.grind ? 0 : -P.turn*0.75*Math.min(1,sp/10);   // in the air: tip a little off-axis into the spin
     P.lean+=(leanT-P.lean)*Math.min(1,(P.air?5:9)*dt);
     if(P.air){ HQ.a.setFromAxisAngle(HQ.Y,-P.heading+st); HQ.b.setFromAxisAngle(HQ.X,P.vtilt*cs+P.flip+P.visFlip);
-      HQ.c.setFromAxisAngle(HQ.Y,P.spin+P.visYaw);
+      { const lt=clamp(((P.tLand||9)-0.1)/0.35,0,1)*Math.min(1,P.airT/0.15); P.spLag=window.__noSpinFeel?0:clamp((P.spinRateV||0)*0.06,-0.5,0.5)*lt; } HQ.c.setFromAxisAngle(HQ.Y,P.spin+P.visYaw-P.spLag);
       const fs=Math.sin(P.flip*0.5); HQ.d.setFromAxisAngle(HQ.Z,P.lean*cs+P.vtilt*sn+0.24*fs*fs*(P.swSide||1));
       o.quaternion.copy(HQ.a).multiply(HQ.b).multiply(HQ.c).multiply(HQ.d); }
     else {
@@ -3459,7 +3521,7 @@ function updateRider(dt,now){
   // actually ended up and lift the rider by however much the lower ski is buried (smoothed so it never pops)
   { let want=0;
     if(!P.air && P.crash<=0 && !P.lift){ R.rider.position.y-= (P.skiFix||0)+(P.gOy||0); R.rider.updateMatrixWorld(true); let lo=9;
-      for(const sd of ['L','R']){ const sk=R.skiParts[sd]; if(!sk||!sk.visible) continue; sk.getWorldPosition(tmpV); lo=Math.min(lo,tmpV.y-(P.grind?P.y:physH(tmpV.x,tmpV.z))); }
+      for(const sd of ['L','R']){ const sk=R.skiParts[sd]; if(!sk||!sk.visible) continue; sk.getWorldPosition(tmpV); lo=Math.min(lo,tmpV.y-(P.grind?railY(P.grind.rail,((tmpV.x-P.grind.rail.x0)*P.grind.rail.dx+(tmpV.z-P.grind.rail.z0)*P.grind.rail.dz)/P.grind.rail.len):physH(tmpV.x,tmpV.z))); }
       if(lo<9) want=clamp(0.015-lo,-0.3,0.3); R.rider.position.y+= (P.skiFix||0)+(P.gOy||0); }
     P.skiFix=(P.skiFix||0)+(want-(P.skiFix||0))*Math.min(1,dt*(want>(P.skiFix||0)?14:10));
     { const sk=(!P.air && !P.grind && P.crash<=0 && !P.lift) ? powSink() : 0; P.skD=(P.skD||0)+(sk-(P.skD||0))*Math.min(1,dt*(sk>(P.skD||0)?6:12)); if(P.grind||(sk===0&&kickerH(P.x,P.z)>0.01)) P.skD=0; }
@@ -8107,7 +8169,8 @@ function armAir(t, sgn, i, now) {
   let x = sgn * (0.46 + Math.sin(now * 0.0047 + i * 1.7) * 0.035 + (IN.x || 0) * sgn * 0.06), y = 0.3 + Math.sin(now * 0.0061 + i) * 0.03 - (IN.x || 0) * sgn * 0.08, z = -0.14;
   // spin wind-up
   if (sk > 0.01) { const wrap = sgn * sd > 0;
-    const wx = wrap ? sgn * 0.02 : sgn * 0.5, wy = wrap ? 0.26 : 0.36, wz = wrap ? -0.34 : 0.2;
+    // Dec 8 (user's 360 how-to): airplane arms, both out wide and up for balance; the leading arm a little forward, the trailing one a little back (no more wrapping across the chest)
+    const wx = sgn * (wrap ? 0.54 : 0.58), wy = wrap ? 0.4 : 0.44, wz = wrap ? -0.2 : 0.14;
     x += (wx - x) * sk; y += (wy - y) * sk; z += (wz - z) * sk; }
   // flips
   const fk = Math.min(1, Math.abs(fR) / 3.5) * (1 - 0.6 * sk) * (1 - (P.grab || 0));
@@ -8850,7 +8913,7 @@ function rdTick(dt, now) {
   const CL = window.CLIP = { on: false, recs: [], cv: null, cx: null, stream: null, mime: '', ext: 'webm', seg: 18000, last: 0, trick: null, blob: null, url: null };
   const okRec = () => typeof MediaRecorder === 'function' && typeof HTMLCanvasElement.prototype.captureStream === 'function';
   function pickMime() {
-    const list = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    const list = ['video/mp4;codecs=avc3.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
     for (const m of list) { try { if (MediaRecorder.isTypeSupported(m)) return m; } catch (e) {} }
     return '';
   }
@@ -8870,7 +8933,7 @@ function rdTick(dt, now) {
     const src = renderer.domElement, a = (src.width || 16) / (src.height || 9), L = small() ? 960 : 1280;
     let w, h; if (a >= 1) { w = L; h = Math.round(L / a); } else { h = L; w = Math.round(L * a); }
     w -= w % 2; h -= h % 2;
-    if (CL.cv.width !== w || CL.cv.height !== h) { CL.cv.width = w; CL.cv.height = h; }
+    if (CL.cv.width !== w || CL.cv.height !== h) { CL.cv.width = w; CL.cv.height = h; for (const r of CL.recs) drop(r); CL.recs.length = 0; }   // new size = fresh recorders (an mp4 track can't change size mid-way)
   }
   // game sound goes into the clip too (master is made on first input)
   function addAudio() {
@@ -9577,14 +9640,25 @@ function hkUpdate() {
       f.q.multiply(_hqq.setFromAxisAngle(_hp.set(1, 0, 0), fl * (0.07 + 0.03 * Math.sin(now * 2.4 + i * 1.9)))); }
   }
   // legs never cross: the feet always stay at least a stance-width apart (a grab pulls the ski up, it can't drag it across your other leg)
-  { const fl = HKP.feet.L, fr = HKP.feet.R, gap = fl.x - fr.x, min = 0.21;
+  { const fl = HKP.feet.L, fr = HKP.feet.R, gap = fl.x - fr.x, min = 0.21 - 0.09 * (RS.gn || 0);   // Dec 8 v3: feet together on a rail
     if (gap < min) { const d = (min - gap) / 2; fl.x += d; fr.x -= d; if (HK.fd) { HK.fd.L.x += d; HK.fd.R.x -= d; } } }
   // hands and poles
   HK.pd = HK.pd || { L: hv(0, -0.7, -0.7), R: hv(0, -0.7, -0.7) }; HK.pv = HK.pv || { L: hv(), R: hv() };
+  // Dec 8: arms ride with the shoulders. The hand targets live in root space, so when the chest twists (spin wind-up,
+  // shoulders leading a 360) the body used to turn into its own arms. Measure where the shoulder line actually points
+  // (last frame's pose) and turn the hand targets round the chest by the same amount.
+  HK.shD = 0;
+  try { const ul = HK.rider.bones.upperarmL, ur = HK.rider.bones.upperarmR;
+    if (ul && ur && !BOARD && !window.__noSpinFeel) { const a = HK.root.worldToLocal(ul.getWorldPosition(hv())), b = HK.root.worldToLocal(ur.getWorldPosition(hv()));
+      const ang = Math.atan2(b.z - a.z, b.x - a.x); if (HK.shRest == null) HK.shRest = Math.round(ang / Math.PI) * Math.PI;
+      let d = ang - HK.shRest; d = Math.atan2(Math.sin(d), Math.cos(d));
+      const on = (air || P.charge > 0) && !(P.crash > 0) ? 1 : 0; HK.shK = (HK.shK || 0) + (on - (HK.shK || 0)) * Math.min(1, dt * 10);
+      HK.shD = Math.max(-1.3, Math.min(1.3, d)) * HK.shK; HK.shCx = (a.x + b.x) / 2; HK.shCz = (a.z + b.z) / 2; } } catch (e) { HK.shD = 0; }
   const pTgt = _hpt || (_hpt = hv());
   for (const [i, s] of [[0, 'L'], [1, 'R']]) {
     hkPt(hS[i], HKP.hands[s]);
     const h = HKP.hands[s];
+    // (Dec 8: arm pose for spins lives in armAir, park2.js; the old rig already turns the hand targets with the chest)
     // hands drop with the impact and float a little in the air
     h.y -= spr('hd' + s, sq * 0.05, 9, 0.85);
     if (air) h.y += Math.sin(now * 1.9 + i * 2.1) * 0.012 * (1 - ge);
@@ -10480,9 +10554,10 @@ function frame(now){
     generateUntil(P.z-340); recycleT+=rdt; if(recycleT>0.5){ recycleT=0; recycle(); cullTrees(); }
     updateTerrain(false); updateFar(); updateLift(rdt); updateCt(); updateHud(); modeTick(rdt); tutTick(rdt);
     if(AC){ const sp=Math.hypot(P.vx,P.vz), t=AC.currentTime;
-      windG.gain.setTargetAtTime(Math.min(0.32,sp/110+(P.air?0.05:0)),t,0.1); windF.frequency.setTargetAtTime(250+sp*28,t,0.1);
-      carveG.gain.setTargetAtTime(P.air||P.grind||P.crash>0?0:Math.min(0.22,(P.slip*0.04+Math.abs(P.turn)*sp*0.004+(P.brake||0)*0.2)),t,0.05);
-      grindG.gain.setTargetAtTime(P.grind?0.12:0,t,0.03); }
+      { const wh=P.air?Math.min(1,Math.abs(P.spinRateV||0)/8+Math.abs(P.flipRateV||0)/7)*(0.35+0.65*Math.abs(Math.sin(P.spin+P.flip))):0;   // Dec 8: air = dark wind + spin whooshes
+      windG.gain.setTargetAtTime(P.air?Math.min(0.34,0.04+sp/170+wh*0.2):Math.min(0.32,sp/110),t,P.air?0.05:0.1); windF.frequency.setTargetAtTime(P.air?220+sp*9+wh*900:250+sp*28,t,P.air?0.04:0.1); }
+      carveG.gain.setTargetAtTime(P.air||P.grind||P.crash>0?0:Math.min(0.26,(Math.min(0.075,sp*0.0034)+P.slip*0.04+Math.abs(P.turn)*sp*0.0045+(P.brake||0)*0.2)),t,P.air?0.02:0.04); carveF.frequency.setTargetAtTime(2100+Math.min(1400,sp*30)+Math.abs(P.turn)*600,t,0.08);
+      grindG.gain.setTargetAtTime(P.grind?(0.13+Math.min(0.12,sp*0.006)):0,t,P.grind?0.02:0.04); if(AC._gT) AC._gT.gain.setTargetAtTime(P.grind?(0.006+Math.min(0.008,sp*0.0004))*(0.7+Math.random()*0.6):0,t,P.grind?0.02:0.05); }
   } else if(AC){ windG.gain.setTargetAtTime(0.03,AC.currentTime,0.3); carveG.gain.setTargetAtTime(0,AC.currentTime,0.1); grindG.gain.setTargetAtTime(0,AC.currentTime,0.05); }
   const paused=state==='paused'||state==='photo';
   updatePowder(paused?0:rdt); updateParticles(paused?0:rdt*timeScale); updateFlakes(paused?0:rdt);
