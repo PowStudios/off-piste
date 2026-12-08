@@ -3160,7 +3160,7 @@ function tryRail(){
       const spinOn=P.air?Math.round(Math.abs(P.spin)/(Math.PI/2))*90:0;
       P.grind={rail:r,t:Math.max(0,t),s:Math.max(6,spAlong),time:0,spinOn,pts:0,ups:0,names:null,sx:Math.abs(IN.x)>0.6?Math.sign(IN.x):0};
       P.stance=mod(snapped,TAU); P.visYaw=total-snapped; P.visFlip=P.flip-Math.round(P.flip/TAU)*TAU;
-      P.spin=P.flip=P.spinRate=P.flipRate=0; P.air=false; P.grab=0; P.heading=r.heading; P.squash=0.6; P.gSnap={x:P.x,y:P.y};
+      P.spin=P.flip=P.spinRate=P.flipRate=0; P.air=false; P.grab=0; P.heading=r.heading; P.sqV=Math.max(P.sqV||0,2.6+Math.max(0,-P.vy)*0.25); P.gSnap={x:P.x,y:P.y,vx:P.vx,vy:P.vy};
       hideLive(); sfxClank(); burst(P.x,ry,P.z,18,0.45);
       return true;
     }
@@ -3189,7 +3189,7 @@ function grindStep(dt){
   g.s=Math.max(4,g.s+(-G_SLIDE*slope*0.8-0.9)*dt); g.t+=g.s*dt/r.len; g.time+=dt;
   const t=Math.min(1,g.t);
   P.x=r.x0+(r.x1-r.x0)*t; P.z=r.z0+(r.z1-r.z0)*t; P.y=railY(r,t);
-  if(P.gSnap){ P.gOx=clamp(P.gSnap.x-P.x,-0.8,0.8); P.gOy=clamp(P.gSnap.y-P.y,-0.4,0.6); P.gSnap=null; }
+  if(P.gSnap){ P.gOx=clamp(P.gSnap.x-P.x,-0.8,0.8); P.gOy=clamp(P.gSnap.y-P.y,-0.4,0.6); P.gOxV=clamp((P.gSnap.vx||0)-r.dx*g.s,-4,4); P.gOyV=clamp((P.gSnap.vy||0)-slope*g.s,-5,1); P.gSnap=null; }
   P.vx=r.dx*g.s; P.vz=r.dz*g.s; P.vy=slope*g.s; P.heading=r.heading;
   if(Math.random()<0.8) emit(P.x+rand(-0.2,0.2),P.y+0.02,P.z+rand(-0.2,0.2),-P.vx*0.15+rand(-1.2,1.2),rand(0.5,2.2),-P.vz*0.15+rand(-1.2,1.2),rand(0.12,0.28),rand(0.25,0.5));
   hudEls.liveDeg.textContent=railName(P.stance); setText('liveSub',fmt(150+g.time*420));
@@ -3413,7 +3413,7 @@ function updateRider(dt,now){
   updateRing();
   const sp=Math.hypot(P.vx,P.vz);
   const lift = P.crash>0 ? 0.3 : P.grind ? 0.72+(P.grind.hop>0?0.34*Math.sin(Math.PI*(1-P.grind.hop/0.3)):0) : P.air ? 0.7 : 0.62; // skis sit on the snow (their groove trails behind them); any lower and they vanish under it
-  P.gOx=(P.gOx||0)*Math.exp(-dt*(P.grind?5.5:11)); P.gOy=(P.gOy||0)*Math.exp(-dt*(P.grind?8:13));
+  { const wx=P.grind?8:13, wy=P.grind?14:14; P.gOxV=(P.gOxV||0)+(-wx*wx*(P.gOx||0)-2*wx*(P.gOxV||0))*dt; P.gOx=(P.gOx||0)+P.gOxV*dt; P.gOyV=(P.gOyV||0)+(-wy*wy*(P.gOy||0)-2*wy*(P.gOyV||0))*dt; P.gOy=(P.gOy||0)+P.gOyV*dt; }   // springs: the leftover offset keeps the speed you came in with, then settles (no velocity snap at contact)
   R.rider.position.set(P.x+P.gOx,P.y+lift+(P.skiFix||0)+P.gOy,P.z);
   R.rider.visible = !(P.ghost>0 && Math.floor(now/90)%2===0);
   const o=R.orient;
@@ -3426,7 +3426,7 @@ function updateRider(dt,now){
     if(P.grind){ const r=P.grind.rail; slope=railSl(r,Math.min(1,P.grind.t||0)); }
     else slope=(physH(P.x+fx*0.7,P.z+fz*0.7)-physH(P.x-fx*0.7,P.z-fz*0.7))/1.4;
     const tgtTilt=state==='title'&&LOBBY&&LOBBY.on ? 0 : P.air ? P.vtilt*0.97 : Math.atan(slope);
-    P.vtilt+=(tgtTilt-P.vtilt)*Math.min(1,(P.air?2:14)*dt);
+    P.vtT=P.air?0:(P.vtT||0)+dt; P.vtilt+=(tgtTilt-P.vtilt)*Math.min(1,(P.air?2:14*Math.min(1,0.2+P.vtT/0.22))*dt);   // just after touching down (snow or rail) the pitch eases in instead of jumping
     { P.landFix=Math.max(0,(P.landFix||0)-dt); const w=P.grind?9.5:P.landFix>0?4.4:5.2, zt=P.grind?0.88:P.landFix>0?1:0.92; P.visYawV=(P.visYawV||0)+(-w*w*P.visYaw-2*zt*w*(P.visYawV||0))*dt; P.visYaw+=P.visYawV*dt; const wf=7.5; P.visFlipV=(P.visFlipV||0)+(-wf*wf*P.visFlip-2*0.95*wf*(P.visFlipV||0))*dt; P.visFlip+=P.visFlipV*dt; }
     const leanT = P.air ? clamp((P.spinRateV||0)/7,-1,1)*0.2*(1-Math.min(1,Math.abs(P.flipRateV||0)/4)) : P.grind ? 0 : -P.turn*0.75*Math.min(1,sp/10);   // in the air: tip a little off-axis into the spin
     P.lean+=(leanT-P.lean)*Math.min(1,(P.air?5:9)*dt);
@@ -3443,10 +3443,10 @@ function updateRider(dt,now){
   // (air and ground build it differently); absorb the jump and ease it out instead of snapping
   try{ const q=o.quaternion, I=HQ.mxI||(HQ.mxI=new THREE.Quaternion()), off=HQ.mxO||(HQ.mxO=new THREE.Quaternion()), lq=HQ.mxL||(HQ.mxL=new THREE.Quaternion()), tq=HQ.mxT||(HQ.mxT=new THREE.Quaternion());
     const st=(P.air?1:0)+(P.grind?2:0)+(P.crash>0?4:0)+(P.lift?8:0), mv=HQ.mxP?Math.hypot(P.x-HQ.mxP[0],P.y-HQ.mxP[1],P.z-HQ.mxP[2]):99;
-    if(HQ.mxS!==undefined && st!==HQ.mxS && dt>0 && mv<3 && !((HQ.mxS&4) && !(st&4)) && window.__noCarry!==true){ tq.copy(q).invert(); off.copy(lq).multiply(tq); if(off.w<0){ off.x=-off.x; off.y=-off.y; off.z=-off.z; off.w=-off.w; } }
-    else if(mv>=3 || ((HQ.mxS&4) && !(st&4))) off.identity();   // respawn happens behind the fade: start clean
+    if(HQ.mxS!==undefined && st!==HQ.mxS && dt>0 && mv<3 && !((HQ.mxS&4) && !(st&4)) && window.__noCarry!==true){ tq.copy(q).invert(); off.copy(lq).multiply(tq); if(off.w<0){ off.x=-off.x; off.y=-off.y; off.z=-off.z; off.w=-off.w; } (HQ.mxO0||(HQ.mxO0=new THREE.Quaternion())).copy(off); HQ.mxs=1; HQ.mxv=0; }
+    else if(mv>=3 || ((HQ.mxS&4) && !(st&4))){ off.identity(); HQ.mxs=0; }   // respawn happens behind the fade: start clean
     HQ.mxS=st; HQ.mxP=[P.x,P.y,P.z];
-    if(dt>0){ HQ.mxC=P.crash>0?1:Math.max(0,(HQ.mxC||0)-dt*2); off.slerp(I,1-Math.exp(-dt*(HQ.mxC>0?6.5:11))); }
+    if(dt>0 && HQ.mxO0 && HQ.mxs>0.0005){ const w=P.crash>0?8:12.5; HQ.mxv+=(-w*w*HQ.mxs-2*w*HQ.mxv)*dt; HQ.mxs=Math.max(0,HQ.mxs+HQ.mxv*dt); off.copy(I).slerp(HQ.mxO0,HQ.mxs); } else if(dt>0) off.identity();
     if(off.w<0.99999) q.premultiply(off);
     lq.copy(q); }catch(e){}
   { const w=6.5; P.sqV=(P.sqV||0)+(-w*w*P.squash-2*1.0*w*(P.sqV||0))*dt; P.squash=Math.max(-0.1,Math.min(1,P.squash+P.sqV*dt)); }
@@ -3569,7 +3569,7 @@ function updateStreaks(dt){
   const sp=Math.hypot(P.vx,P.vz), on=state==='play' && !reduceMotion && GFX.level!=='low' && !CAM.fp;
   const a=0;   // Dec 8: speed lines removed (user)
   STRK.m.opacity+=(a-STRK.m.opacity)*Math.min(1,5*dt);
-  if(on && sp>4){ const n=sp*dt*(GFX.level==='low'?2:5), ux=P.vx/sp, uz=P.vz/sp;
+  if(false && on && sp>4){ const n=sp*dt*(GFX.level==='low'?2:5), ux=P.vx/sp, uz=P.vz/sp;   // Dec 8: the speed dashes are gone too (user: no speed lines)
     for(let i=0;i<Math.floor(n)+(Math.random()<n%1?1:0);i++){ const f=rand(3,26), l=rand(-7,7), x=P.x+ux*f-uz*l, z=P.z+uz*f+ux*l;
       emit(x,groundH(x,z)+rand(0.04,0.9),z,rand(-0.3,0.3),rand(-0.1,0.15),rand(-0.3,0.3),rand(0.035,0.08),rand(0.9,1.6),[0.95,0.97,1]); } }
   STRK.ln.visible=STRK.m.opacity>0.01; if(!STRK.ln.visible) return;
@@ -9698,7 +9698,7 @@ function frame(now){
   } else if(AC){ windG.gain.setTargetAtTime(0.03,AC.currentTime,0.3); carveG.gain.setTargetAtTime(0,AC.currentTime,0.1); grindG.gain.setTargetAtTime(0,AC.currentTime,0.05); }
   const paused=state==='paused'||state==='photo';
   updatePowder(paused?0:rdt); updateParticles(paused?0:rdt*timeScale); updateFlakes(paused?0:rdt);
-  updateRider(paused?0:rdt,now); if(state==='photo') photoCam(rdt); else updateCamera(paused?0:rdt,now); updateStreaks(paused?0:rdt); treeViewCheck(); updateEnvironment();
+  updateRider(paused?0:rdt,now); if(state==='photo') photoCam(rdt); else { const ox=P.gOx||0, oy=P.gOy||0; P.x+=ox; P.y+=oy; try{ updateCamera(paused?0:rdt,now); } finally { P.x-=ox; P.y-=oy; } } updateStreaks(paused?0:rdt); treeViewCheck(); updateEnvironment();
   netTick(rdt,now); gfxWatch(Math.max(rdt,0.001));
   if(SHOP_READY) accSync();
   mbRender(rdt);
