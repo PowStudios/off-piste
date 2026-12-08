@@ -9684,8 +9684,8 @@ const SFXR = { ok: false, busy: false, fail: 0, b: {}, cv: null, cv2: null, gr: 
 function SXk(w) { return SFXR.ok && !window.__synthSfx ? (w === 'c' ? 0.35 : 0.3) : 1; }
 function sxLoad() {
   if (SFXR.busy || !AC || SFXR.fail > 2) return; SFXR.busy = true;
-  const L = ['carve1', 'carve2', 'grind', 'railhit', 'land2', 'land3', 'scream'];
-  Promise.all(L.map(n => fetch('sfx/sfx_' + n + '.mp3?v=3').then(r => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); })
+  const L = ['carve1', 'carve2', 'grind', 'railhit', 'land2', 'land3', 'oof'];
+  Promise.all(L.map(n => fetch('sfx/sfx_' + n + '.mp3?v=4').then(r => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); })
     .then(a => new Promise((res, rej) => AC.decodeAudioData(a, res, rej))).then(b => { SFXR.b[n] = b; })))
     .then(() => { sxLoops(); SFXR.ok = true; })
     .catch(() => { SFXR.fail++; setTimeout(() => { SFXR.busy = false; }, 4000); });
@@ -9738,14 +9738,13 @@ function sxSpray(gain, dur) {
   const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random() * (b.duration - dur - 0.1)); s.stop(t + dur + 0.05);
 }
-// Dec 8 (user: "add a hilarious high pitch scream for bailin"): 4 CC0 cartoon screams, 2.5 s slots, pitched up a bit more.
-// window.__noScream=true turns it off.
+// Dec 8 bail sound. User first asked for screams, then "just make it the minecraft OH sound". That clip is Mojang's, so this
+// is unfa's CC0 "Oof (original)" (Freesound 719053), the closest free one. window.__noScream=true turns it off.
 function sxScream(big) {
   if (!SFXR.ok || window.__noScream || !AC) return;
-  const t = AC.currentTime; if (t - (SFXR.scrT || -9) < 1.2) return; SFXR.scrT = t;
-  let i = Math.floor(Math.random() * 4); if (i === SFXR.scrI) i = (i + 1) % 4; SFXR.scrI = i;
-  const s = AC.createBufferSource(); s.buffer = SFXR.b.scream; s.playbackRate.value = (big ? 1.0 : 1.08) + Math.random() * 0.14;
-  const g = AC.createGain(); g.gain.value = big ? 0.75 : 0.6; s.connect(g); g.connect(master); s.start(t, i * 2.5, 2.45);
+  const t = AC.currentTime; if (t - (SFXR.scrT || -9) < 0.5) return; SFXR.scrT = t;
+  const s = AC.createBufferSource(); s.buffer = SFXR.b.oof; s.playbackRate.value = (big ? 0.92 : 1.0) + Math.random() * 0.08;
+  const g = AC.createGain(); g.gain.value = big ? 0.85 : 0.7; s.connect(g); g.connect(master); s.start(t);
 }
 function sxRail(v) {   // skis smacking onto the rail
   if (!SFXR.ok || window.__synthSfx) return false;

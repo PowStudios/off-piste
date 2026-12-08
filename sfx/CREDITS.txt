@@ -10,7 +10,4 @@ sfx_land2.mp3    Snowboard_Sequence_Mono by Nox_Sound             https://freeso
 sfx_crunch.mp3   Snow Footsteps Crunch 1 Mono by JRWEntertainment https://freesound.org/people/JRWEntertainment/sounds/614137/
 sfx_bear.mp3     Bear Angry Growl by celldroid                    https://freesound.org/people/celldroid/sounds/763026/
 sfx_land3.mp3    Hard Impact on Snow by Elements-Library          https://freesound.org/people/Elements-Library/sounds/683789/
-sfx_scream.mp3   High pitch scream by ggnisci                     https://freesound.org/people/ggnisci/sounds/396132/
-                 High pitch Wilhelm Scream by Mastersoundboy2005  https://freesound.org/people/Mastersoundboy2005/sounds/757770/
-                 Tom and Jerry Scream 1 by SundayRecords          https://freesound.org/people/SundayRecords/sounds/668884/
-                 cartoon scream 5 by riippumattog                 https://freesound.org/people/riippumattog/sounds/848382/
+sfx_oof.mp3      Oof (original) by unfa                           https://freesound.org/people/unfa/sounds/719053/
