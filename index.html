@@ -7770,15 +7770,16 @@ setTimeout(function () {
 
 // ===== Dec 8 (user): S + A or S + D together = a quick 180 on the snow (regular to switch, or switch back), like T does riding switch
 (function () {
-  let last = 0;
+  let last = 0, tB = -1e9, tS = -1e9;
   window.addEventListener('keydown', function (e) {
     try {
       if (e.repeat || state !== 'play' || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) return;
       if (P.air || P.grind || P.crash > 0 || P.lift) return;
-      const k = new Set(keys); k.add(e.code);
-      const back = k.has('KeyS') || k.has('ArrowDown'), side = k.has('KeyA') || k.has('KeyD') || k.has('ArrowLeft') || k.has('ArrowRight');
-      if (!back || !side || performance.now() - last < 450) return;
-      last = performance.now();
+      // Dec 8b (user): only when both are pressed at the same moment (within 110 ms), not when one is already being held
+      const now = performance.now(), isB = e.code === 'KeyS' || e.code === 'ArrowDown', isS = /^(KeyA|KeyD|ArrowLeft|ArrowRight)$/.test(e.code);
+      if (isB) tB = now; else if (isS) tS = now; else return;
+      if (Math.abs(tB - tS) > 110 || now - last < 450) return;
+      last = now; tB = tS = -1e9;
       const w = wrap(P.stance), to = Math.abs(w) > Math.PI / 2 ? 0 : Math.PI;   // riding switch: face forward again; else go switch
       P.visYaw = (P.visYaw || 0) + (P.stance - to); P.stance = to;
       try { showTrick(to ? '180 to switch' : '180', '', false); } catch (e2) {}
