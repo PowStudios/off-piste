@@ -1951,7 +1951,7 @@ function treeViewCheck(){ if(!ART.tree || state==='title') return; camera.getWor
 function cullTrees(){ packTrees(); }
 function lowSnow(on){ if(!window.__snowLow){ window.__snowLow=new THREE.MeshLambertMaterial({color:snowMat.color.clone(), vertexColors:true}); window.__farStd=farT.material; window.__farLow=new THREE.MeshLambertMaterial({color:farT.material.color.clone()}); }
   const u=on && window.__cheapSnow!==false; terrain.material=u?window.__snowLow:snowMat; farT.material=u?window.__farLow:window.__farStd; }
-function treeThin(x,z,ad){ if(!ART.tree || window.__thinTrees===false) return false; const low=GFX.level==='low', back=LEVEL==='back'; if(!low && !back) return false;   /* Dec 8 (user): fewer trees in Backcountry for everyone, fewest on low */ let h=Math.sin(x*12.9898+z*78.233)*43758.5453; h-=Math.floor(h); return h<(low?(ad>25?0.65:0.4):(ad>25?0.5:0.25)); }
+function treeThin(x,z,ad){ if(!ART.tree || window.__thinTrees===false) return false; const low=GFX.level==='low', back=LEVEL==='back'; if(!low && !back) return false;   /* Dec 8 (user): fewer trees in Backcountry for everyone, fewest on low */ let h=Math.sin(x*12.9898+z*78.233)*43758.5453; h-=Math.floor(h); return low && ad>25 && h<0.15;   /* Dec 8 (user, now 55-60 fps): more trees back, was low 0.65/0.4, back 0.5/0.25 */ }
 function setTree(slot,x,y,z,s){
   const ry = wrand(0,TAU);
   if(ART.tree){
@@ -2676,7 +2676,7 @@ const NF = isTouch?900:1800;
 /* Graphics levels. Auto picks by device (Chromebooks and 4-core machines start on Low/Medium) and steps down
    by itself if the frame rate stays under ~40 fps. */
 const GFX_LEVELS={
-  low:   {name:'Low',    ratio:0.85,  shadows:false, map:512,  soft:false, parts:0.35, flakes:0.2,  treeD:130},
+  low:   {name:'Low',    ratio:0.85,  shadows:false, map:512,  soft:false, parts:0.35, flakes:0.2,  treeD:170},
   medium:{name:'Medium', ratio:1,    shadows:true,  map:1024, soft:false, parts:0.75, flakes:0.6,  treeD:230},
   high:  {name:'High',   ratio:2,    shadows:true,  map:2048, soft:true,  parts:1,    flakes:1,    treeD:1e9}
 };
