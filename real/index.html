@@ -2246,7 +2246,8 @@ const OUTFITS=[
   {name:'Neon',     jacket:0xb6e61e, accent:0x141518, pants:0x2b2e33, helmet:0x141518, lens:0xe6ff9a, glove:0x141518, need:6},
   {name:'Rescue',   jacket:0xd4282c, accent:0xf2f2f2, pants:0x1c1d20, helmet:0xf2f2f2, lens:0xc9d6ea, glove:0x1c1d20, req:'hut'},
   {name:'Night owl',jacket:0x141b33, accent:0x3fe0ff, pants:0x0f1424, helmet:0x0f1424, lens:0x7fefff, glove:0x0f1424, req:'gates10'},
-  {name:'Podium',   jacket:0xcfa23a, accent:0x141518, pants:0x141518, helmet:0xcfa23a, lens:0xffe7a6, glove:0x141518, need:12}
+  {name:'Podium',   jacket:0xcfa23a, accent:0x141518, pants:0x141518, helmet:0xcfa23a, lens:0xffe7a6, glove:0x141518, need:12},
+  {name:'Santa',    jacket:0xc3151d, accent:0xf6f3ee, pants:0xc3151d, helmet:0xc3151d, lens:0xffe7a6, glove:0x141518}   // Dec 8 (user): pairs with the Santa Hat
 ];
 const OUTFIT={i:0};
 let BOARD=false; try{ BOARD=localStorage.getItem('off-piste-ride')==='board'; }catch(e){}
@@ -4597,7 +4598,7 @@ const BACKS=[{name:'None'},{name:'Daypack',cost:300,d:'A low-profile pack for li
   {name:'Avy Pack',cost:600,d:'A big red avalanche pack with a pull handle. For the deep stuff.'},{name:'Mini Board',cost:900,d:'A tiny snowboard on your back. Two planks and one plank at the same time.'},
   {name:'Ice Wings',cost:1500,d:'Glassy shards of glacier ice that fan out from your back. They catch the light.'}];
 const HATS=[{name:'None'},{name:'Pom Topper',cost:300,d:'A fat red and white pom-pom on top of your helmet.'},{name:'Helmet Cam',cost:500,d:'An action cam on the front of your helmet. Pics or it didn\'t happen.'},
-  {name:'Mohawk',cost:700,d:'A neon pink helmet mohawk. Not aerodynamic.'},{name:'Antlers',cost:900,d:'A pair of antlers. The locals will understand.'},{name:'Crown',cost:1500,d:'A gold crown with red gems for the king of the mountain.'}];
+  {name:'Mohawk',cost:700,d:'A neon pink helmet mohawk. Not aerodynamic.'},{name:'Antlers',cost:900,d:'A pair of antlers. The locals will understand.'},{name:'Crown',cost:1500,d:'A gold crown with red gems for the king of the mountain.'},{name:'Santa Hat',d:'A floppy red Santa hat with a fur brim, a pom and a big white beard. Free for December.'}];
 const TRAILS=[{name:'None'},{name:'Powder',cost:250,c:[1,1,1],d:'Big white puffs follow you through the air.'},{name:'Ice',cost:500,c:[0.55,0.85,1],d:'A cold blue shimmer off your tails on every jump.'},
   {name:'Red Smoke',cost:700,c:[1,0.2,0.2],d:'Thick red smoke behind you, like a flare.'},{name:'Rainbow',cost:1200,d:'Every colour, in order, all the way down.'},{name:'Gold Dust',cost:1500,c:[1,0.8,0.32],d:'A sparkly gold stream off your skis. Pure flex.'}];
 const TAGS=[{name:'Default'},{name:'Chrome',cost:400,d:'A shiny chrome name tag that other riders see above your head.'},{name:'Ice',cost:400,d:'A frosted, glowing blue name tag.'},
@@ -4669,6 +4670,19 @@ function accFill(g,kind,name,D){
         const q=p0.clone().lerp(p1,0.55); const t1=V(q.x+s2*0.01,q.y+0.09,q.z-0.06); stick(q,t1,0.011,0.006,m);
         const t2=V(p1.x+s2*0.005,p1.y+0.1,p1.z-0.05); stick(p1,t2,0.011,0.006,m);
         for(const e of [p2,t1,t2]) add(new THREE.SphereGeometry(0.008,8,6),tip,e.x,e.y,e.z); } }
+    else if(name==='Santa Hat'){ const red=accMat('santar',0xc3151d,{roughness:0.85,side:THREE.DoubleSide}), fur=accMat('santaw',0xf6f3ee,{roughness:1});
+      // Dec 8 (user): a cone that flops backwards (front is -z), fur brim, pom on the tip, and a beard + moustache under the goggles
+      const sub=new THREE.Group(); g.add(sub); sub.position.set(cx,top-0.065,cz); const rr=Math.max(0.07,rx*1.04), HH=0.38, bz=0.17, by=0.15, ez=rz/Math.max(rx,0.01);
+      const cg=new THREE.CylinderGeometry(0.022,rr,HH,24,14,true); cg.translate(0,HH/2,0); const pa=cg.attributes.position;
+      for(let i=0;i<pa.count;i++){ const h=pa.getY(i)/HH; pa.setZ(i,pa.getZ(i)+bz*h*h); pa.setY(i,pa.getY(i)-by*h*h*h); } cg.computeVertexNormals();
+      const cone=new THREE.Mesh(cg,red); cone.scale.z=ez; sub.add(cone);
+      const br=new THREE.Mesh(new THREE.TorusGeometry(rr*1.02,0.032,10,30),fur); br.rotation.x=Math.PI/2; br.position.y=0.012; br.scale.set(1,ez,1); sub.add(br);
+      const pom=new THREE.Mesh(new THREE.SphereGeometry(0.045,14,10),fur); pom.position.set(0,HH-by-0.01,(bz+0.012)*ez); sub.add(pom);
+      const fy=H.min.y+(H.max.y-H.min.y)*0.16, fz=H.min.z+rz*0.28;
+      add(new THREE.SphereGeometry(1,16,12),fur,cx,fy,fz,0,0,0,rx*0.82,(H.max.y-H.min.y)*0.3,0.06);
+      add(new THREE.SphereGeometry(1,12,8),fur,cx,fy-(H.max.y-H.min.y)*0.18,fz+0.02,0,0,0,rx*0.5,(H.max.y-H.min.y)*0.2,0.05);
+      for(const s2 of [-1,1]) add(new THREE.SphereGeometry(1,10,8),fur,cx+s2*rx*0.28,fy+(H.max.y-H.min.y)*0.2,fz-0.012,0,0,s2*0.35,rx*0.32,0.026,0.03);
+      sub.traverse(o=>{ if(o.isMesh) o.castShadow=true; }); }
     else if(name==='Crown'){ const gd=accMat('gold',0xe6b947,{metalness:0.95,roughness:0.25,side:THREE.DoubleSide}), gem=accMat('gem',0xd0142a,{metalness:0.2,roughness:0.15,emissive:new THREE.Color(0x400008)});
       const sub=new THREE.Group(); g.add(sub); sub.position.set(cx,top-0.025,cz); sub.rotation.z=0.14; const rr=Math.max(0.055,rx*0.62);
       sub.add(new THREE.Mesh(new THREE.CylinderGeometry(rr*1.04,rr,0.055,24,1,true),gd));
@@ -6865,12 +6879,17 @@ async function admDo(fn, done) { if (ADM.busy) return; ADM.busy = true; ADM.msg 
 // hears every rider's presence ({n:name, lv:map}) in every room code; nothing changes for other players.
 function admScan() {
   if (ADM.scanning || (typeof mqtt !== 'object' && typeof mqtt !== 'function') || typeof RELAYS === 'undefined') return;
-  ADM.scanning = true; ADM.rooms = new Map(); admRender();
+  ADM.scanning = true; ADM.rooms = new Map(); ADM.here = new Map(); admRender();
   const id = 'opa' + Math.random().toString(36).slice(2, 10); let t = 0;
   const redraw = () => { if (!t) t = setTimeout(() => { t = 0; admRender(); }, 400); };
   const cs = RELAYS.slice(0, 3).map((url, i) => { const c = mqtt.connect(url, { clientId: id + i, keepalive: 30, reconnectPeriod: 0, connectTimeout: 6000, clean: true });
-    c.on('connect', () => c.subscribe('offpiste/v1/+/p/+', { qos: 0 })); c.on('error', () => {});
-    c.on('message', (topic, buf) => { const m = /^offpiste\/v1\/([A-Z0-9]{3,6})\/p\/([a-z0-9]{6,24})$/.exec(topic); if (!m || !buf || buf.length > 6000) return;
+    c.on('connect', () => { c.subscribe('offpiste/v1/+/p/+', { qos: 0 }); c.subscribe('offpiste/v1/here/+', { qos: 0 }, () => c.publish('offpiste/v1/ping', '1', { qos: 0 })); }); c.on('error', () => {});
+    c.on('message', (topic, buf) => {
+      const hm = /^offpiste\/v1\/here\/([a-z0-9]{10})$/.exec(topic);
+      if (hm) { if (!buf || buf.length > 600 || buf[0] !== 123 || ADM.here.has(hm[1])) return; let d; try { d = JSON.parse(new TextDecoder().decode(buf)); } catch (e) { return; }
+        const n = (typeof cleanName === 'function' ? cleanName(d.n) : String(d.n || '').slice(0, 20)) || 'Rider';
+        ADM.here.set(hm[1], { n, st: d.st ? 1 : 0, r: typeof d.r === 'string' && /^[A-Z0-9]{3,6}$/.test(d.r) ? d.r : '', lv: typeof d.lv === 'string' ? d.lv : '' }); redraw(); return; }
+      const m = /^offpiste\/v1\/([A-Z0-9]{3,6})\/p\/([a-z0-9]{6,24})$/.exec(topic); if (!m || !buf || buf.length > 6000) return;
       let d; try { d = JSON.parse(new TextDecoder().decode(buf)); } catch (e) { return; } if (!d || !d.p || typeof d.p !== 'object') return;
       let room = ADM.rooms.get(m[1]); if (!room) ADM.rooms.set(m[1], room = new Map());
       const n = (typeof cleanName === 'function' ? cleanName(d.p.n) : String(d.p.n || '').slice(0, 20)) || 'Rider';
@@ -6915,8 +6934,15 @@ function admRender() {
   h('All lobbies');
   r = row(); btn(r, ADM.scanning ? 'Scanning…' : (ADM.rooms ? 'Scan again' : 'Find every lobby'), () => admScan(), ADM.scanning);
   if (!ADM.rooms) box.append(el('p', 'admNote', 'Listens to every room for a few seconds, public and private, then lists them so you can jump in.'));
-  else { const list = [...ADM.rooms.entries()].map(([c, m]) => [c, [...m.values()]]).filter(([, v]) => v.length).sort((x, y) => y[1].length - x[1].length);
-    if (!list.length) box.append(el('p', 'admNote', ADM.scanning ? 'Listening…' : 'No one is in a room right now.'));
+  else { const here = [...(ADM.here || new Map()).values()];
+    for (const p of here) if (p.r && !(ADM.rooms.get(p.r) || new Map()).size) { let m = ADM.rooms.get(p.r); if (!m) ADM.rooms.set(p.r, m = new Map()); m.set('h' + m.size + p.n, { n: p.n, lv: p.lv, hb: 1 }); }
+    const lvName = (lv) => lv && typeof LEVELS !== 'undefined' && LEVELS[lv] ? (LEVELS[lv].name || lv) : '';
+    const solo = here.filter((p) => !p.r);
+    box.append(el('p', 'admNote', here.length + ' playing right now · ' + solo.filter((p) => !p.st).length + ' in the menu, ' + solo.filter((p) => p.st).length + ' riding solo, ' + here.filter((p) => p.r).length + ' in lobbies' + (ADM.scanning ? ' (still listening…)' : '')));
+    if (solo.length) { const sr2 = el('div', 'admRooms'); box.append(sr2);
+      const it = el('div', 'admRoom'), t = el('div', 'admRoomT'); t.append(el('b', '', 'Not in a lobby'), el('span', 'admNote', solo.map((p) => p.n + (p.st ? ' (riding' + (lvName(p.lv) ? ' ' + lvName(p.lv) : '') + ')' : ' (menu)')).join(', '))); it.append(t); sr2.append(it); }
+    const list = [...ADM.rooms.entries()].map(([c, m]) => [c, [...m.values()]]).filter(([, v]) => v.length).sort((x, y) => y[1].length - x[1].length);
+    if (!list.length) box.append(el('p', 'admNote', ADM.scanning ? 'Listening…' : 'No lobbies open right now.'));
     const lr = el('div', 'admRooms'); box.append(lr);
     for (const [code, ps] of list) { const it = el('div', 'admRoom' + (typeof NET !== 'undefined' && NET.code === code ? ' on' : '')), lv = ps.map((p) => p.lv).find((v) => v);
       const lvN = lv && typeof LEVELS !== 'undefined' && LEVELS[lv] ? (LEVELS[lv].name || lv) : '';
@@ -7993,11 +8019,16 @@ setTimeout(function () {
         c.on('message', (topic, buf) => { if (!topic.startsWith(T)) return; const id = topic.slice(T.length); if (!/^[a-z0-9]{10}$/.test(id)) return;
           if (buf && buf.length === 1 && buf[0] === 48) { seen.delete(id); return; }   // "0": that game was closed
           seen.set(id, Date.now()); });
-        c.on('connect', () => { c.subscribe(T + '+', { qos: 0 }); beat(); }); }
-      if (c.connected && !c.__hereSub) { c.__hereSub = 1; c.subscribe(T + '+', { qos: 0 }); }
+        c.on('message', (topic) => { if (topic === 'offpiste/v1/ping') beat(true); });   // admin lobby finder asks everyone to say hi now
+        c.on('connect', () => { c.subscribe(T + '+', { qos: 0 }); c.subscribe('offpiste/v1/ping', { qos: 0 }); beat(); }); }
+      if (c.connected && !c.__hereSub) { c.__hereSub = 1; c.subscribe(T + '+', { qos: 0 }); c.subscribe('offpiste/v1/ping', { qos: 0 }); }
     }
   }
-  function beat() { if (document.hidden) return; seen.set(me, Date.now()); for (const c of cl()) if (c.connected) c.publish(T + me, '1', { qos: 0 }); }
+  let lastBeat = 0;
+  function beat(ping) { if (document.hidden) return; const now = Date.now(); if (ping && now - lastBeat < 3000) return; lastBeat = now; seen.set(me, now);
+    // Dec 8 (user): the heartbeat also says who you are and where (name, menu or riding, room, map) so the admin lobby finder can list menu players
+    let msg = '1'; try { msg = JSON.stringify({ n: myName(), st: state === 'play' || state === 'paused' ? 1 : 0, r: (typeof NET !== 'undefined' && NET.code) || '', lv: typeof LEVEL === 'string' ? LEVEL : '' }); } catch (e) {}
+    for (const c of cl()) if (c.connected) c.publish(T + me, msg, { qos: 0 }); }
   function show() {
     const now = Date.now(); for (const [k, t] of seen) if (now - t > 40000) seen.delete(k);
     // Dec 8 (user): only on the main lobby screen, not over the shop, item cards, sheets or anything else
@@ -8236,6 +8267,15 @@ function lobbyXmas() {
 #opLoad{transition:opacity .45s ease}
 /* trick callout: smaller, higher, letters snap in one by one, the plate wipes open, a shine sweeps across, then it lifts away */
 #trick{top:calc(62px + env(safe-area-inset-top,0px))}
+/* in-air spin counter (540 / 2x BACKFLIP): same deal, smaller and up top under the trick callout; it drops in, each new number rolls up out of a blur, and it lifts away when you land */
+#live{top:calc(104px + env(safe-area-inset-top,0px))!important;translate:0 -10px;scale:.94;transition:opacity .18s ease,translate .32s cubic-bezier(.2,.9,.3,1.3),scale .32s cubic-bezier(.2,.9,.3,1.3)!important}
+#live.on{translate:0 0;scale:1}
+#live .deg{font-size:clamp(28px,4.4vw,50px)!important;text-shadow:2px 2px 0 rgba(0,0,0,.3),0 0 18px rgba(255,255,255,.18)!important}
+#live .sub{font-size:clamp(10px,1.4vw,13px)!important;letter-spacing:.2em!important;margin-top:3px!important}
+#live .deg.bump{animation:mxLvRoll .3s cubic-bezier(.2,.9,.3,1.35)!important}
+#live .sub.mxSub{animation:mxLvSub .3s ease-out}
+@keyframes mxLvRoll{0%{translate:0 .45em;scale:.7;opacity:.2;filter:blur(4px)}60%{filter:blur(0)}100%{translate:0 0;scale:1;opacity:1}}
+@keyframes mxLvSub{0%{opacity:0;letter-spacing:.5em}100%{opacity:1;letter-spacing:.2em}}
 #trick .trick-name{font-size:clamp(15px,2.3vw,23px)!important;padding:4px 22px 5px!important;letter-spacing:.02em;position:relative;overflow:hidden}
 #trick .trick-pts{font-size:clamp(12px,1.6vw,16px)!important;padding:2px 12px 3px!important;margin-left:6px}
 #trick.show{animation:mxTk 1.9s cubic-bezier(.2,.9,.3,1)!important}
@@ -8350,6 +8390,10 @@ function lobbyXmas() {
     if (tn) { let busy = false; new MutationObserver(() => { if (busy || off()) return; const txt = tn.textContent; if (!txt || tn.querySelector('.mxL')) return;
       busy = true; tn.textContent = ''; [...txt].forEach((ch, i) => { const sp = document.createElement('span'); sp.className = 'mxL'; sp.style.setProperty('--i', i); sp.textContent = ch; tn.appendChild(sp); }); busy = false; })
       .observe(tn, { childList: true, characterData: true, subtree: true }); }
+    // the spin counter's subtitle (SPIN -> 2x BACKFLIP) fades in fresh whenever it changes
+    const ls = document.getElementById('liveSub');
+    if (ls) { let last = ''; new MutationObserver(() => { const t = ls.textContent; if (t === last || off()) return; last = t; ls.classList.remove('mxSub'); void ls.offsetWidth; ls.classList.add('mxSub'); })
+      .observe(ls, { childList: true, characterData: true, subtree: true }); }
     mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
     // stagger index for results / career rows
     setInterval(() => { if (off()) return; document.querySelectorAll('#results .res,#results .lb,#career .carTrack').forEach((p) => { let i = 0; for (const k of p.children) k.style.setProperty('--mxi', i++); }); }, 1000);
