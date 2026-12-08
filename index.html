@@ -2447,6 +2447,7 @@ function animateRig(dt,now){
     { const vy=clamp(P.visYaw||0,-1.2,1.2); twist+=-vy*0.5; headYaw+=-vy*0.7; side+=vy*0.12; }
     { const hb=(P.hkB||0)*(P.hbSide||1); twist-=hb*0.8; headYaw-=hb*0.45; side-=hb*0.25; c+=Math.abs(hb)*0.24; lean+=Math.abs(hb)*0.05; }
     if(P.pressT>0){ const pr=Math.min(1,P.pressT*5); if(BOARD) roll=0.3*pr; else pitch=0.3*pr; lift+=0.22*pr; lean-=0.22*pr; c+=0.12*pr; }
+    { let o=null; try{ o=slwPose(dt,now); }catch(e){} if(o){ c+=o.c; lean+=o.l; side+=o.s; headYaw+=o.h; headPitch+=o.p; } }
   } else if(mode==='air'){
     const sR=P.spinRateV||0, fR=P.flipRateV||0, fr=Math.min(1,Math.abs(fR)/6);
     const bk=clamp(fR/3.5,0,1)*(1-0.5*Math.min(1,Math.abs(sR)/5))*(1-P.grab)*Math.min(1,Math.sin(P.flip*0.5)**2*1.6+0.55*clamp(1-Math.abs(P.flip)/1.4,0,1))*clamp(((P.tLand||9)-0.18)/0.35,0,1); RS.bk=bk;
@@ -2503,7 +2504,7 @@ function animateRig(dt,now){
       const sp=Math.hypot(P.vx,P.vz), tt=now*0.001, D=Math.min(0.05,Math.max(0.001,dt));
       let yL=0,yR=0,pL=0,pR=0,eL=0,eR=0,zL=0,zR=0;
       if(mode==='ride'){
-        const slow=clamp(1-(sp-2.5)/6,0,1), brk=clamp(P.brake||0,0,1)*clamp(1-(sp-5)/12,0,1), wedge=Math.max(slow*0.075,brk*0.2)*(1-RS.narrow)*(1-(P.hk||0));
+        const slow=clamp(1-(sp-2.5)/6,0,1), brk=clamp(P.brake||0,0,1)*clamp(1-(sp-5)/12,0,1), wedge=Math.max(slow*(window.__noSlow?0.075:0.03),brk*0.2)*(1-RS.narrow)*(1-(P.hk||0));
         yL-=wedge; yR+=wedge;
         const tr=clamp((P.turn||0)/0.3,-1,1), sk=Math.min(1,sp/14); eL=eR=-tr*0.11*sk; if(tr>0) eR*=1.4; else eL*=1.4;
         const ch=Math.min(1,sp/24)*(1-RS.narrow*0.5);
@@ -2585,7 +2586,7 @@ function animateRig(dt,now){
     // pole
     let pinned=false;
     // Dec 8 (user): poles plant once and the tip stays put in the snow while you glide past it, for most of the push;
-    // then they ease back to the riding angle (no whip). PUSHP.pinW is read by the Huckline rider so its poles match.
+    // then they ease back to the riding angle (no whip). PUSHP.pinW is read by the skinned rider so its poles match.
     PUSHP.w=PUSHP.w||[null,null]; PUSHP.pinW=PUSHP.pinW||[null,null];
     if(pushPh>=0 && pushPh<0.12){ vPole.set(sgn*0.3,-0.62,-0.72); PUSHP.tip[i]=null; PUSHP.out[i]=false; PUSHP.w[i]=null; PUSHP.pinW[i]=null; }   // reach the tips ahead of the bindings
     else if(pushPh>=0.12 && pushPh<0.8){
@@ -3314,7 +3315,7 @@ function groundStep(dt){
   // responsive carving: input eases in fast, turn rate stays high at speed
   P.turn+=(IN.x*pxTurnK()-P.turn)*Math.min(1,4*dt);                 // turns build in a little more gently
   P.onIce = LEVEL==='everest' && evIce(P.x,P.z)>0.5 && evRock(P.x,P.z)<0.3;
-  const rate=(1.4+0.45*(1-Math.min(1,sp0/30)))*(P.onIce?0.7:1);
+  const rate=slwTurn(sp0)*(1.4+0.45*(1-Math.min(1,sp0/30)))*(P.onIce?0.7:1);
   P.heading=clamp(P.heading+P.turn*rate*dt,-1.5,1.5);
   // gentler pull down the fall line: about 2.5 m/s² on the open slope, top speed near 75 km/h (95 tucked)
   const e=0.4, gx=(physH(P.x+e,P.z)-physH(P.x-e,P.z))/(2*e), gz=(physH(P.x,P.z+e)-physH(P.x,P.z-e))/(2*e);
@@ -3340,7 +3341,7 @@ function groundStep(dt){
   const sp=Math.hypot(vF,vL);
   const turnDrag = sp>4 && LEVEL!=='pipe' ? Math.abs(P.turn)*(0.05+0.32*turnSig) : 0;     // only big, held turns really slow you down
   const upK=Math.max(0,(gx*P.vx+gz*P.vz)/(sp0||1)); const k=upK*1.4+(0.0032-tuck*0.0015)*sp+0.025+(LEVEL==='steep'?0.13:LEVEL==='everest'?(P.onIce?0.03:0.17):0)+brake*1.1+P.charge*0.15+turnDrag+P.hk*2.4;
-  const f=Math.exp(-k*dt); vF*=f; vL*=f;
+  const f=Math.exp(-k*dt)*slwFric(vF,vL,dt); vF*=f; vL*=f;
   if(P.hk>0.05){ const s1=Math.hypot(vF,vL), d=P.hk*9*dt, q=s1>d?(s1-d)/s1:0; vF*=q; vL*=q; }   // edges dig in: about a second from cruising speed
   if(hkIn && Math.hypot(vF,vL)<0.8){ vF=0; vL=0; }      // dead stop
   P.vx=fx*vF+lx*vL; P.vz=fz*vF+lz*vL; P.slip=Math.abs(vL); P.brake=Math.max(brake,P.hk*Math.min(1,sp/6)); P.tuck=tuck;
@@ -3370,12 +3371,12 @@ function groundStep(dt){
   else if(P.pressT>0) endPress();
   if(combo.mult>0){ combo.t-=dt; if(combo.t<=0) bankCombo(); }
   // powder spray off both skis
-  const rate2=12+sp*2.6+P.slip*24+Math.min(1.2,Math.abs(P.visYaw||0))*sp*7+Math.abs(P.turn)*sp*1.8+brake*90;
+  const rate2=slwSpray(sp)*12+sp*2.6*slwSpray(sp)+slwSpray(sp)*P.slip*24+Math.min(1.2,Math.abs(P.visYaw||0))*sp*7+Math.abs(P.turn)*sp*1.8+brake*90;
   let n=rate2*dt; while(n>0){ if(Math.random()<n){
       const side=-(Math.sign(P.turn)||(Math.random()<0.5?-1:1)), ski=BOARD?rand(-0.12,0.12):(Math.random()<0.5?-0.15:0.15);
       const bx=P.x-fx*0.6+lx*ski, bz=P.z-fz*0.6+lz*ski;
       emit(bx+rand(-0.25,0.25), P.y+0.05, bz+rand(-0.25,0.25),
-        -fx*sp*0.22+lx*side*rand(1,3+P.slip*0.6)+rand(-0.8,0.8), rand(1.2,3.4)+sp*0.07, -fz*sp*0.22+lz*side*rand(1,3+P.slip*0.6)+rand(-0.8,0.8),
+        -fx*sp*0.22+(lx*side*rand(1,3+P.slip*0.6)+rand(-0.8,0.8))*slwThrow(sp), rand(1.2,3.4)*slwThrow(sp)+sp*0.07, -fz*sp*0.22+(lz*side*rand(1,3+P.slip*0.6)+rand(-0.8,0.8))*slwThrow(sp),
         rand(0.35,0.95), rand(0.7,1.4)); }
     n-=1; }
   // hockey stop: a low fan of snow kicked out to the side the skis are scraping toward, not a wall in front of you
@@ -3594,14 +3595,14 @@ function updateCamera(dt,now){
     camLook.lerp(tmpV.set(P.x,P.y+0.95,P.z),1-Math.exp(-4*dt));
     camera.lookAt(camLook); const f=window.innerWidth<700?54:40; if(Math.abs(camera.fov-f)>0.01){ camera.fov=f; camera.updateProjectionMatrix(); } return;
   }
-  if(sp>2 && P.crash<=0){ tmpV.set(P.vx,0,P.vz).normalize(); camDir.lerp(tmpV,1-Math.exp(-(P.air?1.2:3.5)*dt)).normalize(); }
+  if(P.crash<=0 && (sp>2 || (!P.air && !P.grind && !window.__noSlow))){ slwCamDir(tmpV,sp); camDir.lerp(tmpV,1-Math.exp(-(P.air?1.2:3.5*slwCamK(sp))*dt)).normalize(); }
   // Roblox-style orbit: the camera circles a point on the rider at a set distance and angle. Drag to turn it;
   // a couple of seconds after you let go it eases back round behind you as you ride (like Roblox's follow camera).
   if(CAM.held>0 && !CAM.drag) CAM.held-=dt;
   if(!CAM.drag && CAM.snap>0) CAM.snap-=dt;
   if(!CAM.drag && CAM.held<=0){ const pt=CAM.pitch0!=null?CAM.pitch0:0.14; CAM.pitch+=(pt-CAM.pitch)*Math.min(1,(CAM.snap>0?6:3)*dt); }
-  if(!CAM.drag && CAM.held<=0 && sp>2 && P.crash<=0){
-    const dy=wrap(behindYaw()-CAM.yaw); CAM.yaw+=dy*Math.min(1,(CAM.snap>0?6:P.air?1.2:2.6)*dt); }
+  if(!CAM.drag && CAM.held<=0 && (sp>2 || (!P.air && !P.grind && !window.__noSlow)) && P.crash<=0){
+    const dy=wrap(behindYaw()-CAM.yaw); CAM.yaw+=dy*Math.min(1,(CAM.snap>0?6:P.air?1.2:2.6*slwCamK(sp))*dt); }
   { const sf=state==='play' && !reduceMotion ? clamp((sp-8)/26,0,1) : 0; CAM.dist+=(CAM.zoom*(1-0.18*sf)-CAM.dist)*Math.min(1,(sf>0?3:12)*dt); camLow+=(sf*0.07-camLow)*Math.min(1,3*dt); }
   const fy=camGy(dt)+0.62+1.05+(CAM.hOff||0);                          // focus: about the rider's neck
   // follow with a little lag, but never let the lag grow past ~1.5 m (scaled down smoothly, never snapped)
@@ -9580,6 +9581,78 @@ function rdTick(dt, now) {
   setInterval(fix, 400);
 })();
 
+// ===== Dec 8 (user: "the game feels realistic if u go fast but if u go slow it just doesnt"). Slow riding pass.
+// Hooks live in dec8_patches.py ("slow riding"). Only runs from inside the game loop (never touches HK/NET/state at load).
+// Kill switch: window.__noSlow=true puts every hook back to the old behaviour.
+const SLW = { lt: 0, ts: 0, up: 0, still: 0, cg: null, cf: null, next: 0 };
+// 0 standing still .. 1 from about 22 km/h (smoothstep)
+function slwK(sp) { const t = Math.min(1, Math.max(0, (sp - 0.4) / 5.6)); return t * t * (3 - 2 * t); }
+// turning: you can't pivot on the spot at full carving rate. Below ~18 km/h turns come from steering the feet, so slower.
+function slwTurn(sp) { return window.__noSlow ? 1 : 0.42 + 0.58 * Math.min(1, sp / 5); }
+// snow friction: a small constant drag (not only a % of speed), so on the flats you glide to a real stop instead of
+// creeping on forever. Fades out above ~22 km/h so jumps and the park decks keep their speed.
+function slwFric(vF, vL, dt) {
+  if (window.__noSlow) return 1;
+  const s = Math.hypot(vF, vL); if (s < 1e-4) return 1;
+  const mu = 0.3 * Math.max(0, Math.min(1, 1 - (s - 1) / 5)) * (P.pushT > 0 ? 0.2 : 1), d = mu * dt;
+  return s > d ? (s - d) / s : 0;
+}
+// powder spray: none when you're stood still, a light dusting when slow, the full show from ~30 km/h
+function slwSpray(sp) { return window.__noSlow ? 1 : Math.pow(Math.min(1, sp / 8), 1.5); }
+// how hard the spray is thrown (slow = it falls off the skis, doesn't puff up a metre)
+function slwThrow(sp) { return window.__noSlow ? 1 : 0.25 + 0.75 * Math.min(1, sp / 9); }
+// camera: when slow, follow where the skis point (velocity direction is noisy at walking pace), blend to velocity with speed
+function slwCamDir(out, sp) {
+  const fx = Math.sin(P.heading), fz = -Math.cos(P.heading);
+  if (window.__noSlow || sp > 3) return out.set(P.vx, 0, P.vz).normalize();
+  const w = Math.max(0, Math.min(1, (sp - 0.3) / 2.7)), iv = sp > 1e-4 ? w / sp : 0;
+  out.set(P.vx * iv + fx * (1 - w), 0, P.vz * iv + fz * (1 - w));
+  if (out.lengthSq() < 1e-6) out.set(fx, 0, fz);
+  return out.normalize();
+}
+// camera follow rate scale (slower swing round at walking pace, so it doesn't whip around a pivot)
+function slwCamK(sp) { return window.__noSlow ? 1 : Math.min(1, 0.35 + sp / 3.5); }
+// rider pose offsets in 'ride': stand taller when slow, rise-and-sink into each new turn, a little sway and breathing,
+// look around when stood still
+function slwPose(dt, now) {
+  if (window.__noSlow) return null;
+  const sp = Math.hypot(P.vx, P.vz), s = 1 - slwK(sp), tr = P.turn || 0, ts = Math.abs(tr) > 0.2 ? Math.sign(tr) : 0;
+  if (ts && ts !== SLW.ts) SLW.up = 1; if (ts) SLW.ts = ts;
+  SLW.up = Math.max(0, SLW.up - dt * 2.6);
+  SLW.still = sp < 0.6 ? SLW.still + dt : 0;
+  const pu = P.pushT > 0 ? 0 : 1, st = Math.min(1, Math.max(0, (SLW.still - 1.2) / 1.5)) * pu;
+  const up = Math.sin(Math.min(1, 1 - SLW.up) * Math.PI) * (SLW.up > 0 ? 1 : 0);   // a quick rise then sink back
+  return {
+    c: s * pu * (-0.07 - up * 0.07 + Math.abs(tr) * 0.06 + 0.012 * Math.sin(now * 0.0028)),
+    l: s * pu * (-0.05 + 0.02 * Math.sin(now * 0.0019 + 1)),
+    s: s * pu * 0.035 * Math.sin(now * 0.0013),
+    h: st * 0.55 * Math.sin(now * 0.00055),
+    p: -st * 0.06 + st * 0.05 * Math.sin(now * 0.0009),
+  };
+}
+// sound: slow skiing is a crunchy, grainy squeak of packing snow, not a soft hiss. Little noise grains, more of them
+// the faster you go, fading out by ~40 km/h where the carve hiss takes over. Silent when stood still.
+function slwAudio(sp, t) {
+  if (window.__noSlow || !AC || !master || !noiseBuf) return;
+  if (!SLW.cg) {
+    const s = AC.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+    const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1100; f.Q.value = 1.3;
+    const lo = AC.createBiquadFilter(); lo.type = 'lowshelf'; lo.frequency.value = 400; lo.gain.value = 5;
+    const g = AC.createGain(); g.gain.value = 0;
+    s.connect(f); f.connect(lo); lo.connect(g); g.connect(master); s.start(); SLW.cg = g; SLW.cf = f; SLW.next = 0;
+  }
+  const on = !P.air && !P.grind && P.crash <= 0 && state === 'play';
+  const amt = on ? Math.max(0, 1 - sp / 11) * Math.min(1, sp / 0.5) : 0;
+  const g = SLW.cg.gain;
+  if (amt < 0.02) { g.setTargetAtTime(0, t, 0.05); return; }
+  if (t >= SLW.next) {
+    const a = amt * (0.06 + Math.random() * 0.07) * (1 + Math.min(1, P.brake || 0) * 0.9 + Math.abs(P.turn || 0) * 0.5), d = 0.02 + Math.random() * 0.04;
+    SLW.cf.frequency.setValueAtTime(650 + Math.random() * 1100, t);
+    g.cancelScheduledValues(t); g.setTargetAtTime(a, t, 0.004); g.setTargetAtTime(amt * 0.012, t + d, 0.015);
+    SLW.next = t + (0.7 + Math.random() * 0.6) / (5 + sp * 8);
+  }
+}
+
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
   '#3b5bdb', '#2f9bd6', '#5fd3c6', '#2f7a5a', '#5d7a3e', '#a7c957', '#e9d758', '#c8a27a', '#8a5a3c', '#5b3a2e'];
@@ -10728,8 +10801,9 @@ function frame(now){
       { const wh=P.air?Math.min(1,Math.abs(P.spinRateV||0)/8+Math.abs(P.flipRateV||0)/7)*(0.35+0.65*Math.abs(Math.sin(P.spin+P.flip))):0;   // Dec 8: air = dark wind + spin whooshes
       windG.gain.setTargetAtTime(P.air?Math.min(0.34,0.04+sp/170+wh*0.2):Math.min(0.32,sp/110),t,P.air?0.05:0.1); windF.frequency.setTargetAtTime(P.air?220+sp*9+wh*900:250+sp*28,t,P.air?0.04:0.1); }
       carveG.gain.setTargetAtTime(P.air||P.grind||P.crash>0?0:Math.min(0.26,(Math.min(0.075,sp*0.0034)+P.slip*0.04+Math.abs(P.turn)*sp*0.0045+(P.brake||0)*0.2)),t,P.air?0.02:0.04); carveF.frequency.setTargetAtTime(2100+Math.min(1400,sp*30)+Math.abs(P.turn)*600,t,0.08);
+      try{ slwAudio(sp,t); }catch(e){}
       grindG.gain.setTargetAtTime(P.grind?(0.13+Math.min(0.12,sp*0.006)):0,t,P.grind?0.02:0.04); if(AC._gT) AC._gT.gain.setTargetAtTime(P.grind?(0.006+Math.min(0.008,sp*0.0004))*(0.7+Math.random()*0.6):0,t,P.grind?0.02:0.05); }
-  } else if(AC){ windG.gain.setTargetAtTime(0.03,AC.currentTime,0.3); carveG.gain.setTargetAtTime(0,AC.currentTime,0.1); grindG.gain.setTargetAtTime(0,AC.currentTime,0.05); }
+  } else if(AC){ windG.gain.setTargetAtTime(0.03,AC.currentTime,0.3); carveG.gain.setTargetAtTime(0,AC.currentTime,0.1); if(SLW.cg) SLW.cg.gain.setTargetAtTime(0,AC.currentTime,0.05); grindG.gain.setTargetAtTime(0,AC.currentTime,0.05); }
   const paused=state==='paused'||state==='photo';
   updatePowder(paused?0:rdt); updateParticles(paused?0:rdt*timeScale); updateFlakes(paused?0:rdt);
   updateRider(paused?0:rdt,now); if(state==='photo') photoCam(rdt); else { const ox=P.gOx||0, oy=P.gOy||0; P.x+=ox; P.y+=oy; try{ updateCamera(paused?0:rdt,now); } finally { P.x-=ox; P.y-=oy; } } updateStreaks(paused?0:rdt); treeViewCheck(); updateEnvironment();
