@@ -7815,7 +7815,11 @@ setTimeout(function () {
   function beat() { if (document.hidden) return; seen.set(me, Date.now()); for (const c of cl()) if (c.connected) c.publish(T + me, '1', { qos: 0 }); }
   function show() {
     const now = Date.now(); for (const [k, t] of seen) if (now - t > 40000) seen.delete(k);
-    const up = cl().some((c) => c.connected); let menu = false; try { menu = state === 'title'; } catch (e) {}
+    // Dec 8 (user): only on the main lobby screen, not over the shop, item cards, sheets or anything else
+    const vis = (e) => { if (!e || e.hidden || !e.getClientRects().length) return false; const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0.05; };
+    const up = cl().some((c) => c.connected); let menu = false;
+    try { menu = state === 'title' && vis(document.getElementById('title')) && ![...document.querySelectorAll('.screen')].some((e) => e.id !== 'title' && vis(e))
+      && !vis(document.getElementById('shopModal')) && ![...document.querySelectorAll('.sheet,[role=dialog],[aria-modal=true]')].some((e) => vis(e) && !e.closest('#title')); } catch (e) {}
     el.hidden = !(up && menu); if (up) el.querySelector('b').textContent = Math.max(1, seen.size).toLocaleString();
   }
   setInterval(() => { hook(); show(); }, 1000);
