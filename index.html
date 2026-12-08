@@ -2083,7 +2083,7 @@ function spawnKicker(kz){
   makeKicker(x,kz,sz,false);
 }
 function spawnRail(zTop,box,xOff,opt){ opt=opt||{};
-  const H=box?wrand(0.55,0.75):wrand(0.8,1.05), ang=wrand(-0.06,0.06); let len=wrand(28,42);
+  const H=box?wrand(0.55,0.75):wrand(0.8,1.05), ang=wrand(-0.06,0.06); let len=wrand(28,42)*(window.__shortRails?1:1.4);
   const x0=center(zTop)+(xOff!=null?xOff:wrand(-5,5)), FL=5;
   const lipZ=zTop-FL, z0=lipZ-0.15;   // rail starts right where the feeder ends
   let x1=x0+Math.sin(ang)*len, z1=z0-Math.cos(ang)*len, y0=groundH(x0,z0)+H, y1=groundH(x1,z1)+H;
@@ -7944,7 +7944,9 @@ function pkTier(z) {
   const zD = -t.u0, zK = -t.uK, zE = -t.uE;
   const K = (x, n) => { const s = pkSz(n), zl = zK + s[2], cx = pkC(zl) + x * m; makeKicker(cx, zl + s[1], { H: s[0], L: s[1], W: s[3] }, false);
     const Lb = s[2] + 10; makeKicker(cx, zl - 0.02, { H: s[0] * 0.58, L: Lb, W: s[3] + 2, prof: 'deck', td: s[2] / Lb }, true); };
-  const J = (zs, x, len, kind, pad) => pkRail(zs, pkC(zs - len / 2) + x * m, len, kind, pad);
+  // Dec 8 (user: "make all the rails longer in every map"): rails are queued and built after the section's kickers, 40% longer,
+  // but cut short (never below their old length) so they stop 6 m before a kicker or another rail in the same lane.
+  const JQ = [], J = (zs, x, len, kind, pad) => JQ.push([zs, x, len, kind, pad]);
   const RL = (zf, H, W, prof, x) => makeKicker(pkC(zf) + (x || 0) * m, zf, { H, L: 9, W, prof }, false);
   const jibs = ['rail', 'box', 'tube', 'arc', 'ufd'];
   spawnGate(zD - 4);   // invisible checkpoint at the start of every section
@@ -7978,6 +7980,12 @@ function pkTier(z) {
   else if (t.k === 'step') {   // a line of tables down the middle, with jibs out wide
     K(0, 'm'); RL(zD - 6, 1.1, 14, 'roll'); J(zD - 6, pick([-18, 18]), 18, pick(jibs)); K(-17, 's'); K(17, 's'); }
   else { K(0, 'xxl'); K(-20, 'm'); K(20, 'm'); J(zD - 8, pick([-20, 20]), 16, pick(jibs)); }   // booter
+  for (const [zs, x, len, kind, pad] of JQ) {
+    const cx = pkC(zs - len / 2) + x * m; let L = len * (window.__shortRails ? 1 : 1.4);
+    for (const o of objs) { const kk = o.type === 'kicker', rr = o.type === 'rail'; if (!kk && !rr) continue;
+      const top = kk ? o.z : o.z0, ox = kk ? o.x : o.x0, half = kk ? (o.W || 6) / 2 + 2.5 : 3.5;
+      if (Math.abs(ox - cx) < half && top < zs - 0.5 && top > zs - L - 6) L = Math.min(L, zs - top - 6); }
+    L = Math.max(len, L); pkRail(zs, pkC(zs - L / 2) + x * m, L, kind, pad); }
   pkDeco(k, zD, zK, zE, !!t.flat);
   return -(L.T[k + 1] ? L.T[k + 1].u0 : L.fin) - 0.1;
 }
