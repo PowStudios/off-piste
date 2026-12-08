@@ -7952,32 +7952,32 @@ function pkTier(z) {
     const n = Math.floor(q() * 3); for (let i = 0; i < n; i++) RL(zD - 15 - q() * (t.d - 30), 0.6 + q() * 0.5, 30, 'roll', (q() - 0.5) * 16);
     if (q() < 0.5) J(zD - t.d * (0.3 + q() * 0.3), pick([-16, 16]), 12, pick(['box', 'tube'])); }
   else if (t.k === 'flow') {   // a jib line laid on the slope: staggered rails, then a roller and a last rail
-    let z0 = zD - 8; for (let i = 0; i < 3; i++) { const len = 12 + Math.round(q() * 8); J(z0, [-10, 6, -4][i] + (q() - 0.5) * 6, len, pick(jibs)); z0 -= len + 10 + q() * 6; }
+    let z0 = zD - 8; for (let i = 0; i < 2; i++) { const len = 12 + Math.round(q() * 8); J(z0, [-10, 8][i] + (q() - 0.5) * 6, len, pick(jibs)); z0 -= len + 20 + q() * 8; }   // Dec 8 (user: park too crowded): 3 -> 2, bigger gaps
     if (z0 > zE + 14) RL(z0 - 2, 0.9, 40, 'roll'); }
   else if (t.k === 'lanes') {
     K(-18, pick(['l', 'xl', 'l'])); K(-2, pick(['m', 'm', 's']));
-    const pz = [zD - 6, zD - 28]; pz.forEach((z0, r) => { J(z0, 12, 10 + Math.round(q() * 4), pick(['box', 'rail', 'tube']), 0.5); J(z0 - 6, 22, 10 + Math.round(q() * 4), pick(['box', 'rail', 'box']), 0.5); });
+    J(zD - 6, 16, 10 + Math.round(q() * 4), pick(['box', 'rail', 'tube']), 0.5);   // Dec 8: was 4 small jibs crammed in two rows
     J(zK + 14, 15, 24, pick(['kink', 'ufd', 'box'])); }
-  else if (t.k === 'warm') { const a = pick(['box', 'tube']); J(zD - 6, -12, 14, a); J(zD - 6, 0, 12, 'rail'); J(zD - 6, 12, 14, pick(['box', 'arc'])); K(-15, 'xs'); K(0, 's'); K(15, 'xs'); }
+  else if (t.k === 'warm') { const a = pick(['box', 'tube']); J(zD - 6, -14, 14, a); J(zD - 6, 14, 12, pick(['rail', 'arc'])); K(-15, 'xs'); K(0, 's'); K(15, 'xs'); }
   else if (t.k === 'tables') {   // three lanes side by side: small, medium, large, in a random order
     const sz = pick([['s', 'm', 'l'], ['m', 'l', 's'], ['l', 'm', 's'], ['s', 'l', 'm']]); [-14, 0, 14].forEach((x, i) => K(x, sz[i]));
-    J(zD - 8, -14, 16, pick(jibs)); J(zD - 8, 14, 16, pick(jibs)); }
+    J(zD - 8, pick([-14, 14]), 16, pick(jibs)); }
   else if (t.k === 'stagger') {   // four lanes stepping up in size across the park, like a real kicker line
     ['xs', 's', 'm', 'l'].forEach((n, i) => K(-22 + i * 14.5, n)); J(zD - 6, 8, 14, pick(jibs)); }
   else if (t.k === 'jib') {
-    [-15, -5, 5, 15].forEach((x) => { const kd = pick(jibs); J(zD - (kd === 'tube' ? 8 : 6), x, 14 + Math.round(q() * 5), kd); });
-    J(zD - 33, -10, 16, pick(['ufd', 'box', 'arc'])); J(zD - 33, 4, 14, pick(['rail', 'box', 'tube']));
-    J(zK + 15, 13, 28, 'kink'); if (q() < 0.6) J(zK + 15, -15, 28, 'kink'); else K(-15, 's'); }
+    [-16, 0, 16].forEach((x) => { const kd = pick(jibs); J(zD - (kd === 'tube' ? 8 : 6), x, 14 + Math.round(q() * 5), kd); });   // Dec 8: 4 side by side -> 3, 16 m apart
+    J(zD - 38, pick([-8, 8]), 16, pick(['ufd', 'box', 'arc']));
+    if (q() < 0.5) J(zK + 15, 13, 28, 'kink'); else K(-15, 's'); }
   else if (t.k === 'big') { K(-10, 'xl'); K(10, 'xl'); K(-25, pick(['s', 'm'])); K(25, pick(['s', 'm'])); J(zD - 8, 0, 18, pick(['ufd', 'box', 'arc'])); }
   else if (t.k === 'roll') {
     for (const f of [5, 16]) RL(zD - f, 1.1 + q() * 0.4, 48, 'roll');
     RL(zD - 29, 2.4, 15, 'spine', -7); J(zD - 29, 11, 14, pick(['box', 'rail']));
     K(-13, 'm'); K(13, pick(['s', 'm'])); }
   else if (t.k === 'mix') {   // one side jumps, the other side a jib line
-    K(-14, 'l'); K(-2, 's'); J(zD - 6, 10, 16, pick(jibs)); J(zD - 6, 20, 14, pick(jibs)); J(zK + 15, 15, 28, 'kink'); }
+    K(-14, 'l'); K(-2, 's'); J(zD - 6, 14, 16, pick(jibs)); J(zK + 15, 15, 28, 'kink'); }
   else if (t.k === 'step') {   // a line of tables down the middle, with jibs out wide
-    K(0, 'm'); RL(zD - 6, 1.1, 14, 'roll'); J(zD - 6, -18, 18, pick(jibs)); J(zD - 6, 18, 18, pick(jibs)); K(-17, 's'); K(17, 's'); }
-  else { K(0, 'xxl'); K(-20, 'm'); K(20, 'm'); J(zD - 8, -20, 16, pick(jibs)); J(zD - 8, 20, 16, pick(jibs)); }   // booter
+    K(0, 'm'); RL(zD - 6, 1.1, 14, 'roll'); J(zD - 6, pick([-18, 18]), 18, pick(jibs)); K(-17, 's'); K(17, 's'); }
+  else { K(0, 'xxl'); K(-20, 'm'); K(20, 'm'); J(zD - 8, pick([-20, 20]), 16, pick(jibs)); }   // booter
   pkDeco(k, zD, zK, zE, !!t.flat);
   return -(L.T[k + 1] ? L.T[k + 1].u0 : L.fin) - 0.1;
 }
