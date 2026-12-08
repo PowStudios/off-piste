@@ -2500,10 +2500,10 @@ function animateRig(dt,now){
     if(RS.popT>0) t.lerp(vC.set(sgn*0.3,0.72,-0.34),RS.popT);
     if(pushPh>=0){ const ss=x=>{ x=clamp(x,0,1); return x*x*(3-2*x); };
       const REACH=vC.set(sgn*0.34,0.56,-0.52), PULL=pushV1.set(sgn*0.33,0.02,0.18), BACK=pushV2.set(sgn*0.34,0.06,0.5);
-      if(pushPh<0.2) t.lerp(REACH,ss(pushPh/0.2));
-      else if(pushPh<0.62) t.copy(REACH).lerp(PULL,ss((pushPh-0.2)/0.42));
-      else if(pushPh<0.82) t.copy(PULL).lerp(BACK,ss((pushPh-0.62)/0.2));
-      else { const w=ss((pushPh-0.82)/0.18); t.multiplyScalar(w).addScaledVector(BACK,1-w); } }
+      if(pushPh<0.12) t.lerp(REACH,ss(pushPh/0.12));
+      else if(pushPh<0.62) t.copy(REACH).lerp(PULL,ss((pushPh-0.12)/0.5));
+      else if(pushPh<0.8) t.copy(PULL).lerp(BACK,ss((pushPh-0.62)/0.18));
+      else { const w=ss((pushPh-0.8)/0.2); t.multiplyScalar(w).addScaledVector(BACK,1-w); } }
     t.applyMatrix4(R.torsoF.matrix);
     let grabbing=false;
     if(gd && (gd.hand==='B' || gd.hand===side2)){
@@ -2521,27 +2521,31 @@ function animateRig(dt,now){
     placeSeg(A.gl,hS[i],vF.copy(hS[i]).addScaledVector(fd,0.1));
     // pole
     let pinned=false;
-    if(pushPh>=0 && pushPh<0.22){ vPole.set(sgn*0.32,-0.55,-0.8); PUSHP.tip[i]=null; PUSHP.out[i]=false; }   // swing the tips ahead of the bindings
-    else if(pushPh>=0.22 && pushPh<0.68){
-      // tip rides in the snow the whole drive: it starts by the boot tips and slides back past the tails as you push
+    // Dec 8 (user): poles plant once and the tip stays put in the snow while you glide past it, for most of the push;
+    // then they ease back to the riding angle (no whip). PUSHP.pinW is read by the Huckline rider so its poles match.
+    PUSHP.w=PUSHP.w||[null,null]; PUSHP.pinW=PUSHP.pinW||[null,null];
+    if(pushPh>=0 && pushPh<0.12){ vPole.set(sgn*0.3,-0.62,-0.72); PUSHP.tip[i]=null; PUSHP.out[i]=false; PUSHP.w[i]=null; PUSHP.pinW[i]=null; }   // reach the tips ahead of the bindings
+    else if(pushPh>=0.12 && pushPh<0.8){
       const par=A.pole.parent; par.updateWorldMatrix(true,false);
-      const u0=clamp((pushPh-0.22)/0.46,0,1), u=u0*u0*(3-2*u0), tl=pushV1.set(sgn*0.5,-1,-0.38+u*0.98), tw=par.localToWorld(pushV2.copy(tl));
-      tw.y=groundH(tw.x,tw.z)-0.07; par.worldToLocal(tl.copy(tw));
-      const d=(PUSHP.dv||(PUSHP.dv=new THREE.Vector3())).subVectors(tl,hS[i]), dl=d.length();
+      if(!PUSHP.w[i]){ const t0=par.localToWorld(pushV2.set(sgn*0.48,-1,-0.32)); t0.y=groundH(t0.x,t0.z)-0.06; PUSHP.w[i]=t0.clone(); }
+      const tw=PUSHP.w[i], gw=par.localToWorld(pushV1.copy(hS[i])), dw=pushV2.subVectors(tw,gw), L=dw.length();
+      if(L>1.2){ tw.copy(gw).addScaledVector(dw,1.2/L); tw.y=groundH(tw.x,tw.z)-0.06; }   // only dragged when it would pull out of your hand
+      PUSHP.pinW[i]=tw;
+      const tl=par.worldToLocal(pushV1.copy(tw)), d=(PUSHP.dv||(PUSHP.dv=new THREE.Vector3())).subVectors(tl,hS[i]), dl=d.length();
       if(dl>0.2){ vPole.copy(d).divideScalar(dl); pinned=true; PUSHP.len[i]=dl; if(!PUSHP.tl[i]) PUSHP.tl[i]=new THREE.Vector3(); PUSHP.tl[i].copy(tl); }
       if(!reduceMotion){ const first=!PUSHP.tip[i];
         if(first){ PUSHP.tip[i]=true; for(let q=0;q<9;q++) emit(tw.x+rand(-0.08,0.08),tw.y+0.08,tw.z+rand(-0.08,0.08),rand(-0.8,0.8)+P.vx*0.15,rand(0.6,1.8),rand(-0.8,0.8)+P.vz*0.15,rand(0.18,0.38),rand(0.45,0.85)); }
-        else if(Math.random()<0.35) emit(tw.x,tw.y+0.07,tw.z,rand(-0.3,0.3)+P.vx*0.3,rand(0.3,0.9),rand(-0.3,0.3)+P.vz*0.3,rand(0.1,0.2),rand(0.25,0.5)); }
-      PUSHP.out[i]=tw; }
-    else if(pushPh>=0.68 && PUSHP.out[i]){ const tw=PUSHP.out[i]; PUSHP.out[i]=false;   // pull out: a little flick of snow
+        else if(Math.random()<0.25) emit(tw.x,tw.y+0.07,tw.z,rand(-0.2,0.2),rand(0.2,0.6),rand(-0.2,0.2),rand(0.08,0.16),rand(0.2,0.4)); }
+      PUSHP.out[i]=tw.clone(); }
+    else if(pushPh>=0.8 && PUSHP.out[i]){ const tw=PUSHP.out[i]; PUSHP.out[i]=false; PUSHP.pinW[i]=null;   // pull out: a little flick of snow
       if(!reduceMotion) for(let q=0;q<5;q++) emit(tw.x,tw.y+0.08,tw.z,rand(-0.4,0.4)+P.vx*0.4,rand(0.8,1.6),rand(-0.4,0.4)+P.vz*0.4,rand(0.12,0.24),rand(0.3,0.6));
-      vPole.set(sgn*0.32,-0.38,0.88); }
-    else if(pushPh>=0.22 && pushPh<0.85) vPole.set(sgn*0.32,-0.38,0.88);    // released: trailing behind
+      vPole.copy(pD[i]); }
+    else if(pushPh>=0.8){ vPole.set(sgn*0.3,-0.75,0.68); PUSHP.pinW[i]=null; }   // ease back to the riding angle
     else if(mode==='ride'||mode==='idle') vPole.set(sgn*0.3,-0.75,0.68-charge*0.2);
     else if(gd && gd.free && !grabbing) vPole.set(sgn*0.95,-0.2,0.25);   // free arm out wide, pole trailing off it
     else if(grabbing) vPole.set(sgn*0.15,-0.55,0.82);
     else vPole.set(sgn*0.38-clamp((P.spinRateV||0)*0.07,-0.35,0.35),-0.38+clamp((P.flipRateV||0)*0.05,-0.3,0.3),0.84);
-    pD[i].lerp(vPole.normalize(),pinned?1:k(pushPh>=0?18:mode==='air'?5.5:8)).normalize();
+    pD[i].lerp(vPole.normalize(),pinned?1:k(pushPh>=0.8?5:pushPh>=0?14:mode==='air'?5.5:8)).normalize(); if(pushPh<0 && PUSHP.pinW) PUSHP.pinW[i]=null;
     const grip=vE.copy(hS[i]).addScaledVector(fd,0.05);
     if(pinned) placeSeg(A.pole,grip,PUSHP.tl[i]); else placeSeg(A.pole,grip,vF.copy(grip).addScaledVector(pD[i],1.18));
   }
@@ -7286,8 +7290,12 @@ const frMe = () => (typeof ACCT !== 'undefined' && ACCT.user && ACCT.tok) ? Stri
 function frList() { try { const l = JSON.parse(localStorage.getItem('op-daily-friends2') || '[]'); return Array.isArray(l) ? l.filter((f) => f && FR_OK.test(f.id)).slice(0, 60) : []; } catch (e) { return []; } }
 function frSave(l) { try { localStorage.setItem('op-daily-friends2', JSON.stringify(l.slice(0, 60))); } catch (e) {} if (typeof acctPush === 'function') acctPush(); }
 const frClients = () => { try { return (PUB && PUB.clients) || []; } catch (e) { return []; } };
-function frPub(topic, obj) { const m = JSON.stringify(obj); let ok = false; for (const c of frClients()) if (c.connected) { c.publish(topic, m, { qos: 0 }); ok = true; } return ok; }
-function frStatus() { return { u: frMe(), n: myName(), r: NET.room ? NET.code : '', lv: LEVEL, s: state === 'play' ? 'play' : 'lobby', t: Date.now() }; }
+function frPub(topic, obj, keep) { const m = JSON.stringify(obj); let ok = false; for (const c of frClients()) if (c.connected) { c.publish(topic, m, { qos: 0, retain: !!keep }); ok = true; } return ok; }
+// Dec 8 (user: online status was wrong). A friend is online while their heartbeat keeps coming: 25 s, or 90 s when their tab is
+// in the background (browsers slow timers there). Closing the game sends 'off' straight away, and the last status is retained
+// on the relays so opening the list shows it at once (a retained one only counts if it's fresh).
+const frLive = (id) => { const o = FR.on[id]; return !!(o && Date.now() - o.at < (o.h ? 90000 : 25000)); };
+function frStatus() { return { u: frMe(), n: myName(), r: NET.room ? NET.code : '', lv: LEVEL, s: state === 'play' ? 'play' : 'lobby', h: document.hidden ? 1 : 0, t: Date.now() }; }
 
 // ---------- names: username by default, a custom display name from Settings ----------
 function nameSync() {
@@ -7321,18 +7329,23 @@ function frWire() {
     for (const t of want) if (!s.has(t)) { c.subscribe(t, { qos: 0 }); s.add(t); }
   }
 }
-function frMsg(topic, buf) {
+function frMsg(topic, buf, pk) {
   if (!topic.startsWith('offpiste/v1/fr')) return; if (!buf || buf.length > 300) return;
   let d; try { d = JSON.parse(new TextDecoder().decode(buf)); } catch (e) { return; } if (!d || typeof d !== 'object') return;
   const parts = topic.split('/'), kind = parts[2], id = parts[3];
   if (kind === 'fr') {
     if (!frList().some((f) => f.id === id)) return;
-    FR.on[id] = { n: cleanName(String(d.n || '')).slice(0, 16) || id, r: cleanCode(d.r || ''), lv: LEVELS[d.lv] ? d.lv : 'back', s: d.s === 'play' ? 'play' : 'lobby', at: Date.now() };
+    if (pk && pk.retain && !(Math.abs(Date.now() - (+d.t || 0)) < 20000)) return;   // an old retained status: says nothing about now
+    if (d.s === 'off') { delete FR.on[id]; frRender(); return; }
+    FR.on[id] = { h: d.h ? 1 : 0, n: cleanName(String(d.n || '')).slice(0, 16) || id, r: cleanCode(d.r || ''), lv: LEVELS[d.lv] ? d.lv : 'back', s: d.s === 'play' ? 'play' : 'lobby', at: Date.now() };
     frRender();
   } else if (kind === 'frq' && id === frMe()) {
     const from = String(d.f || '').toLowerCase(); if (!FR_OK.test(from) || from === frMe()) return;
     const name = cleanName(String(d.n || '')).slice(0, 16) || from;
-    if (d.k === 'inv') { const code = cleanCode(d.r || ''); if (code.length < 3 || !frList().some((f) => f.id === from)) return; frInvite(name, code, LEVELS[d.lv] ? d.lv : null); }
+    if (d.k === 'inv') { if (pk && pk.retain) return;
+      const code = cleanCode(d.r || ''); if (code.length < 3 || !frList().some((f) => f.id === from)) return;
+      const key = from + '|' + code; FR.inv = FR.inv || new Map(); if (Date.now() - (FR.inv.get(key) || 0) < 30000) return; FR.inv.set(key, Date.now());   // the same invite arrives once per relay
+      frInvite(name, code, LEVELS[d.lv] ? d.lv : null); }
     else if (d.k === 'add' && !FR.seenReq.has(from)) { FR.seenReq.add(from);
       if (!frList().some((f) => f.id === from)) frAsk(from + ' added you as a friend', 'Add back', () => frAdd(from)); }
   }
@@ -7353,8 +7366,10 @@ function frJoin(f) { const o = FR.on[f.id]; if (!o || !o.r) return;
 function frInviteSend(f) {
   if (Date.now() - FR.lastInv < 4000) return; FR.lastInv = Date.now();
   if (!NET.room) partyNew();
-  frPub('offpiste/v1/frq/' + f.id, { k: 'inv', f: frMe(), n: myName(), r: NET.code, lv: LEVEL });
-  if (typeof netToast === 'function') netToast('Invite sent to ' + f.id);
+  if (!frLive(f.id)) return;
+  frPub('offpiste/v1/frq/' + f.id, { k: 'inv', f: frMe(), n: myName(), r: NET.code, lv: LEVEL, t: Date.now() });
+  const msg = 'Invite sent to ' + f.id;
+  if (typeof netToast === 'function') netToast(msg); if (FR.el) { const n = FR.el.querySelector('#frNote'); if (n) n.textContent = msg; }
 }
 // small popup for invites and friend requests
 function frAsk(text, yes, fn) {
@@ -7375,13 +7390,15 @@ function frSheet() {
     '<div class="frMe"><small>Your username</small><b id="frMyId"></b></div>' +
     '<button type="button" class="frSign" hidden>Sign in to add friends</button>' +
     '<form class="frAdd"><input id="frIn" maxlength="17" placeholder="Their username" autocomplete="off" spellcheck="false"><button type="submit">Add</button></form>' +
-    '<p class="note" id="frNote">Type a friend\'s username exactly. You\'ll see when they\'re online and can join their game.</p><div class="frList" id="frList"></div>';
+    '<p class="note" id="frNote">Type a friend\'s username exactly. You\'ll see when they\'re online and can join their game.</p>' +
+    '<button type="button" class="frLink">Copy invite link</button><div class="frList" id="frList"></div>';
   (document.querySelector('.sheet') ? document.querySelector('.sheet').parentNode : document.body).append(s);
   s.querySelector('.back').addEventListener('click', () => closeSheet());
   s.querySelector('.frSign').addEventListener('click', () => { if (typeof acctOpen === 'function') acctOpen(); });
   s.querySelector('.frAdd').addEventListener('submit', (e) => { e.preventDefault(); const inp = s.querySelector('#frIn'), err = frAdd(inp.value);
     s.querySelector('#frNote').textContent = err || 'Added! They\'ll show as online when they\'re playing.'; if (!err) inp.value = ''; });
   s.querySelector('#frIn').addEventListener('keydown', (e) => e.stopPropagation());
+  s.querySelector('.frLink').addEventListener('click', (e) => { const b = e.currentTarget; if (typeof partyShare === 'function') partyShare(b); setTimeout(() => { b.textContent = 'Copy invite link'; }, 2700); });
   FR.el = s; return s;
 }
 function frRender() {
@@ -7391,24 +7408,27 @@ function frRender() {
   FR.el.querySelector('.frMe').hidden = !me; FR.el.querySelector('#frMyId').textContent = me ? ACCT.user : '';
   FR.el.querySelector('.frSign').hidden = !!me; FR.el.querySelector('.frAdd').hidden = !me;
   const box = FR.el.querySelector('#frList'); box.textContent = ''; const now = Date.now();
-  const live = (f) => !!(FR.on[f.id] && now - FR.on[f.id].at < 25000);
+  const live = (f) => frLive(f.id);
   const l = frList().sort((a, b) => live(b) - live(a) || a.id.localeCompare(b.id));
   if (!l.length) { const p = document.createElement('p'); p.className = 'note'; p.textContent = me ? 'No friends yet. Add someone\'s username above.' : 'Sign in, then add friends by their username.'; box.append(p); }
+  let lastOn = null;
   for (const f of l) {
-    const o = FR.on[f.id], on = live(f), row = document.createElement('div'); row.className = 'frRow' + (on ? ' live' : '');
+    const o = FR.on[f.id], on = live(f);
+    if (on !== lastOn) { lastOn = on; const h = document.createElement('p'); h.className = 'frHead'; h.textContent = (on ? 'Online · ' : 'Offline · ') + l.filter((g) => live(g) === on).length; box.append(h); }
+    const row = document.createElement('div'); row.className = 'frRow' + (on ? ' live' : '');
     const who = document.createElement('div'); who.className = 'frWho';
     const nm = document.createElement('b'); nm.textContent = o && o.n && o.n.toLowerCase() !== f.id ? o.n + ' (' + f.id + ')' : f.id; const st = document.createElement('small');
     st.textContent = !on ? 'Offline' : o.r ? (o.r === NET.code ? 'In your room' : (o.s === 'play' ? 'Riding ' : 'In a room on ') + LEVELS[o.lv].name) : o.s === 'play' ? 'Riding ' + LEVELS[o.lv].name : 'In the lobby';
     who.append(nm, st); row.append(who);
     if (on && o.r && o.r !== NET.code) { const j = document.createElement('button'); j.type = 'button'; j.className = 'frJoin'; j.textContent = 'Join'; j.addEventListener('click', () => frJoin(f)); row.append(j); }
-    else if (on && me && (!NET.room || o.r !== NET.code)) { const j = document.createElement('button'); j.type = 'button'; j.className = 'frJoin'; j.textContent = 'Invite'; j.addEventListener('click', () => frInviteSend(f)); row.append(j); }
+    if (on && me && (!NET.room || o.r !== NET.code)) { const j = document.createElement('button'); j.type = 'button'; j.className = 'frJoin'; j.textContent = 'Invite'; j.addEventListener('click', () => frInviteSend(f)); row.append(j); }
     const x = document.createElement('button'); x.type = 'button'; x.className = 'frX'; x.textContent = '✕'; x.setAttribute('aria-label', 'Remove ' + f.id);
     x.addEventListener('click', () => frRemove(f.id)); row.append(x); box.append(row);
   }
 }
 // the Friends button on the play screen (where Multiplayer used to be)
 function frSide() { const em = document.getElementById('frSum'); if (!em) return; const now = Date.now();
-  const n = frList().filter((f) => FR.on[f.id] && now - FR.on[f.id].at < 25000).length;
+  const n = frList().filter((f) => frLive(f.id)).length;
   em.textContent = !frMe() ? 'Sign in to add' : n ? n + ' online' : frList().length ? 'None online' : 'Add friends'; }
 function frOpen() { frSheet(); openSheet('sheetFriends'); frRender(); }
 setTimeout(function () {
@@ -7417,8 +7437,11 @@ setTimeout(function () {
   if (side) { const b = document.createElement('button'); b.type = 'button'; b.className = 'mi frBtn'; b.innerHTML = '<span>Friends</span><em id="frSum">Add friends</em>';
     b.addEventListener('click', (e) => { e.stopPropagation(); frOpen(); }); side.prepend(b); }
   // announce ourselves every 8 s (only when signed in, only to the relays the game already holds open)
-  const beat = () => { try { nameSync(); frWire(); const me = frMe(); if (me) frPub('offpiste/v1/fr/' + me, frStatus()); } catch (e) {} frRender(); };
+  const beat = () => { try { nameSync(); frWire(); const me = frMe(); if (me) frPub('offpiste/v1/fr/' + me, frStatus(), true); } catch (e) {} frRender(); };
   setTimeout(beat, 2500); setInterval(beat, 8000);
+  setInterval(() => { try { frWire(); frRender(); } catch (e) {} }, 2000);   // drop friends who went quiet without waiting for our next beat
+  document.addEventListener('visibilitychange', beat);
+  window.addEventListener('pagehide', () => { try { const me = frMe(); if (me) frPub('offpiste/v1/fr/' + me, { u: me, s: 'off', t: Date.now() }, true); } catch (e) {} });
   const st = document.createElement('style'); st.textContent =
     '.dnameSet input{width:150px;padding:7px 9px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.25);color:#fff;font:700 15px var(--body,system-ui,sans-serif)}' +
     '.frMe{display:grid;gap:2px;padding:12px 14px;background:rgba(255,255,255,.06);border-left:4px solid var(--lb,#ffd21f);margin-bottom:10px}.frMe[hidden],.frAdd[hidden],.frSign[hidden]{display:none}' +
@@ -7427,13 +7450,16 @@ setTimeout(function () {
     '.frAdd button,.frJoin,.frSign{border:0;padding:9px 16px;background:var(--lb,#ffd21f);color:#101322;font:800 italic 17px/1 var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase;cursor:pointer}' +
     '.frSign{width:100%;padding:14px;font-size:20px;margin-bottom:8px}' +
     '.frAdd{display:grid;grid-template-columns:1fr auto;gap:6px}.frAdd input{padding:9px 12px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.25);color:#fff;font:700 16px var(--body,system-ui,sans-serif)}' +
-    '.frList{display:grid;gap:6px;margin-top:6px}.frRow{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:8px;padding:10px 12px;background:rgba(255,255,255,.05);border-left:4px solid rgba(255,255,255,.15)}' +
-    '.frRow.live{border-left-color:#35c98b}.frWho{display:grid;gap:1px;min-width:0}.frWho b{font:800 italic 20px/1.1 var(--lbFont,"Barlow Condensed",sans-serif);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.frList{display:grid;gap:6px;margin-top:6px}.frRow{display:flex;align-items:center;gap:8px;padding:10px 12px;background:rgba(255,255,255,.05);border-left:4px solid rgba(255,255,255,.15)}' +
+    '.frRow.live{border-left-color:#35c98b}.frWho{display:grid;gap:1px;min-width:0;flex:1}.frWho b{font:800 italic 20px/1.1 var(--lbFont,"Barlow Condensed",sans-serif);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
     '.frWho small{font:13px var(--body,system-ui,sans-serif);color:#aab2c5}.frRow.live .frWho small{color:#7fe0b4}' +
     '.frX{border:0;width:32px;height:32px;background:rgba(255,255,255,.08);color:#cfd3de;cursor:pointer}.frX:hover{background:rgba(255,80,80,.3)}' +
     '.frAsk{position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:220;display:flex;align-items:center;gap:8px;padding:10px 12px 10px 16px;background:rgba(12,18,44,.95);border-left:4px solid var(--lb,#ffd21f);color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.4)}' +
     '.frAsk p{margin:0 6px 0 0;font:700 15px var(--body,system-ui,sans-serif)}.frAsk button{border:0;padding:8px 14px;background:var(--lb,#ffd21f);color:#101322;font:800 italic 16px var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase;cursor:pointer}' +
-    '.frAsk button.no{background:rgba(255,255,255,.12);color:#fff}';
+    '.frAsk button.no{background:rgba(255,255,255,.12);color:#fff}' +
+    '.frHead{margin:10px 0 0;font:700 11px var(--body,system-ui,sans-serif);letter-spacing:.08em;text-transform:uppercase;color:#aab2c5}' +
+    '.frLink{width:100%;margin-top:8px;padding:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;font:800 italic 17px/1 var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase;cursor:pointer}.frLink:hover{background:rgba(255,255,255,.12)}' +
+    '.frRow:not(.live) .frJoin{background:rgba(255,255,255,.14);color:#fff}';
   document.head.append(st);
 }, 0);
 
@@ -8188,7 +8214,7 @@ HKRider.prototype.pose = function (p) {
     const want = hv().copy(p.poleDir[s]).normalize().applyQuaternion(rq);
     const ax = pk.getWorldPosition(hv()).sub(ix.getWorldPosition(hv())).normalize();
     const full = hq().setFromUnitVectors(ax, want), ang = 2 * Math.acos(Math.min(1, Math.abs(full.w)));
-    const turn = ang > 1.3 ? hq().slerp(full, 1.3 / ang) : full;
+    const turn = ang > 2.9 ? hq().slerp(full, 2.9 / ang) : full;   // Dec 8 (user): was 1.3, so on a push (hands behind) the pole stuck out flat instead of reaching the snow
     this._setW(hb, turn.multiply(hb.getWorldQuaternion(hq())));
     fist[s] = true;
   }
@@ -8393,8 +8419,17 @@ function hkUpdate() {
     // pole swing: a springy follow (overshoots a hair, kicks on landing) instead of a rigid stick
     if (landed) HK.pv[s].add(hv(0, -1, 0.6).multiplyScalar(HK.kick * 2.5));
     const pd = HK.pd[s], pv = HK.pv[s];
-    pv.addScaledVector(_hp.subVectors(pTgt, pd), 150 * dt).multiplyScalar(Math.exp(-14 * dt));
-    pd.addScaledVector(pv, dt).normalize();
+    // Dec 8 (user): pushing, the tip is pinned where it went into the snow (the base rig's PUSHP.pinW), and the pole
+    // eases in and out with no overshoot, instead of the springy swing
+    let pin = null; if (typeof PUSHP !== 'undefined' && PUSHP.pinW && P.pushT > 0) {
+      const hw = HK.rider.bones['hand' + s].getWorldPosition(hv()); let best = 1.6;
+      for (const w of PUSHP.pinW) if (w) { const dd = w.distanceTo(hw); if (dd < best) { best = dd; pin = w; } }
+      if (pin) { const d = hv().subVectors(pin, hw); if (d.length() > 0.3) { d.normalize().applyQuaternion(HK.root.getWorldQuaternion(hq()).invert()); pd.copy(d); pv.set(0, 0, 0); } else pin = null; } }
+    if (P.pushT > 0) HK.pushAt = now;
+    if (!pin) { const calm = now - (HK.pushAt || -1e9) < 0.6;
+      if (calm) pv.addScaledVector(_hp.subVectors(pTgt, pd), 90 * dt).multiplyScalar(Math.exp(-19 * dt));
+      else pv.addScaledVector(_hp.subVectors(pTgt, pd), 150 * dt).multiplyScalar(Math.exp(-14 * dt));
+      pd.addScaledVector(pv, dt).normalize(); }
     HKP.poleDir[s].copy(pd);
   }
   if (HK.fit < 0) hkSyncLook();
@@ -8551,6 +8586,7 @@ function lobbyTrees() {
   const list = [];
   for (let i = 0; i < 120; i++) { const z = 19 + Math.pow(rnd(), 0.8) * 71, x = (rnd() * 2 - 1) * (40 + z * 0.6); list.push([x, z, (z < 34 ? 0.72 + rnd() * 0.4 : 0.9 + rnd() * 0.7) * (z > 45 ? 1.3 : 1)]); }
   for (let i = 0; i < 16; i++) { const sd = i % 2 ? 1 : -1; list.push([sd * (8 + rnd() * 16), -3 + rnd() * 13, 0.85 + rnd() * 0.45]); }
+  for (let i = list.length - 1; i >= 0; i--) if (lobbyLiftD(list[i][0], list[i][1]) < 5) list.splice(i, 1);   // Dec 8: the lift line is cut through the trees
   const n = list.length, F = new THREE.InstancedMesh(foliage.geometry, foliage.material, n), T = new THREE.InstancedMesh(trunks.geometry, trunks.material, n), C = new THREE.InstancedMesh(caps.geometry, caps.material, n);
   const d = new THREE.Object3D(); let nc = 0;
   list.forEach(([x, z, s], i) => {
@@ -8579,15 +8615,15 @@ function lobbyBot(i) {
 function lobbyLaunch(b) {
   const c = b.crew; b.crew = null;
   if (c && c.mode === 'ski' && c.t / c.T < 0.4) {   // follow a mate across, a few metres back and off to one side
-    Object.assign(b, { mode: 'ski', dir: c.dir, t: 0, x0: c.x0, x1: c.x1, amp: c.amp * (0.8 + Math.random() * 0.4), per: c.per, ph: c.ph + 0.9 + Math.random(), lean: 0 });
-    b.z = Math.max(13.6, Math.min(17.4, c.z + (Math.random() < 0.5 ? -1 : 1) * (0.9 + Math.random() * 0.9))); b.sp = c.sp * (0.95 + Math.random() * 0.1); b.T = Math.abs(b.x1 - b.x0) / b.sp;
+    Object.assign(b, { mode: 'ski', dir: c.dir, t: 0, x0: c.x0, x1: c.x1, amp: 0, per: c.per * (0.92 + Math.random() * 0.16), ph: Math.random(), lean: 0, x: c.x0, tip: null });
+    b.z = Math.max(13.6, Math.min(17.4, c.z + (Math.random() < 0.5 ? -1 : 1) * (0.9 + Math.random() * 0.9))); b.sp = c.sp * (0.95 + Math.random() * 0.1); b.T = Math.abs(b.x1 - b.x0) / (b.sp * 0.6);
     return;
   }
   // most of the time someone just skis past (a carving traverse through the clear lane), sometimes in a little crew
-  if (Math.random() < 0.55) {
+  if (Math.random() < 0.55) {   // Dec 8 (user): they push along the flat (double poling) instead of turning frantically
     b.mode = 'ski'; b.dir = Math.random() < 0.5 ? 1 : -1; b.z = 13.8 + Math.random() * 3.4; b.t = 0;
-    b.sp = 9 + Math.random() * 6; b.x0 = -b.dir * 46; b.x1 = -b.x0; b.T = Math.abs(b.x1 - b.x0) / b.sp;
-    b.amp = 0.7 + Math.random() * 1.1; b.per = 1.3 + Math.random() * 0.8; b.ph = Math.random() * 6.28; b.lean = 0;
+    b.sp = 3.6 + Math.random() * 1.6; b.x0 = -b.dir * 46; b.x1 = -b.x0; b.T = Math.abs(b.x1 - b.x0) / (b.sp * 0.6);
+    b.amp = 0; b.per = 1.05 + Math.random() * 0.3; b.ph = Math.random(); b.lean = 0; b.x = b.x0; b.tip = null;
     for (const o of LOBBY.bots) if (o !== b && o.wait > 0 && Math.random() < 0.45) { o.wait = 0.35 + Math.random() * 0.9; o.crew = b; break; }
     return;
   }
@@ -8616,6 +8652,69 @@ function lobbyPose(b, u, carve) {
   if (carve != null) { p.hip.y -= 0.1; p.hip.z += 0.05; p.spine = 0.42; p.lean = carve; p.look.x = -carve * 0.3; for (const s of ['L', 'R']) p.hands[s].z += 0.12; }
   r.grip = 1; r.pose(p);
 }
+// Dec 8 (user): a double-pole push for the lobby bots. Reach the tips ahead, plant them, and the tips stay put in the snow
+// (sliding back relative to the rider at the glide speed) while the arms drive down and back; then the poles ease back
+// to the riding angle on a smooth curve, no spring, so nothing swings.
+function lobbyPush(b, ph, v, dt) {
+  const sm = (a, c, x) => { const t = Math.min(1, Math.max(0, (x - a) / (c - a))); return t * t * (3 - 2 * t); };
+  const r = b.r, W = r.restW, p = b.p, Lf = HK_LIFT, hp = W.hips.p, sgL = Math.sign(W.handL.p.x - hp.x) || 1;
+  const reach = sm(0, 0.12, ph) * (1 - sm(0.12, 0.3, ph)), drive = sm(0.12, 0.62, ph) * (1 - sm(0.7, 0.95, ph)), back = sm(0.55, 0.75, ph) * (1 - sm(0.8, 1, ph));
+  p.hip.set(hp.x, hp.y - Lf - 0.05 - 0.1 * Math.max(drive, reach), hp.z - 0.05 * drive);
+  for (const s of ['L', 'R']) { const f = W['foot' + s].p, F = p.feet[s]; F.x = f.x * 0.9; F.y = f.y - Lf; F.z = f.z; F.q.identity(); }
+  if (ph < 0.12 || !b.tip) b.tip = { z: null };
+  for (const s of ['L', 'R']) {
+    const sg = s === 'L' ? sgL : -sgL, h = p.hands[s];
+    // hand path: up and forward (reach), down past the hips (drive), out behind (follow through), back to the front
+    // hand path: idle -> reach (forward, low enough that the pole reaches the snow) -> drive down and back -> behind -> idle
+    const a = sm(0, 0.12, ph), bb = sm(0.12, 0.6, ph), c = sm(0.6, 0.78, ph), e = sm(0.8, 1, ph);
+    let hy = 0.3 + (-0.02 - 0.3) * a, hz = 0.16 + (0.55 - 0.16) * a;
+    hy += (-0.2 + 0.02) * bb; hz += (-0.3 - 0.55) * bb; hy += (-0.12 + 0.2) * c; hz += (-0.5 + 0.3) * c; hy += (0.3 + 0.12) * e; hz += (0.16 + 0.5) * e;
+    h.set(hp.x + sg * 0.33, hp.y - Lf + hy, hp.z + hz);
+    const idle = _lv.set(sg * 0.3, -0.75, -0.6).normalize();
+    let d;
+    if (ph < 0.12) d = _lc.set(sg * 0.3, -0.62, 0.72).normalize().lerp(idle, 1 - sm(0, 0.12, ph)).normalize();
+    else if (ph < 0.72) {
+      if (b.tip.z == null) b.tip.z = hp.z + 0.3;                // plant just ahead of the boots
+      if (s === 'R') b.tip.z -= v * dt;                          // the snow slides back under the rider (once per frame)
+      const tip = _lc.set(hp.x + sg * 0.45, -0.08, b.tip.z), dd = _ll.subVectors(tip, h), L = dd.length();
+      if (L > 1.05) { b.tip.z = h.z - Math.sqrt(Math.max(0, 1.05 * 1.05 - (tip.x - h.x) ** 2 - (tip.y - h.y) ** 2)); tip.z = b.tip.z; dd.subVectors(tip, h); }
+      d = dd.normalize(); b['pd' + s] = (b['pd' + s] || new THREE.Vector3()).copy(d);
+    } else { const k = sm(0.72, 1, ph); d = _lc.copy(b['pd' + s] || idle).lerp(idle, k).normalize(); }
+    p.poleDir[s].copy(d);
+  }
+  p.spine = 0.3 + 0.6 * drive + 0.35 * reach; p.lean = 0; p.look.x = 0; p.look.y = 0;
+  r.grip = 1; r.pose(p);
+}
+// a chairlift up the ridge behind you: towers, cable and chairs going round
+const LBL = { A: [-34, 36], B: [36, 130], n: 8 };
+function lobbyLiftD(x, z) { const ax = LBL.A[0], az = LBL.A[1], dx = LBL.B[0] - ax, dz = LBL.B[1] - az, L2 = dx * dx + dz * dz;
+  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)); return Math.hypot(x - ax - dx * t, z - az - dz * t); }
+function lobbyLift(dt) {
+  if (LOBBY.liftOff) return;
+  const S = LOBBY.lift || (LOBBY.lift = {});
+  const ax = LBL.A[0], az = LBL.A[1], dx = LBL.B[0] - ax, dz = LBL.B[1] - az, len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len, nx = uz, nz = -ux;
+  const top = (i) => { const x = ax + dx * i / LBL.n, z = az + dz * i / LBL.n; return [x, lobbyH(x, z), z]; };
+  const at = (sAl, side, out) => { const f = Math.max(0, Math.min(LBL.n - 1e-6, sAl / len * LBL.n)), i = Math.floor(f), t = f - i, a = top(i), c = top(i + 1);
+    return out.set(a[0] + (c[0] - a[0]) * t + nx * side * LIFT_ARM, a[1] + (c[1] - a[1]) * t + LIFT_HT - 0.32 - 1.2 * 4 * t * (1 - t), a[2] + (c[2] - a[2]) * t + nz * side * LIFT_ARM); };
+  const yaw = Math.atan2(ux, uz), o = new THREE.Object3D();
+  if (!S.tw) {
+    S.tw = new THREE.InstancedMesh(towerG, LIFTM.steel, LBL.n + 1); S.rope = new THREE.InstancedMesh(ropeG, LIFTM.rope, LBL.n * 2 * 6);
+    const NC = Math.ceil(len * 2 / CHAIR_SP) + 2; S.ch = new THREE.InstancedMesh(chairG, LIFTM.steel, NC); S.seat = new THREE.InstancedMesh(seatG, LIFTM.seat, NC);
+    for (const m of [S.tw, S.rope, S.ch, S.seat]) { m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; LOBBY.set.add(m); }
+    for (let i = 0; i <= LBL.n; i++) { const t = top(i); o.position.set(t[0], t[1] - 0.2, t[2]); o.rotation.set(0, yaw, 0); o.scale.set(1, 1, 1); o.updateMatrix(); S.tw.setMatrixAt(i, o.matrix); }
+    let nr = 0; const a = new THREE.Vector3(), c = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    for (const side of [-1, 1]) for (let i = 0; i < LBL.n * 6; i++) { at(len * i / (LBL.n * 6), side, a); at(len * (i + 1) / (LBL.n * 6), side, c);
+      c.sub(a); const l = c.length(); o.position.copy(a); o.quaternion.setFromUnitVectors(up, c.divideScalar(l)); o.scale.set(1, l, 1); o.updateMatrix(); S.rope.setMatrixAt(nr++, o.matrix); }
+    S.rope.count = nr; S.t = 0;
+  }
+  S.t += dt; let nc = 0; const v = new THREE.Vector3(), ph = (S.t * CHAIR_V) % CHAIR_SP;
+  for (const side of [-1, 1]) { const up = side < 0;   // one side carries chairs up the hill, the other brings them back down
+    for (let sAl = up ? ph : CHAIR_SP - ph; sAl < len; sAl += CHAIR_SP) {
+      at(sAl, side, v); const j = Math.round(sAl / CHAIR_SP);
+      o.position.copy(v); o.scale.set(1, 1, 1); o.rotation.set(0.04 * Math.sin(S.t * 1.3 + j * 1.7), yaw + (up ? Math.PI : 0), 0.03 * Math.sin(S.t * 0.9 + j)); o.updateMatrix();
+      S.ch.setMatrixAt(nc, o.matrix); S.seat.setMatrixAt(nc, o.matrix); nc++; } }
+  S.ch.count = S.seat.count = nc; S.ch.instanceMatrix.needsUpdate = S.seat.instanceMatrix.needsUpdate = true;
+}
 function lobbyBots(dt) {
   for (const b of LOBBY.bots) {
     const R0 = b.r.root;
@@ -8624,12 +8723,13 @@ function lobbyBots(dt) {
     if (b.mode === 'ski') {
       if (u >= 1) { b.wait = 0.6 + Math.random() * 2.4; R0.visible = false; continue; }
       R0.visible = true;
-      const w = b.t * Math.PI * 2 / b.per + b.ph, x = b.x0 + (b.x1 - b.x0) * u, z = b.z + b.amp * Math.sin(w);
-      const vx = b.x1 > b.x0 ? b.sp : -b.sp, vz = b.amp * Math.cos(w) * Math.PI * 2 / b.per, acc = -b.amp * Math.sin(w) * (Math.PI * 2 / b.per) ** 2;
-      b.lean += (Math.max(-0.7, Math.min(0.7, acc * Math.sign(vx) * 0.09)) - b.lean) * Math.min(1, dt * 6);
+      const ph = ((b.t / b.per + b.ph) % 1), drive = ph > 0.12 && ph < 0.7 ? Math.sin(Math.PI * (ph - 0.12) / 0.58) : 0;
+      const v = b.sp * (0.8 + 0.45 * drive), sgx = b.x1 > b.x0 ? 1 : -1;
+      b.x += sgx * v * dt; if ((b.x - b.x1) * sgx > 0) b.t = b.T;
+      const x = b.x, z = b.z;
       R0.position.set(x, lobbyH(x, z) + 0.02, z);
-      R0.quaternion.setFromAxisAngle(_lv.set(0, 1, 0), Math.atan2(vx, vz)).multiply(_lq2.setFromAxisAngle(_ll.set(0, 0, 1), b.lean));
-      lobbyPose(b, 0, b.lean);
+      R0.quaternion.setFromAxisAngle(_lv.set(0, 1, 0), Math.atan2(sgx, 0));
+      lobbyPush(b, ph, v, dt);
       continue;
     }
     if (u >= 1) { b.wait = 0.5 + Math.random() * 2.2; R0.visible = false; continue; }
@@ -8656,6 +8756,7 @@ function lobbyFrame(dt) {
   }
   if (HK.root && HK.root.parent !== S) S.add(HK.root);
   lobbyTrees();
+  try { lobbyLift(dt); } catch (e) { console.warn('[lobby lift]', e); LOBBY.liftOff = true; }
   if (!LOBBY.bots.length && HK.ready && HK.src) { const n = GFX.level === 'low' ? 2 : isTouch ? 4 : 6; for (let i = 0; i < n; i++) LOBBY.bots.push(lobbyBot(i)); }
   lobbyBots(Math.min(0.05, dt));
   lobbyMates(now0());
