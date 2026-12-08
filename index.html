@@ -3425,7 +3425,7 @@ function updateRider(dt,now){
     else slope=(physH(P.x+fx*0.7,P.z+fz*0.7)-physH(P.x-fx*0.7,P.z-fz*0.7))/1.4;
     const tgtTilt=state==='title'&&LOBBY&&LOBBY.on ? 0 : P.air ? P.vtilt*0.97 : Math.atan(slope);
     P.vtT=P.air?0:(P.vtT||0)+dt; P.vtilt+=(tgtTilt-P.vtilt)*Math.min(1,(P.air?2:14*Math.min(1,0.2+P.vtT/0.22))*dt);   // just after touching down (snow or rail) the pitch eases in instead of jumping
-    { P.landFix=Math.max(0,(P.landFix||0)-dt); const w=P.grind?9.5:P.landFix>0?4.4:5.2, zt=P.grind?0.88:P.landFix>0?1:0.92; P.visYawV=(P.visYawV||0)+(-w*w*P.visYaw-2*zt*w*(P.visYawV||0))*dt; P.visYaw+=P.visYawV*dt; const wf=7.5; P.visFlipV=(P.visFlipV||0)+(-wf*wf*P.visFlip-2*0.95*wf*(P.visFlipV||0))*dt; P.visFlip+=P.visFlipV*dt; }
+    { P.landFix=Math.max(0,(P.landFix||0)-dt); const w=P.grind?9.5:P.landFix>0?4.4:5.2, zt=P.grind?0.88:P.landFix>0?1:0.92; const yt=(P.grind && window.__straightRail!==true)?clamp(P.visYaw,-0.75,0.75)*(1-Math.min(1,P.grind.time*0.22)*dt*3):0; P.visYawV=(P.visYawV||0)+(-w*w*(P.visYaw-yt)-2*zt*w*(P.visYawV||0))*dt; P.visYaw+=P.visYawV*dt; const wf=7.5; P.visFlipV=(P.visFlipV||0)+(-wf*wf*P.visFlip-2*0.95*wf*(P.visFlipV||0))*dt; P.visFlip+=P.visFlipV*dt; }
     const leanT = P.air ? clamp((P.spinRateV||0)/7,-1,1)*0.2*(1-Math.min(1,Math.abs(P.flipRateV||0)/4)) : P.grind ? 0 : -P.turn*0.75*Math.min(1,sp/10);   // in the air: tip a little off-axis into the spin
     P.lean+=(leanT-P.lean)*Math.min(1,(P.air?5:9)*dt);
     if(P.air){ HQ.a.setFromAxisAngle(HQ.Y,-P.heading+st); HQ.b.setFromAxisAngle(HQ.X,P.vtilt*cs+P.flip+P.visFlip);
@@ -8008,7 +8008,7 @@ function railGuide(dt, air) {
     P.vx += nx * dv; P.vz += nz * dv;
   } else {
     const shift = -lat * Math.min(1, dt / s * 1.6); P.x += nx * shift; P.z += nz * shift;
-    P.heading += wrap(r.heading - P.heading) * Math.min(1, dt * 7);
+      // Dec 8: no longer turns you straight (user: keep your angle onto the rail)
   }
 }
 
