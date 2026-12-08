@@ -8306,6 +8306,40 @@ function lobbyXmas() {
   requestAnimationFrame(f);
 })();
 
+/* ===== Dec 8 v10 (user: rails/kickers drop the fps) =====
+   Every kicker was 1-6 meshes and every rail 2-3, so a park view was ~180 of ~280 draw calls. Chromebooks pay CPU
+   time per draw call. Kickers + rails are now merged by material into 80 m chunks (a handful of draws per chunk).
+   The original meshes stay (hidden) so physics, recycle and the lift hide/show logic are untouched; a chunk is
+   rebuilt only when its set of objects changes. window.__kbatch = false turns it off (speed test "Unbatched"). */
+const KB = { chunks: new Map(), Z: 80, err: 0 };
+function kbZ(o) { return o.z != null ? o.z : (o.z0 != null ? o.z0 : 0); }
+function kbSame(a, b) { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i][0] !== b[i] || a[i][1] !== b[i].mesh) return false; return true; }
+function kbDrop(c) { const ch = KB.chunks.get(c); if (!ch) return; for (const m of ch.meshes) { scene.remove(m); m.geometry.dispose(); }
+  for (const [o, m] of ch.objs) if (o.mesh === m && m && !o.lrH) m.visible = true; KB.chunks.delete(c); }
+function kbBuild(c, objs) {
+  const groups = new Map(), sig = [];
+  for (const o of objs) { sig.push([o, o.mesh]); let ok = true; const parts = [];
+    o.mesh.updateWorldMatrix(true, true);
+    o.mesh.traverse((n) => { if (!n.isMesh) return; if (Array.isArray(n.material) || n.isInstancedMesh || n.isSkinnedMesh || !n.geometry || n.geometry.morphAttributes && Object.keys(n.geometry.morphAttributes).length) ok = false; else if (n.visible) parts.push(n); });
+    if (!ok || !parts.length) continue;
+    for (const n of parts) { const g = n.geometry.index ? n.geometry.toNonIndexed() : n.geometry.clone(); g.clearGroups(); g.applyMatrix4(n.matrixWorld);
+      const key = n.material.uuid + '|' + (n.castShadow ? 1 : 0) + '|' + Object.keys(g.attributes).sort().join(',');
+      let G = groups.get(key); if (!G) groups.set(key, G = { mat: n.material, sh: n.castShadow, geos: [] }); G.geos.push(g); }
+    o.mesh.visible = false; }
+  const meshes = [];
+  for (const G of groups.values()) { const mg = THREE.BufferGeometryUtils.mergeBufferGeometries(G.geos); G.geos.forEach((q) => q.dispose()); if (!mg) continue;
+    mg.computeBoundingSphere(); const m = new THREE.Mesh(mg, G.mat); m.castShadow = G.sh; m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = 'kbatch'; scene.add(m); meshes.push(m); }
+  KB.chunks.set(c, { objs: sig, meshes });
+}
+function kbTick() {
+  const on = window.__kbatch !== false && typeof LEVEL !== 'undefined' && LEVEL !== 'resort' && state !== 'title';
+  const want = new Map();
+  if (on) for (const arr of [kickers, rails]) for (const o of arr) { if (!o.mesh || o.lrH || o.mesh.parent !== scene) continue; const c = Math.floor(kbZ(o) / KB.Z); let w = want.get(c); if (!w) want.set(c, w = []); w.push(o); }
+  for (const c of [...KB.chunks.keys()]) { const w = want.get(c); if (!w || !kbSame(KB.chunks.get(c).objs, w)) kbDrop(c); }
+  for (const [c, w] of want) if (!KB.chunks.has(c)) kbBuild(c, w);
+}
+(function kbLoop() { requestAnimationFrame(kbLoop); try { kbTick(); } catch (e) { if (!KB.err) { KB.err = 1; console.warn('kbatch', e); } window.__kbatch = false; } })();
+
 /* ===== Motion layer (Dec 8): UI animations on everything =====
    - panels/screens/sheets/modals animate OUT as well as in (the `hidden` setter is wrapped: the element
      plays a short exit, then the real attribute is set; reading .hidden returns the new value at once)
@@ -9176,6 +9210,7 @@ function rdTick(dt, now) {
       ['No rider', () => { try { HK.root.traverse((o) => { hkMasks.push([o, o.layers.mask]); o.layers.mask = 1 << 30; }); } catch (e) {} }, () => { for (const [o, m] of hkMasks) o.layers.mask = m; hkMasks.length = 0; }],
       ['Half res', () => { bench.pr = renderer.getPixelRatio(); renderer.setPixelRatio(bench.pr * 0.5); }, () => { renderer.setPixelRatio(bench.pr); }],
       ['No HUD blur', () => { bench.st = document.createElement('style'); bench.st.textContent = '*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}'; document.head.appendChild(bench.st); }, () => { bench.st.remove(); }],
+      ['Unbatched', () => { window.__kbatch = false; }, () => { window.__kbatch = true; }],
       ['No tracks', () => { trail.visible = trCap.visible = trPunch.visible = false; }, () => { trail.visible = trCap.visible = trPunch.visible = true; }],
       ['Nothing drawn', () => { bench.cm = camera.layers.mask; camera.layers.mask = 1 << 29; }, () => { camera.layers.mask = bench.cm; }],
       ['Normal again', () => {}, () => {}],
