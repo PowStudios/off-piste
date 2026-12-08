@@ -1,0 +1,10 @@
+Off Piste sound effects
+All source recordings are CC0 1.0 (public domain) from freesound.org. No attribution is required; listed here as thanks.
+The clips were trimmed, looped and re-encoded for the game.
+
+sfx_carve1.mp3   Snowboard_Slide_Loop_Mono_02 by Nox_Sound        https://freesound.org/people/Nox_Sound/sounds/612664/
+sfx_carve2.mp3   Snowboard_Slide_Loop_Mono_03 by Nox_Sound        https://freesound.org/people/Nox_Sound/sounds/612663/
+sfx_grind.mp3    Skateboarding Rail Slide by C-V                  https://freesound.org/people/C-V/sounds/845524/
+sfx_railhit.mp3  Skateboard hitting metal rail by Bruno_Garcez    https://freesound.org/people/Bruno_Garcez/sounds/243766/
+sfx_land.mp3     S29-30 Body falls in hard snow by craigsmith     https://freesound.org/people/craigsmith/sounds/675895/
+sfx_crunch.mp3   Snow Footsteps Crunch 1 Mono by JRWEntertainment https://freesound.org/people/JRWEntertainment/sounds/614137/
