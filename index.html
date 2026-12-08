@@ -4596,7 +4596,7 @@ const BACKS=[{name:'None'},{name:'Daypack',cost:300,d:'A low-profile pack for li
   {name:'Avy Pack',cost:600,d:'A big red avalanche pack with a pull handle. For the deep stuff.'},{name:'Mini Board',cost:900,d:'A tiny snowboard on your back. Two planks and one plank at the same time.'},
   {name:'Ice Wings',cost:1500,d:'Glassy shards of glacier ice that fan out from your back. They catch the light.'}];
 const HATS=[{name:'None'},{name:'Pom Topper',cost:300,d:'A fat red and white pom-pom on top of your helmet.'},{name:'Helmet Cam',cost:500,d:'An action cam on the front of your helmet. Pics or it didn\'t happen.'},
-  {name:'Mohawk',cost:700,d:'A neon pink helmet mohawk. Not aerodynamic.'},{name:'Antlers',cost:900,d:'A pair of antlers. The locals will understand.'},{name:'Crown',cost:1500,d:'A gold crown with red gems for the king of the mountain.'},{name:'Santa Hat',d:'A floppy red Santa hat with a fur brim, a pom and a big white beard. Free for December.'}];
+  {name:'Mohawk',cost:700,d:'A neon pink helmet mohawk. Not aerodynamic.'},{name:'Antlers',cost:900,d:'A pair of antlers. The locals will understand.'},{name:'Crown',cost:1500,d:'A gold crown with red gems for the king of the mountain.'},{name:'Santa Hat',d:'A soft red Santa hat that flops over the back, with a fluffy fur band and pom. Free for December.'}];
 const TRAILS=[{name:'None'},{name:'Powder',cost:250,c:[1,1,1],d:'Big white puffs follow you through the air.'},{name:'Ice',cost:500,c:[0.55,0.85,1],d:'A cold blue shimmer off your tails on every jump.'},
   {name:'Red Smoke',cost:700,c:[1,0.2,0.2],d:'Thick red smoke behind you, like a flare.'},{name:'Rainbow',cost:1200,d:'Every colour, in order, all the way down.'},{name:'Gold Dust',cost:1500,c:[1,0.8,0.32],d:'A sparkly gold stream off your skis. Pure flex.'}];
 const TAGS=[{name:'Default'},{name:'Chrome',cost:400,d:'A shiny chrome name tag that other riders see above your head.'},{name:'Ice',cost:400,d:'A frosted, glowing blue name tag.'},
@@ -4668,18 +4668,24 @@ function accFill(g,kind,name,D){
         const q=p0.clone().lerp(p1,0.55); const t1=V(q.x+s2*0.01,q.y+0.09,q.z-0.06); stick(q,t1,0.011,0.006,m);
         const t2=V(p1.x+s2*0.005,p1.y+0.1,p1.z-0.05); stick(p1,t2,0.011,0.006,m);
         for(const e of [p2,t1,t2]) add(new THREE.SphereGeometry(0.008,8,6),tip,e.x,e.y,e.z); } }
-    else if(name==='Santa Hat'){ const red=accMat('santar',0xc3151d,{roughness:0.85,side:THREE.DoubleSide}), fur=accMat('santaw',0xf6f3ee,{roughness:1});
-      // Dec 8 (user): a cone that flops backwards (front is -z), fur brim, pom on the tip, and a beard + moustache under the goggles
-      const sub=new THREE.Group(); g.add(sub); sub.position.set(cx,top-0.065,cz); const rr=Math.max(0.07,rx*1.04), HH=0.38, bz=0.17, by=0.15, ez=rz/Math.max(rx,0.01);
-      const cg=new THREE.CylinderGeometry(0.022,rr,HH,24,14,true); cg.translate(0,HH/2,0); const pa=cg.attributes.position;
-      for(let i=0;i<pa.count;i++){ const h=pa.getY(i)/HH; pa.setZ(i,pa.getZ(i)+bz*h*h); pa.setY(i,pa.getY(i)-by*h*h*h); } cg.computeVertexNormals();
-      const cone=new THREE.Mesh(cg,red); cone.scale.z=ez; sub.add(cone);
-      const br=new THREE.Mesh(new THREE.TorusGeometry(rr*1.02,0.032,10,30),fur); br.rotation.x=Math.PI/2; br.position.y=0.012; br.scale.set(1,ez,1); sub.add(br);
-      const pom=new THREE.Mesh(new THREE.SphereGeometry(0.045,14,10),fur); pom.position.set(0,HH-by-0.01,(bz+0.012)*ez); sub.add(pom);
-      const fy=H.min.y+(H.max.y-H.min.y)*0.16, fz=H.min.z+rz*0.28;
-      add(new THREE.SphereGeometry(1,16,12),fur,cx,fy,fz,0,0,0,rx*0.82,(H.max.y-H.min.y)*0.3,0.06);
-      add(new THREE.SphereGeometry(1,12,8),fur,cx,fy-(H.max.y-H.min.y)*0.18,fz+0.02,0,0,0,rx*0.5,(H.max.y-H.min.y)*0.2,0.05);
-      for(const s2 of [-1,1]) add(new THREE.SphereGeometry(1,10,8),fur,cx+s2*rx*0.28,fy+(H.max.y-H.min.y)*0.2,fz-0.012,0,0,s2*0.35,rx*0.32,0.026,0.03);
+    else if(name==='Santa Hat'){ const red=accMat('santar2',0xb3141c,{roughness:0.92,side:THREE.DoubleSide}), fur=accMat('santaw2',0xfbf8f2,{roughness:1});
+      // Dec 8b (user: the first one looked bad): a soft velvet hat that hugs the helmet, rises, then folds over backwards to a hanging tip,
+      // built as a tapered tube along a curved spine with fabric folds; a fluffy fur band and a fluffy pom. No beard.
+      const sub=new THREE.Group(); g.add(sub); const ez=rz/Math.max(rx,0.01), rr=Math.max(0.07,rx*0.93); sub.position.set(cx,top-0.07,cz+0.006);
+      const hsh=(x,y,z)=>{ const s=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453; return s-Math.floor(s); };
+      const fluff=(geo,amt)=>{ const p=geo.attributes.position, n=geo.attributes.normal; for(let i=0;i<p.count;i++){ const x=p.getX(i),y=p.getY(i),z=p.getZ(i), k=amt*(hsh(Math.round(x*400),Math.round(y*400),Math.round(z*400))-0.35);
+          p.setXYZ(i,x+n.getX(i)*k,y+n.getY(i)*k,z+n.getZ(i)*k); } geo.computeVertexNormals(); return geo; };
+      const spine=new THREE.CatmullRomCurve3([V(0,0,0),V(0,0.1,0.004),V(0,0.19,0.03),V(0.012,0.235,0.09),V(0.03,0.215,0.16),V(0.045,0.15,0.205)]);
+      const SEG=48, RAD=22, pos=[], idx=[], fr=spine.computeFrenetFrames(SEG,false), up=V(0,1,0);
+      for(let i=0;i<=SEG;i++){ const t=i/SEG, c=spine.getPointAt(t), T=spine.getTangentAt(t), N=Math.abs(T.y)>0.9?V(1,0,0):up.clone().cross(T).normalize(), B=T.clone().cross(N).normalize();
+        const r=rr*Math.pow(1-t,0.9)+0.014*t;
+        for(let j=0;j<=RAD;j++){ const a=j/RAD*Math.PI*2, fold=1+0.05*Math.sin(a*3+t*7)*Math.min(1,t*3)+(t>0.55?0.07*Math.max(0,Math.sin(a+1.2))*(t-0.55):0);
+          const ox=Math.cos(a)*r*fold, oy=Math.sin(a)*r*fold; pos.push(c.x+N.x*ox+B.x*oy, c.y+N.y*ox+B.y*oy, (c.z+N.z*ox+B.z*oy)); } }
+      for(let i=0;i<SEG;i++) for(let j=0;j<RAD;j++){ const a0=i*(RAD+1)+j, b0=a0+RAD+1; idx.push(a0,b0,a0+1,b0,b0+1,a0+1); }
+      const hg=new THREE.BufferGeometry(); hg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); hg.setIndex(idx); hg.computeVertexNormals();
+      const hat=new THREE.Mesh(hg,red); hat.scale.z=ez; sub.add(hat);
+      const band=new THREE.Mesh(fluff(new THREE.TorusGeometry(rr+0.006,0.03,14,56),0.012),fur); band.rotation.x=Math.PI/2; band.scale.set(1,ez,1); band.position.y=0.004; sub.add(band);
+      const tip=spine.getPointAt(1); const pom=new THREE.Mesh(fluff(new THREE.SphereGeometry(0.044,22,16),0.006),fur); pom.position.set(tip.x,tip.y-0.03,tip.z*ez+0.006); sub.add(pom);
       sub.traverse(o=>{ if(o.isMesh) o.castShadow=true; }); }
     else if(name==='Crown'){ const gd=accMat('gold',0xe6b947,{metalness:0.95,roughness:0.25,side:THREE.DoubleSide}), gem=accMat('gem',0xd0142a,{metalness:0.2,roughness:0.15,emissive:new THREE.Color(0x400008)});
       const sub=new THREE.Group(); g.add(sub); sub.position.set(cx,top-0.025,cz); sub.rotation.z=0.14; const rr=Math.max(0.055,rx*0.62);
