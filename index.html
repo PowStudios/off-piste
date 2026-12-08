@@ -2456,7 +2456,8 @@ function animateRig(dt,now){
       const op=clamp(1-((P.tLand||9)-0.12)/0.3,0,1)*Math.min(1,P.airT/0.25), tk=k*(1-op)*(1-P.grab*0.6)*Math.min(1,P.airT/0.18);   // Dec 8 spin feel
       twist=clamp(k*sR*0.12*(1-op*0.6)+(P.spLag||0)*0.8,-1.05,1.05)+(1-k)*clamp(-P.spin*0.85,-0.95,0.95);
       c+=k*0.1+tk*0.26-op*0.16*(1-P.grab); lift+=k*0.04+tk*0.12; RS.tk=tk; RS.op=op; }
-    headYaw=clamp(wrap(-(P.takeStance+P.spin)),-1.25,1.25)*0.75-twist; headPitch=0.35;
+    { let o=null; try{ o=alAir(); }catch(e){} RS.al=o; if(o){ c+=o.c; lean+=o.l; lift+=o.lf; side+=o.s; twist+=o.t; pitch+=o.p; } }
+    headYaw=clamp(wrap(-(P.takeStance+P.spin)),-1.25,1.25)*0.75-twist; headPitch=0.35+(RS.al?RS.al.h:0);
     if(gd){ const tw=Math.min(gd.twMax||1.5,1+0.5*clamp((P.grabT-0.35)/0.4,0,1)); pitch=gd.pitch*P.grab*tw; cross=gd.cross*P.grab*tw; roll=gd.roll*P.grab*tw; side=(gd.hand==='L'?0.3:gd.hand==='R'?-0.3:0)*P.grab; headPitch+=0.5*P.grab; lift+=0.12*P.grab; }
   } else if(mode==='lift'){ c=0.95; lean=0.02; headYaw=Math.sin(now*0.0006)*0.6; headPitch=0.1;
   } else if(mode==='grind'){
@@ -8380,6 +8381,8 @@ function armAir(t, sgn, i, now) {
     const up = 1 - sm(0.5, 1.5, af), open = (1 - up) * (1 - sm(0.2, 0.6, tl0)), tk = Math.max(0, 1 - up - open);   // throw, stay tucked however many flips, open to spot the landing
     const fx = sgn * (0.22 * up + 0.2 * tk + 0.44 * open), fy = (back ? 0.8 : 0.02) * up + (-0.12) * tk + 0.26 * open, fz = (back ? 0.06 : -0.46) * up + (-0.36) * tk + (-0.24) * open;
     x += (fx - x) * fk; y += (fy - y) * fk; z += (fz - z) * fk; }
+  // Dec 8: pop / tuck / balance / reach for the landing (airlife.js)
+  if (typeof alArm === 'function') { let d = null; try { d = alArm(sgn, i, now); } catch (e) {} if (d) { x += d[0]; y += d[1]; z += d[2]; } }
   // spotting the landing
   const tl = P.tLand != null ? P.tLand : 9; if (tl < 0.3 && (P.airT || 0) > 0.25) { const w = (1 - tl / 0.3) * 0.7 * (1 - (P.grab || 0));
     x += (sgn * 0.34 - x) * w; y += (0.12 - y) * w; z += (-0.3 - z) * w; }
@@ -9967,6 +9970,75 @@ setTimeout(function bearPre() {
   } catch (e) {}
   setTimeout(bearPre, 1000);
 }, 2000);
+
+/* ===== Dec 8 (user, with a clip): "straight airs are so weird... there's literally no movement or action, it looks so fake".
+   In a straight air (no spin, flip, grab or style) the rig sat at one fixed pose for the whole flight. Real skiers move:
+   - pop: legs snap straight off the lip, arms drive up and forward
+   - rise: knees pull up under the chest, skis come up, chest folds forward a bit (absorbing the air)
+   - float: constant little balance corrections: hips drift side to side, shoulders counter-rotate, arms work, head steady
+   - drop: legs extend down to meet the snow, hands come forward, eyes on the landing
+   Every jump gets its own random wobble seed so no two airs look the same. Small hops get a smaller version.
+   window.__noAirLife = true turns it off. */
+const AL = { seed: 0, was: false, w: 0 };
+const alSm = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+// how "straight" the air is: 1 = nothing else going on, fades out as a spin/flip/grab/style takes over
+function alOn() { return !(window.__noAirLife || BOARD || !P.air || P.grind || P.crash > 0 || P.lift); }
+// Dec 8 (user, next message): "it kinda feels the same for 360s and frontflips and 180s". So the pop / tuck / reach-for-the-landing
+// phases now run on every air that isn't a grab or style (alWP); only the balance wobble stays straight-air only (alW). Spins
+// pull the knees up tighter, and frontflips get a real tuck: knees to chest, chest over them, opening up to spot the landing.
+function alWP() { if (!alOn()) return 0; return (1 - (P.grab || 0)) * (1 - (P.st || 0)) * (1 - 0.7 * Math.min(1, RS.bk || 0)); }
+function alW() {
+  if (!alOn()) return 0;
+  const sk = Math.min(1, Math.abs(P.spinRateV || 0) / 3), fk = Math.min(1, Math.abs(P.flipRateV || 0) / 3);
+  return (1 - sk) * (1 - fk) * (1 - (P.grab || 0)) * (1 - (P.st || 0)) * (1 - Math.min(1, RS.bk || 0));
+}
+function alPh() {   // phases of this air: pop, mid (tucked/floating), le (extending for the landing), big (how big the air is)
+  const at = P.airT || 0, tl = P.tLand != null ? Math.max(0, P.tLand) : 9, T = at + Math.min(tl, 4);
+  if (!AL.was) { AL.seed = Math.random() * 100; AL.sd = Math.random() < 0.5 ? -1 : 1; } AL.was = true;
+  const big = alSm(0.3, 1.3, T), pop = 1 - alSm(0, 0.16, at), le = 1 - alSm(0.1, 0.42 + 0.15 * big, tl);
+  const mid = alSm(0.08, 0.32, at) * (1 - le);
+  return { at, tl, T, big, pop, le, mid };
+}
+// smooth wobble: a few sines at odd rates per jump
+function alN(k, at) { const s = AL.seed + k * 13.7; return Math.sin(at * (2.1 + k * 0.37) + s) * 0.6 + Math.sin(at * (3.7 + k * 0.53) + s * 1.9) * 0.4; }
+// body: called from animateRig's air branch; returns offsets for the rig targets
+function alAir() {
+  if (!P.air) AL.was = false; const wp = alWP(); if (wp < 0.01) return null; const w = alW();
+  const h = alPh(), b = 0.35 + 0.65 * h.big, at = h.at;
+  const o = { c: 0, l: 0, lf: 0, s: 0, t: 0, p: 0, h: 0 }, q = { c: 0, l: 0, lf: 0, p: 0, h: 0 };
+  const sk = Math.min(1, Math.abs(P.spinRateV || 0) / 3), ff = Math.min(1, Math.max(0, -(P.flipRateV || 0)) / 3);
+  // every air: pop off the lip (legs straight, chest up), knees up while you're up there, legs long to meet the snow
+  q.c -= h.pop * 0.2; q.l -= h.pop * 0.08;
+  q.c += h.mid * (0.3 + 0.14 * sk) * b; q.lf += h.mid * (0.24 + 0.1 * sk) * b; q.l += h.mid * 0.14 * b;
+  q.c -= h.le * 0.16 * b; q.l += h.le * 0.1; q.h += h.le * 0.15;
+  // frontflip: balled up tight, chest down over the knees, opening as you come round to the landing
+  const fb = ff * h.mid; q.c += fb * 0.4; q.lf += fb * 0.3; q.l += fb * 0.5; q.h += fb * 0.25;
+  for (const k in q) q[k] *= wp;
+  // balance: hips drift, shoulders counter, a little fore/aft rock, bigger the longer you hang there
+  const fl = h.mid * (0.5 + 0.5 * h.big);
+  o.s += fl * 0.2 * alN(1, at) + fl * (IN.x || 0) * -0.12; o.t += fl * 0.16 * alN(2, at) + fl * (IN.x || 0) * 0.1;
+  o.l += fl * 0.07 * alN(3, at); o.c += fl * 0.05 * alN(4, at);
+  o.p += fl * 0.07 * alN(5, at) + h.pop * 0.1 * b - h.le * 0.08 * b;   // ski tips: up off the lip, drift, then down to match the landing
+  for (const k in o) o[k] *= w;
+  for (const k in q) o[k] += q[k];
+  return o;
+}
+// arms: offsets added in armAir before the landing spot (torso space: x side, y up, -z forward)
+function alArm(sgn, i, now) {
+  const wp = alWP(); if (wp < 0.01) return null; const w = alW();
+  const h = alPh(), b = 0.4 + 0.6 * h.big, at = h.at, fl = h.mid * (0.5 + 0.5 * h.big);
+  let x = 0, y = 0, z = 0;
+  // pop (every air): arms drive up and forward off the lip
+  const py = h.pop * 0.16 * b * wp, pz = -h.pop * 0.14 * b * wp;
+  // float: arms work for balance, opposite to the hips' drift; one arm rises as the other drops (like a tightrope walker)
+  const n1 = alN(1, at), n6 = alN(6, at + i * 0.4);
+  y += fl * (-sgn * n1 * 0.14 + n6 * 0.05); x += fl * sgn * (0.06 + 0.05 * alN(7, at + i)); z += fl * 0.07 * alN(8, at + i * 0.7);
+  // long airs: a little windmill on the slow arm
+  if (h.big > 0.5) { const wm = (h.big - 0.5) * 2 * fl, ph = at * 5.5 + AL.seed + i * Math.PI; y += wm * Math.sin(ph) * 0.07; z += wm * Math.cos(ph) * 0.06; }
+  // drop: hands forward and a touch lower, ready to absorb
+  z -= h.le * 0.12; y -= h.le * 0.06;
+  return [x * w, y * w + py, z * w + pz];
+}
 
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
