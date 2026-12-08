@@ -2467,7 +2467,7 @@ function animateRig(dt,now){
     const gT=P.grind?P.grind.time:0, gA=0.3+0.7*Math.exp(-gT*2.2), imp=P.grind?Math.min(1,gT/0.05)*Math.exp(-gT*6):0; RS.gImp=imp;
     c+=imp*0.32; lean+=imp*0.1;
     const gb=clamp((Math.sin(now*0.0023)*0.55+Math.sin(now*0.0051+1)*0.35)*gA+Math.sin(now*0.0113+2)*0.12+IN.x*0.75,-1,1); RS.gb=gb; side=wob*0.05+gb*0.17; c+=Math.abs(gb)*0.05+Math.min(0.08,(P.grind?P.grind.time:0)*0.03);
-    twist=clamp(gv,-1.6,1.6)*0.55; headYaw=clamp(gv,-1.45,1.45)*0.9-twist; headPitch=0.28;
+    twist=clamp(gv,-1.6,1.6)*0.7; headYaw=clamp(gv,-1.45,1.45)*0.9-twist; headPitch=0.28;
   } else { // crash: limp tumble
     const fa=clamp((P.tumV||0)/2.2,0.12,1); c=0.3+Math.sin(now*0.021)*0.25*fa; lean=0.35+Math.sin(now*0.013)*0.35*fa; side=Math.sin(now*0.016)*0.6*fa; cross=Math.sin(now*0.011)*0.7*fa; roll=Math.sin(now*0.019)*0.45*fa; headYaw=Math.sin(now*0.01)*0.6*fa;
   }
@@ -3256,7 +3256,7 @@ function tryRail(){
       let snapped=Math.round(total/(Math.PI/2))*(Math.PI/2);
       if(!P.air && Math.abs(total-snapped)>0.5){ crash('Rail check'); return true; } // riding on: straight or sideways
       // jumping on from any side: you twist to the nearest straight or sideways stance as you land on it
-      if(!P.air || Math.abs(P.spin)<0.6) snapped=Math.round(total/Math.PI)*Math.PI;   // default: a straight 50-50 (left/right on the rail swings into a slide)
+      { const hx=Math.abs(IN.x)>0.6?Math.sign(IN.x):0, sp0=P.air?P.spin:0; if(Math.abs(sp0)>=0.3 && Math.abs(sp0)<2.4) snapped=Math.round((total-Math.PI/2)/Math.PI)*Math.PI+Math.PI/2; else if(Math.abs(sp0)<0.3){ snapped=Math.round(total/Math.PI)*Math.PI; if(hx && !window.__oldSlideOn) snapped-=hx*Math.PI/2; } }   // slide on: hold left/right as you hit it, or pre-turn a little in the air
       const spinOn=P.air?Math.round(Math.abs(P.spin)/(Math.PI/2))*90:0;
       P.grind={rail:r,t:Math.max(0,t),s:Math.max(6,spAlong),time:0,spinOn,pts:0,ups:0,names:null,sx:Math.abs(IN.x)>0.6?Math.sign(IN.x):0};
       P.stance=mod(snapped,TAU); P.visYaw=total-snapped; P.visFlip=P.flip-Math.round(P.flip/TAU)*TAU;
@@ -3295,7 +3295,7 @@ function grindStep(dt){
   hudEls.liveDeg.textContent=railName(P.stance); setText('liveSub',fmt(150+g.time*420));
   if(!hudEls.live.classList.contains('on')) hudEls.live.classList.add('on');
   { const sx=Math.abs(IN.x)>0.6?Math.sign(IN.x):0;
-    if(sx && !g.sx && g.time>0.15 && g.t<0.92){
+    if(sx && !g.sx && g.time>0.06 && g.t<0.92){
       if(!g.names) g.names=[railName(P.stance)];
       P.stance=mod(P.stance-sx*Math.PI/2,TAU); P.visYaw+=sx*Math.PI/2; g.ups++; g.hop=0.3;
       g.names.push(railName(P.stance)); sfxClank(); burst(P.x,P.y,P.z,10,0.35); }
@@ -3535,7 +3535,7 @@ function updateRider(dt,now){
     else slope=(physH(P.x+fx*0.7,P.z+fz*0.7)-physH(P.x-fx*0.7,P.z-fz*0.7))/1.4;
     const tgtTilt=state==='title'&&LOBBY&&LOBBY.on ? 0 : P.air ? P.vtilt*0.97 : Math.atan(slope);
     P.vtT=P.air?0:(P.vtT||0)+dt; P.vtilt+=(tgtTilt-P.vtilt)*Math.min(1,(P.air?2:14*Math.min(1,0.2+P.vtT/0.22))*dt);   // just after touching down (snow or rail) the pitch eases in instead of jumping
-    { P.landFix=Math.max(0,(P.landFix||0)-dt); const w=P.grind?9.5:P.landFix>0?4.4:5.2, zt=P.grind?0.88:P.landFix>0?1:0.92; const yt=(P.grind && window.__straightRail===false)?clamp(P.visYaw,-0.75,0.75)*(1-Math.min(1,P.grind.time*0.22)*dt*3):0; P.visYawV=(P.visYawV||0)+(-w*w*(P.visYaw-yt)-2*zt*w*(P.visYawV||0))*dt; P.visYaw+=P.visYawV*dt; const wf=7.5; P.visFlipV=(P.visFlipV||0)+(-wf*wf*P.visFlip-2*0.95*wf*(P.visFlipV||0))*dt; P.visFlip+=P.visFlipV*dt; }
+    { P.landFix=Math.max(0,(P.landFix||0)-dt); const w=P.grind?8.2:P.landFix>0?4.4:5.2, zt=P.grind?1:P.landFix>0?1:0.92; const yt=(P.grind && window.__straightRail===false)?clamp(P.visYaw,-0.75,0.75)*(1-Math.min(1,P.grind.time*0.22)*dt*3):0; P.visYawV=(P.visYawV||0)+(-w*w*(P.visYaw-yt)-2*zt*w*(P.visYawV||0))*dt; P.visYaw+=P.visYawV*dt; const wf=7.5; P.visFlipV=(P.visFlipV||0)+(-wf*wf*P.visFlip-2*0.95*wf*(P.visFlipV||0))*dt; P.visFlip+=P.visFlipV*dt; }
     const leanT = P.air ? clamp((P.spinRateV||0)/7,-1,1)*0.2*(1-Math.min(1,Math.abs(P.flipRateV||0)/4)) : P.grind ? 0 : -P.turn*0.75*Math.min(1,sp/10);   // in the air: tip a little off-axis into the spin
     P.lean+=(leanT-P.lean)*Math.min(1,(P.air?5:9)*dt);
     if(P.air){ HQ.a.setFromAxisAngle(HQ.Y,-P.heading+st); HQ.b.setFromAxisAngle(HQ.X,P.vtilt*cs+P.flip+P.visFlip);
@@ -8859,7 +8859,7 @@ setTimeout(function () {
 
   /* ---------- watch the DOM: selection pops, new list rows, number bumps ---------- */
   const SELC = ['on', 'sel', 'selected', 'active', 'picked', 'cur', 'equipped', 'eq', 'chosen', 'checked'];
-  const LIVE = '#hud,#touch,#opLoad,canvas';   // per-frame HUD text: never animate it
+  const LIVE = '#hud,#touch,#opLoad,canvas,#sdrop';   // per-frame HUD text: never animate it. #sdrop: the Santa reveal runs its own timeline (the row fade flashed YOU PULLED SANTA early)
   const keyOf = (n) => (n.dataset && (n.dataset.id || n.dataset.k)) || n.id || (n.textContent || '').replace(/[\d:.,%+\-]+/g, '#').trim().slice(0, 80) || n.className;
   const rowTimes = new WeakMap();
   function rows(parent, added) {
@@ -8867,7 +8867,7 @@ setTimeout(function () {
     const kids = parent.children; if (kids.length < 2 && added.length < 2 && !parent.matches('.chatlog,.mlist,.lb,.topList,.lbpList,.frList')) return;
     const prev = parent.__mxKeys || new Set(), now = new Set(); for (const k of kids) now.add(keyOf(k)); parent.__mxKeys = now;
     const t = performance.now(), last = rowTimes.get(parent) || 0; rowTimes.set(parent, t);
-    let i = 0; for (const n of added) { if (n.nodeType !== 1 || !n.isConnected || prev.has(keyOf(n))) continue;
+    let i = 0; for (const n of added) { if (n.nodeType !== 1 || !n.isConnected || n.id === 'sdrop' || prev.has(keyOf(n))) continue;
       if (t - last < 250 && i > 3) break;
       if (n.getAnimations && n.getAnimations().length) continue;
       n.style.setProperty('--mxi', i++); n.classList.remove('mxRow'); void n.offsetWidth; n.classList.add('mxRow');
@@ -10172,6 +10172,35 @@ function apK() {
   if (window.__noAirPace) return 1;
   const sp = Math.hypot(P.vx || 0, P.vz || 0), t = Math.min(1, Math.max(0, (sp - 3) / 11));
   return 0.42 + 0.58 * t * t * (3 - 2 * t);
+}
+
+/* ===== Dec 8 (user: "that new giant rainbow rail thing we added, add that to all maps"). The park's mega mound (a huge
+   rounded mound, flat on top, an arched metal rail along the top: park2.js 'mega' + pkRainbow) now turns up on the other
+   maps too: the first one a few hundred metres in, then every 700-1000 m, on the run's centre line. Trees, pillows and the
+   map's own features keep clear of it. Not on the Park (it has its own), Resort, Halfpipe or Mega (the big jumps own the line).
+   window.__noMound = true turns it off (takes effect on the next run). */
+const MND = { next: -320, z0: Infinity, zones: [] };
+const mndGen0 = genChunk;
+genChunk = function (z0, z1) {
+  if (z0 > MND.z0 + 1) { MND.next = -320; MND.zones = []; }   // the world was rebuilt from the top: start again
+  MND.z0 = z0;
+  // a mound is placed ~250 m ahead; the map's own jumps and rails coming down to it skip over it
+  for (const zn of MND.zones) if (nextFeatureZ > -1e11 && nextFeatureZ < zn[0] && nextFeatureZ > zn[1]) nextFeatureZ = zn[1];
+  mndGen0(z0, z1);
+  try { mndGen(z1); } catch (e) {}
+};
+function mndGen(z1) {
+  if (window.__noMound || LEVEL === 'park' || LEVEL === 'resort' || LEVEL === 'pipe' || LEVEL === 'mega') return;
+  if (nextFeatureZ < -1e11) return;   // the lift run's chunk is being built: no features
+  while (MND.next > z1 - 260) {
+    const zt = MND.next; MND.next -= 700 + WR() * 300;
+    if (pastEnd(zt - 120)) { MND.next = -1e12; return; }
+    const Lm = 74, x = center(zt - Lm / 2);
+    clears.push({ x, w: 22, top: zt + 30, bot: zt - Lm - 30 });
+    makeKicker(x, zt, { H: 6.5, L: Lm, W: 12, prof: 'mesa', ra: 0.34, NL: 56, NW: 6 }, false);
+    pkRainbow(zt - Lm * 0.36, x, 20, 2.0);
+    MND.zones.push([zt + 70, zt - Lm - 50]); if (MND.zones.length > 6) MND.zones.shift();
+  }
 }
 
 
