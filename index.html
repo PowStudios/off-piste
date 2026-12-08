@@ -6859,6 +6859,31 @@ async function admLoadUsers() {
 async function admPick(name) { ADM.pick = name; ADM.info = null; admRender(); try { ADM.info = await admCall('user', { user: name }); } catch (e) { ADM.msg = e.message; } admRender(); }
 async function admDo(fn, done) { if (ADM.busy) return; ADM.busy = true; ADM.msg = ''; admRender(); try { await fn(); if (done) ADM.msg = done; } catch (e) { ADM.msg = e.message; } ADM.busy = false; if (ADM.pick) await admPick(ADM.pick); else admRender(); }
 
+// Dec 8: admins can see and join every lobby. Rooms talk over public MQTT relays, so a wildcard subscription for a few seconds
+// hears every rider's presence ({n:name, lv:map}) in every room code; nothing changes for other players.
+function admScan() {
+  if (ADM.scanning || (typeof mqtt !== 'object' && typeof mqtt !== 'function') || typeof RELAYS === 'undefined') return;
+  ADM.scanning = true; ADM.rooms = new Map(); admRender();
+  const id = 'opa' + Math.random().toString(36).slice(2, 10); let t = 0;
+  const redraw = () => { if (!t) t = setTimeout(() => { t = 0; admRender(); }, 400); };
+  const cs = RELAYS.slice(0, 3).map((url, i) => { const c = mqtt.connect(url, { clientId: id + i, keepalive: 30, reconnectPeriod: 0, connectTimeout: 6000, clean: true });
+    c.on('connect', () => c.subscribe('offpiste/v1/+/p/+', { qos: 0 })); c.on('error', () => {});
+    c.on('message', (topic, buf) => { const m = /^offpiste\/v1\/([A-Z0-9]{3,6})\/p\/([a-z0-9]{6,24})$/.exec(topic); if (!m || !buf || buf.length > 6000) return;
+      let d; try { d = JSON.parse(new TextDecoder().decode(buf)); } catch (e) { return; } if (!d || !d.p || typeof d.p !== 'object') return;
+      let room = ADM.rooms.get(m[1]); if (!room) ADM.rooms.set(m[1], room = new Map());
+      const n = (typeof cleanName === 'function' ? cleanName(d.p.n) : String(d.p.n || '').slice(0, 20)) || 'Rider';
+      if (!room.has(m[2])) { room.set(m[2], { n, lv: typeof d.p.lv === 'string' ? d.p.lv : '' }); redraw(); } });
+    return c; });
+  setTimeout(() => { cs.forEach((c) => { try { c.end(true); } catch (e) {} }); ADM.scanning = false; admRender(); }, 6000);
+}
+function admJoinRoom(code, lv) {
+  if (typeof joinRoom !== 'function') return;
+  try { const k = JSON.parse(localStorage.getItem('op-kick') || 'null'); if (k && k.code === code) localStorage.removeItem('op-kick'); } catch (e) {}
+  if (lv && typeof LEVELS !== 'undefined' && LEVELS[lv] && typeof setLevel === 'function' && lv !== LEVEL) setLevel(lv);
+  closeSheet(); joinRoom(code);
+  setTimeout(() => { if (typeof NET !== 'undefined' && NET.code === code && (state === 'title' || state === 'results')) { closeSheet(); startRun(); } }, 900);
+}
+
 function admRender() {
   const box = document.getElementById('admBody'); if (!box) return;
   const keepQ = box.querySelector('#admQ'), hadFocus = keepQ && document.activeElement === keepQ, keepAmt = box.querySelector('#admAmt'); const amtVal = keepAmt ? keepAmt.value : '';
@@ -6884,6 +6909,17 @@ function admRender() {
   h('Online in your room');
   if (typeof NET === 'undefined' || !NET.room) box.append(el('p', 'admNote', 'Join or start a room to see who\'s riding with you.'));
   else { const names = [...NET.peers.values()].map((p) => (typeof nameFor === 'function' ? nameFor(p) : p.name) || 'Rider'); box.append(el('p', 'admNote', names.length ? names.length + ' with you in ' + NET.code + ': ' + names.join(', ') : 'Nobody else in ' + NET.code + ' yet.')); }
+
+  h('All lobbies');
+  r = row(); btn(r, ADM.scanning ? 'Scanning…' : (ADM.rooms ? 'Scan again' : 'Find every lobby'), () => admScan(), ADM.scanning);
+  if (!ADM.rooms) box.append(el('p', 'admNote', 'Listens to every room for a few seconds, public and private, then lists them so you can jump in.'));
+  else { const list = [...ADM.rooms.entries()].map(([c, m]) => [c, [...m.values()]]).filter(([, v]) => v.length).sort((x, y) => y[1].length - x[1].length);
+    if (!list.length) box.append(el('p', 'admNote', ADM.scanning ? 'Listening…' : 'No one is in a room right now.'));
+    const lr = el('div', 'admRooms'); box.append(lr);
+    for (const [code, ps] of list) { const it = el('div', 'admRoom' + (typeof NET !== 'undefined' && NET.code === code ? ' on' : '')), lv = ps.map((p) => p.lv).find((v) => v);
+      const lvN = lv && typeof LEVELS !== 'undefined' && LEVELS[lv] ? (LEVELS[lv].name || lv) : '';
+      const t = el('div', 'admRoomT'); t.append(el('b', '', code + (/^PUB/.test(code) ? '  · public' : '  · private')), el('span', 'admNote', ps.length + (ps.length === 1 ? ' rider' : ' riders') + (lvN ? ' · ' + lvN : '') + ' · ' + ps.map((p) => p.n).join(', ')));
+      it.append(t); const jb = btn(it, typeof NET !== 'undefined' && NET.code === code ? 'In here' : 'Join', () => admJoinRoom(code, lv)); if (typeof NET !== 'undefined' && NET.code === code) jb.disabled = true; lr.append(it); } }
 
   h('Players' + (ADM.users ? ' (' + ADM.users.length + ' accounts)' : ''));
   const sr = row(); const q = document.createElement('input'); q.id = 'admQ'; q.className = 'admIn'; q.placeholder = 'Search usernames'; q.value = ADM.q; q.spellcheck = false;
@@ -6926,6 +6962,7 @@ function admRender() {
 { const st = document.createElement('style'); st.textContent =
   '.admChip{background:var(--acc,#ffd21f)!important;color:#101322!important}' +
   '.adm{padding:4px 0 40px}.admH{margin:18px 0 8px;font:800 italic 15px "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#9aa0b0}' +
+  '.admRooms{display:flex;flex-direction:column;gap:6px;margin:0 0 10px}.admRoom{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}.admRoom.on{border-color:#f5d34a}.admRoomT{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.admRoomT b{font:800 15px system-ui,sans-serif;letter-spacing:.04em}.admRoomT .admNote{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
   '.admRow{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}.admB,.admU{background:rgba(255,255,255,.07);color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:6px;padding:8px 11px;font:600 14px system-ui,sans-serif;cursor:pointer}' +
   '.admB.on,.admU.on{background:var(--acc,#ffd21f);color:#101322;border-color:transparent}.admB.bad{border-color:#ff5d6c;color:#ff8f99}.admB:disabled{opacity:.5}' +
   '.admB:focus-visible,.admU:focus-visible,.admIn:focus-visible{outline:2px solid var(--acc,#ffd21f);outline-offset:2px}' +
@@ -8067,55 +8104,88 @@ function kWall(x0, z0, h0) {
   setTimeout(hook, 2000);
 })();
 
-/* ===== Dec 8: a Christmas tree in the lobby =====
-   Sits in the open patch up the hill on the left of the menu view (user: "this spot feels empty").
-   Layered pine, baubles, twinkling fairy lights, a glowing star with a dim warm light, presents underneath. */
+/* ===== Dec 8: a Christmas tree in the lobby (v2) =====
+   Built from the game's own pine (same branches as every other tree, so it fits the world), scaled up and a richer
+   green, then decorated ON the branches: every bauble, light and tinsel point is raycast onto the foliage surface.
+   Fairy lights are glowing points that twinkle, a tinsel garland spirals down, a bevelled star with a halo on top,
+   a red tree skirt and wrapped presents with bows underneath, and a dim warm light. */
 function lobbyXmas() {
-  if (typeof LOBBY === 'undefined' || !LOBBY || !LOBBY.set || !LOBBY.trees || LOBBY.xmas || typeof lobbyH !== 'function') return;
-  const X = 13.5, Z = 25, g = new THREE.Group(), y0 = lobbyH(X, Z) - 0.1; g.position.set(X, y0, Z); g.rotation.y = 0.6;
-  const H = 7.2, layers = 6, green = new THREE.MeshStandardMaterial({ color: 0x1f5a34, roughness: 0.9, flatShading: true });
-  const snow = new THREE.MeshStandardMaterial({ color: 0xe8eef8, roughness: 0.8, flatShading: true });
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.2, 8), new THREE.MeshStandardMaterial({ color: 0x4a3020, roughness: 1 }));
-  trunk.position.y = 0.6; g.add(trunk);
-  const rAt = []; // [y, radius] samples on the outside of the cone stack, for decorations
-  for (let i = 0; i < layers; i++) { const t = i / layers, r = 2.5 * (1 - t * 0.82), h = 2.0 * (1 - t * 0.45), y = 0.9 + t * (H - 2.2);
-    const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 11), green); c.position.y = y + h / 2; c.rotation.y = i * 0.7; c.castShadow = c.receiveShadow = true; g.add(c);
-    const s = new THREE.Mesh(new THREE.ConeGeometry(r * 0.55, h * 0.32, 11), snow); s.position.y = y + h - h * 0.16 + 0.02; s.rotation.y = i * 0.7; g.add(s);   // a cap of snow on each tier
-    for (let k = 0; k <= 4; k++) { const f = 0.15 + k * 0.17; rAt.push([y + h * f, r * (1 - f) * 0.98]); } }
-  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const onTree = (v) => { const [y, r] = rAt[(rnd() * rAt.length) | 0], a = rnd() * 6.283; v.set(Math.cos(a) * r, y, Math.sin(a) * r); return v; };
-  // baubles: shiny red, gold and blue
-  const NB = 46, bm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshStandardMaterial({ roughness: 0.25, metalness: 0.6, emissive: 0x220808 }), NB);
-  const d = new THREE.Object3D(), cols = [0xc81e2a, 0xe0b23a, 0x2b6fd6, 0xc81e2a, 0xf2f2f2], col = new THREE.Color();
-  for (let i = 0; i < NB; i++) { onTree(d.position); d.scale.setScalar(0.8 + rnd() * 0.6); d.updateMatrix(); bm.setMatrixAt(i, d.matrix); bm.setColorAt(i, col.set(cols[i % cols.length])); }
+  if (typeof LOBBY === 'undefined' || !LOBBY || !LOBBY.set || !LOBBY.trees || LOBBY.xmas || typeof lobbyH !== 'function' || !foliage || !foliage.geometry) return;
+  const X = 13.5, Z = 25, g = new THREE.Group(), y0 = lobbyH(X, Z) - 0.12; g.position.set(X, y0, Z); g.rotation.y = 0.6;
+  // --- the tree: the world pine, scaled to ~8 m ---
+  const fg = foliage.geometry; fg.computeBoundingBox(); const bb = fg.boundingBox, H0 = bb.max.y - bb.min.y || 1, K = 8.2 / H0;
+  const fm = foliage.material.clone(); if (fm.color) fm.color.setHex(0x0f4a22);
+  const tree = new THREE.Group(); tree.scale.set(K * 1.12, K, K * 1.12); g.add(tree);
+  const fol = new THREE.Mesh(fg, fm); fol.castShadow = fol.receiveShadow = true; tree.add(fol);
+  if (trunks && trunks.geometry) tree.add(new THREE.Mesh(trunks.geometry, trunks.material));
+  g.updateMatrixWorld(true);
+  const top = (bb.max.y) * K, bot = Math.max(0.6, (bb.min.y) * K + 1.0);
+  // --- find the branch surface: cast in from outside at a height and angle ---
+  const rc = new THREE.Raycaster(), o = new THREE.Vector3(), d = new THREE.Vector3(), tgt = [fol];
+  const surf = (y, a, out) => { o.set(Math.cos(a) * 9, y, Math.sin(a) * 9); g.localToWorld(o); d.set(-Math.cos(a), 0, -Math.sin(a)).transformDirection(g.matrixWorld);
+    rc.set(o, d); rc.far = 12; const h = rc.intersectObjects(tgt, false)[0]; if (!h) return null;
+    const p = g.worldToLocal(h.point.clone()); const r = Math.hypot(p.x, p.z), k = (r + out) / Math.max(r, 0.01); p.x *= k; p.z *= k; return p; };
+  let seed = 17; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const col = new THREE.Color(), d3 = new THREE.Object3D();
+  // --- baubles ---
+  const bCols = [0xb3121f, 0xd9a21b, 0xb3121f, 0x1f4fb8, 0xe8e8ec, 0xb3121f, 0xd9a21b];
+  const bGeo = new THREE.SphereGeometry(0.13, 14, 10), bMat = new THREE.MeshStandardMaterial({ roughness: 0.18, metalness: 0.75, envMapIntensity: 1.2 });
+  const bPos = []; for (let i = 0; i < 400 && bPos.length < 56; i++) { const y = bot + Math.pow(rnd(), 0.8) * (top - bot - 0.9), a = rnd() * 6.283, p = surf(y, a, -0.04); if (!p) continue;
+    if (bPos.some((q) => q.distanceTo(p) < 0.55)) continue; bPos.push(p); }
+  const bm = new THREE.InstancedMesh(bGeo, bMat, bPos.length);
+  bPos.forEach((p, i) => { d3.position.copy(p); d3.position.y -= 0.08; d3.scale.setScalar(0.85 + rnd() * 0.7); d3.updateMatrix(); bm.setMatrixAt(i, d3.matrix); bm.setColorAt(i, col.set(bCols[i % bCols.length])); });
   bm.castShadow = true; g.add(bm);
-  // fairy lights: small unlit bulbs (read as glowing at night) that twinkle
-  const NL = 90, lm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.055, 6, 5), new THREE.MeshBasicMaterial({ toneMapped: false }), NL), lp = [], lc = [0xffd27a, 0xff6a5a, 0x8fd4ff, 0xa6ff9a, 0xffd27a];
-  for (let i = 0; i < NL; i++) { const t = i / NL, y = 1.0 + t * (H - 1.6), r = 2.45 * (1 - (y - 0.9) / (H - 0.4)) + 0.1, a = t * 6.283 * 5.5;   // a spiral string round the tree
-    lp.push([Math.cos(a) * r, y, Math.sin(a) * r, rnd() * 6.283, 1.5 + rnd() * 2.5]); lm.setColorAt(i, col.set(lc[i % lc.length])); }
-  g.add(lm);
-  // star on top + a dim warm glow
-  const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + Math.PI / 2, r = i % 2 ? 0.2 : 0.48; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
-  const star = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: false }), new THREE.MeshBasicMaterial({ color: 0xffd34d, toneMapped: false }));
-  star.geometry.center(); star.position.y = H + 0.15; g.add(star);
-  const glow = new THREE.PointLight(0xffc070, 1.2, 14, 2); glow.position.y = H - 1.5; g.add(glow);
-  // presents
-  const pc = [[0xc81e2a, 0xf2d04a], [0x2b6fd6, 0xffffff], [0x2f8f4e, 0xc81e2a], [0xf2f2f2, 0xc81e2a], [0x7a3fc0, 0xf2d04a]];
-  pc.forEach(([b, rb], i) => { const s = 0.45 + rnd() * 0.35, a = i / pc.length * 6.283 + 0.4, r = 1.6 + rnd() * 0.7, bx = new THREE.Group();
-    const box = new THREE.Mesh(new THREE.BoxGeometry(s, s * 0.8, s), new THREE.MeshStandardMaterial({ color: b, roughness: 0.7 })); box.position.y = s * 0.4; box.castShadow = true; bx.add(box);
-    const rm = new THREE.MeshStandardMaterial({ color: rb, roughness: 0.5 });
-    const r1 = new THREE.Mesh(new THREE.BoxGeometry(s * 1.02, s * 0.82, s * 0.14), rm), r2 = new THREE.Mesh(new THREE.BoxGeometry(s * 0.14, s * 0.82, s * 1.02), rm); r1.position.y = r2.position.y = s * 0.4; bx.add(r1, r2);
-    bx.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); bx.rotation.y = rnd() * 6.283; g.add(bx); });
+  // little gold caps + hooks on the baubles
+  const cm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.035, 0.05, 8), new THREE.MeshStandardMaterial({ color: 0xc9a440, metalness: 0.9, roughness: 0.3 }), bPos.length);
+  bPos.forEach((p, i) => { d3.position.copy(p); d3.position.y += 0.05; d3.scale.setScalar(1); d3.updateMatrix(); cm.setMatrixAt(i, d3.matrix); }); g.add(cm);
+  // --- tinsel garland: two gold strands spiralling down, draped on the branches ---
+  const tinMat = new THREE.MeshStandardMaterial({ color: 0xe2b84a, metalness: 0.95, roughness: 0.28, emissive: 0x3a2a08 });
+  for (const ph of [0, Math.PI]) { const pts = []; const turns = 3.2;
+    for (let i = 0; i <= 120; i++) { const t = i / 120, y = top - 1.0 - t * (top - 1.0 - bot - 0.2), a = ph + t * turns * 6.283; const p = surf(y, a, 0.02); if (p) { p.y -= Math.sin(t * turns * 6.283 * 4) * 0.05; pts.push(p); } }
+    if (pts.length > 4) { const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 400, 0.04, 6, false), tinMat); g.add(tube); } }
+  // --- fairy lights: glowing points on their own spiral ---
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const cx = cv.getContext('2d'), gr = cx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,255,255,.9)'); gr.addColorStop(0.45, 'rgba(255,255,255,.25)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); cx.fillStyle = gr; cx.fillRect(0, 0, 64, 64);
+  const glowTex = new THREE.CanvasTexture(cv);
+  const lp = [], lc = [0xffcf6a, 0xffcf6a, 0xff5a4a, 0x7fc8ff, 0x9dff8a, 0xffcf6a];
+  for (let i = 0; i < 800 && lp.length < 230; i++) { const t = lp.length / 230, y = top - 0.7 - t * (top - 0.7 - bot), a = 1.3 + t * 5.5 * 6.283 + (rnd() - 0.5) * 0.25; const p = surf(y, a, 0.03); if (p) lp.push(p); }
+  const lGeo = new THREE.BufferGeometry(), lPos = new Float32Array(lp.length * 3), lCol = new Float32Array(lp.length * 3), lBase = [], lPh = [];
+  lp.forEach((p, i) => { lPos.set([p.x, p.y, p.z], i * 3); col.set(lc[i % lc.length]); lBase.push([col.r, col.g, col.b]); lPh.push([rnd() * 6.283, 1.2 + rnd() * 2.6]); });
+  lGeo.setAttribute('position', new THREE.BufferAttribute(lPos, 3)); lGeo.setAttribute('color', new THREE.BufferAttribute(lCol, 3));
+  const lights = new THREE.Points(lGeo, new THREE.PointsMaterial({ size: 0.62, map: glowTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  g.add(lights);
+  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.055, 6, 5), new THREE.MeshBasicMaterial({ toneMapped: false }), lp.length);
+  lp.forEach((p, i) => { d3.position.copy(p); d3.scale.setScalar(1); d3.updateMatrix(); bulbs.setMatrixAt(i, d3.matrix); bulbs.setColorAt(i, col.setRGB(...lBase[i])); }); g.add(bulbs);
+  // --- star: bevelled, gold, with a soft halo ---
+  const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + Math.PI / 2, r = i % 2 ? 0.22 : 0.55; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+  const star = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 2 }),
+    new THREE.MeshStandardMaterial({ color: 0xffd34d, emissive: 0xffb020, emissiveIntensity: 0.9, metalness: 0.6, roughness: 0.3 }));
+  star.geometry.center(); star.position.y = top + 0.35; g.add(star);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffd27a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.8 }));
+  halo.scale.setScalar(2.4); halo.position.copy(star.position); g.add(halo);
+  const glow = new THREE.PointLight(0xffb870, 1.6, 16, 2); glow.position.set(0, top * 0.45, 0); g.add(glow);
+  // --- tree skirt ---
+  const skirt = new THREE.Mesh(new THREE.CircleGeometry(2.3, 40), new THREE.MeshStandardMaterial({ color: 0x8c1420, roughness: 0.95 })); skirt.rotation.x = -Math.PI / 2; skirt.position.y = 0.14; skirt.receiveShadow = true; g.add(skirt);
+  const rim = new THREE.Mesh(new THREE.RingGeometry(2.15, 2.4, 40), new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 1 })); rim.rotation.x = -Math.PI / 2; rim.position.y = 0.15; g.add(rim);
+  // --- presents with ribbons and bows ---
+  const pc = [[0xb3121f, 0xe8c24a], [0x1f4fb8, 0xf2f2f2], [0x1f7a45, 0xb3121f], [0xf2f2f2, 0xb3121f], [0x6b2fa8, 0xe8c24a], [0xd9a21b, 0x1f7a45], [0xb3121f, 0xf2f2f2]];
+  pc.forEach(([b, rb], i) => { const w = 0.45 + rnd() * 0.4, hgt = w * (0.6 + rnd() * 0.5), a = i / pc.length * 6.283 + rnd() * 0.4, r = 1.35 + rnd() * 0.75, bx = new THREE.Group();
+    const box = new THREE.Mesh(new THREE.BoxGeometry(w, hgt, w * (0.8 + rnd() * 0.4)), new THREE.MeshStandardMaterial({ color: b, roughness: 0.6 })); box.position.y = hgt / 2; box.castShadow = box.receiveShadow = true; bx.add(box);
+    const rm = new THREE.MeshStandardMaterial({ color: rb, roughness: 0.35, metalness: 0.3 });
+    const r1 = new THREE.Mesh(new THREE.BoxGeometry(w * 1.02, hgt * 1.02, 0.07), rm), r2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, hgt * 1.02, w * 1.2), rm); r1.position.y = r2.position.y = hgt / 2; bx.add(r1, r2);
+    for (const s of [-1, 1]) { const loop = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.025, 6, 12), rm); loop.position.set(s * 0.07, hgt + 0.05, 0); loop.rotation.set(0, Math.PI / 2, s * 0.6); bx.add(loop); }
+    bx.position.set(Math.cos(a) * r, 0.15, Math.sin(a) * r); bx.rotation.y = rnd() * 6.283; g.add(bx); });
   LOBBY.set.add(g); LOBBY.xmas = g;
   // clear the pines that crowd it or stand between the menu camera and it
-  try { const M = new THREE.Matrix4(), q = new THREE.Vector3(), Z0 = new THREE.Matrix4().makeScale(0, 0, 0), cx = 0.4, cz = -4.6, dx = X - cx, dz = Z - cz, L2 = dx * dx + dz * dz;
+  try { const M = new THREE.Matrix4(), q = new THREE.Vector3(), Z0 = new THREE.Matrix4().makeScale(0, 0, 0), cx0 = 0.4, cz0 = -4.6, dx = X - cx0, dz = Z - cz0, L2 = dx * dx + dz * dz;
     for (const m of LOBBY.trees) { let ch = false; for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); q.setFromMatrixPosition(M); if (M.elements[0] === 0) continue;
-      const t = Math.max(0, Math.min(1, ((q.x - cx) * dx + (q.z - cz) * dz) / L2)), sd = Math.hypot(q.x - (cx + dx * t), q.z - (cz + dz * t));
-      if (Math.hypot(q.x - X, q.z - Z) < 4.2 || (t > 0.45 && t < 1 && sd < 2.6)) { m.setMatrixAt(i, Z0); ch = true; } }
+      const t = Math.max(0, Math.min(1, ((q.x - cx0) * dx + (q.z - cz0) * dz) / L2)), sd = Math.hypot(q.x - (cx0 + dx * t), q.z - (cz0 + dz * t));
+      if (Math.hypot(q.x - X, q.z - Z) < 5 || (t > 0.45 && t < 1 && sd < 3)) { m.setMatrixAt(i, Z0); ch = true; } }
       if (ch) m.instanceMatrix.needsUpdate = true; } } catch (e) {}
-  const m4 = new THREE.Object3D();
-  LOBBY.xmasTick = (now) => { for (let i = 0; i < NL; i++) { const p = lp[i], tw = 0.55 + 0.45 * Math.sin(now * 0.001 * p[4] + p[3]); m4.position.set(p[0], p[1], p[2]); m4.scale.setScalar(0.6 + tw * 0.7); m4.updateMatrix(); lm.setMatrixAt(i, m4.matrix); }
-    lm.instanceMatrix.needsUpdate = true; star.rotation.y = now * 0.0006; glow.intensity = 1.0 + 0.25 * Math.sin(now * 0.0021); };
+  const ca = lGeo.attributes.color;
+  LOBBY.xmasTick = (now) => { for (let i = 0; i < lp.length; i++) { const [ph, sp] = lPh[i], tw = 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(now * 0.001 * sp + ph), 2), b = lBase[i];
+      ca.setXYZ(i, b[0] * tw, b[1] * tw, b[2] * tw); } ca.needsUpdate = true;
+    star.rotation.y = Math.sin(now * 0.0005) * 0.5; halo.material.opacity = 0.7 + 0.15 * Math.sin(now * 0.0023); glow.intensity = 1.5 + 0.2 * Math.sin(now * 0.0019); };
 }
 (function xmasLoop() {
   const f = (now) => { requestAnimationFrame(f); try { if (typeof LOBBY === 'undefined' || !LOBBY) return; if (!LOBBY.xmas) lobbyXmas(); else { if (LOBBY.xmas.parent !== LOBBY.set && LOBBY.set) LOBBY.set.add(LOBBY.xmas); if (LOBBY.on && LOBBY.xmasTick) LOBBY.xmasTick(now); } } catch (e) {} };
@@ -8162,6 +8232,23 @@ function lobbyXmas() {
 :is(input[type=text],input[type=password],input[type=email],input:not([type]),textarea,select){transition:box-shadow .2s ease,border-color .2s ease,background-color .2s ease}
 :is(input[type=text],input[type=password],input[type=email],input:not([type]),textarea):focus{box-shadow:0 0 0 2px rgba(255,255,255,.35),0 0 18px rgba(255,255,255,.12)}
 #opLoad{transition:opacity .45s ease}
+/* trick callout: smaller, higher, letters snap in one by one, the plate wipes open, a shine sweeps across, then it lifts away */
+#trick{top:calc(62px + env(safe-area-inset-top,0px))}
+#trick .trick-name{font-size:clamp(15px,2.3vw,23px)!important;padding:4px 22px 5px!important;letter-spacing:.02em;position:relative;overflow:hidden}
+#trick .trick-pts{font-size:clamp(12px,1.6vw,16px)!important;padding:2px 12px 3px!important;margin-left:6px}
+#trick.show{animation:mxTk 1.9s cubic-bezier(.2,.9,.3,1)!important}
+#trick.show .trick-name{animation:mxTkWipe .26s cubic-bezier(.3,.9,.3,1) backwards}
+#trick.show .trick-name::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.38) 50%,transparent 65%);translate:-130% 0;animation:mxTkShine .65s ease .32s}
+#trick.show .trick-pts{animation:mxTkPts .36s cubic-bezier(.2,.9,.3,1.35) backwards .2s}
+#trick .mxL{display:inline-block;white-space:pre}
+#trick.show .mxL{animation:mxTkL .4s cubic-bezier(.2,.9,.3,1.4) backwards;animation-delay:calc(min(var(--i),22) * 20ms + 50ms)}
+#trick.show.bad .trick-name{animation:mxTkWipe .22s ease backwards,mxTkShake .42s ease .18s}
+@keyframes mxTk{0%{opacity:0;translate:0 8px;scale:.92}7%{opacity:1;translate:0 0;scale:1.03}13%{scale:1}82%{opacity:1;translate:0 0}100%{opacity:0;translate:0 -16px;scale:.97}}
+@keyframes mxTkWipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes mxTkShine{from{translate:-130% 0}to{translate:130% 0}}
+@keyframes mxTkPts{from{opacity:0;translate:-14px 0;scale:.7}to{opacity:1;translate:0 0;scale:1}}
+@keyframes mxTkL{0%{opacity:0;translate:0 .55em;scale:.5;filter:blur(3px)}100%{opacity:1;translate:0 0;scale:1;filter:blur(0)}}
+@keyframes mxTkShake{0%,100%{translate:0}20%{translate:-5px 0}40%{translate:4px 0}60%{translate:-3px 0}80%{translate:2px 0}}
 `;
   const addCss = () => { if (document.getElementById('mxCss')) return; const st = document.createElement('style'); st.id = 'mxCss'; st.textContent = css; document.head.appendChild(st); };
 
@@ -8256,6 +8343,11 @@ function lobbyXmas() {
   });
   function start() {
     addCss();
+    // split the trick name into letters each time it changes, so they can animate in one by one
+    const tn = document.getElementById('trickName');
+    if (tn) { let busy = false; new MutationObserver(() => { if (busy || off()) return; const txt = tn.textContent; if (!txt || tn.querySelector('.mxL')) return;
+      busy = true; tn.textContent = ''; [...txt].forEach((ch, i) => { const sp = document.createElement('span'); sp.className = 'mxL'; sp.style.setProperty('--i', i); sp.textContent = ch; tn.appendChild(sp); }); busy = false; })
+      .observe(tn, { childList: true, characterData: true, subtree: true }); }
     mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
     // stagger index for results / career rows
     setInterval(() => { if (off()) return; document.querySelectorAll('#results .res,#results .lb,#career .carTrack').forEach((p) => { let i = 0; for (const k of p.children) k.style.setProperty('--mxi', i++); }); }, 1000);
