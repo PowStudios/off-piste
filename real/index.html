@@ -3501,7 +3501,7 @@ function updateCamera(dt,now){
   { if(CAM.fyP!=null && Math.abs(fy-CAM.fyP)<3) camFocus.y+=(fy-CAM.fyP)*(P.air?0:0.6); CAM.fyP=fy; let ex=camFocus.x-P.x, ey=camFocus.y-fy, ez=camFocus.z-P.z; CAM.lagCap=(CAM.lagCap||1.5)+((P.air&&P.airT>0.2?3.4:1.5)-(CAM.lagCap||1.5))*Math.min(1,dt*(P.air?1.6:2.2));
     CAM.kxS=(CAM.kxS||25)+((P.air?5:25)-(CAM.kxS||25))*Math.min(1,dt*(P.air?6:2.5)); CAM.kyS=(CAM.kyS||7)+((P.air?3.5:16)-(CAM.kyS||7))*Math.min(1,dt*(P.air?6:2.5));
     const kx=Math.exp(-CAM.kxS*dt), ky=Math.exp(-CAM.kyS*dt); ex*=kx; ez*=kx; ey*=ky;
-    const m=Math.hypot(ex,ey,ez); if(m>CAM.lagCap){ const f=CAM.lagCap/m; ex*=f; ey*=f; ez*=f; } camFocus.set(P.x+ex,fy+ey,P.z+ez); }
+    if(P.air) ey=Math.min(ey,0.8); const m=Math.hypot(ex,ey,ez); if(m>CAM.lagCap){ const f=CAM.lagCap/m; ex*=f; ey*=f; ez*=f; } camFocus.set(P.x+ex,fy+ey,P.z+ez); }
   // pitch is measured from the slope, not the horizon: on a steep pitch the camera rides up with the hill behind you
   const hx=Math.sin(CAM.yaw), hz=Math.cos(CAM.yaw), g0=physH(P.x,P.z), up=((physH(P.x+hx*3,P.z+hz*3)+physH(P.x+hx*6,P.z+hz*6))*0.5-g0)/4.5;
   camSlope+=(Math.max(-0.08,Math.atan(up))-camSlope)*Math.min(1,2.2*dt);
@@ -3517,18 +3517,19 @@ function updateCamera(dt,now){
     const rl=cg-P.y; if(CAM.fl==null || Math.abs(CAM.fl-rl)>4) CAM.fl=rl; CAM.fl+=(rl-CAM.fl)*Math.min(1,(rl>CAM.fl?6:2)*dt); const fl=Math.max(P.y+CAM.fl,cg-0.25); if(camera.position.y<fl) camera.position.y=fl; }
   camLook.copy(camFocus); camLook.y+=0.22;
   { if(!CAM.aim) CAM.aim=new THREE.Vector3().copy(camLook);
-    const air=P.air&&P.airT>0.12; if(air) CAM.loose=1; else CAM.loose=Math.max(0,(CAM.loose||0)-dt*1.4);
+    const air=P.air&&P.airT>0.12; { const kn=Math.min(1,(air?2.6:4)*dt); CAM.nx=(CAM.nx||0)+((air?IN.x:0)-(CAM.nx||0))*kn; CAM.ny=(CAM.ny||0)+((air?IN.y:0)-(CAM.ny||0))*kn; }
+    if(air) CAM.loose=1; else CAM.loose=Math.max(0,(CAM.loose||0)-dt*1.4);
     const rp=HQ.rp||(HQ.rp=new THREE.Vector3()), rc=HQ.rc||(HQ.rc=new THREE.Vector3()); rc.set(P.x,P.y+0.85,P.z);
     if(air && !CAM.wasAir){ CAM.side=Math.random()<0.5?-1:1; CAM.off=(CAM.off||new THREE.Vector3()).copy(CAM.aim).sub(rc); } CAM.wasAir=air;
     if(air && CAM.loose){ camera.updateMatrixWorld(); const rt=rp.setFromMatrixColumn(camera.matrixWorld,0), s=Math.min(1,(P.airT-0.12)*1.2)*CAM.side*0.55;
-      tmpV.set(rt.x*s, clamp(-P.vy*0.07,-0.6,0.6), rt.z*s); CAM.off.lerp(tmpV,1-Math.exp(-1.6*dt)); CAM.aim.copy(rc).add(CAM.off); }
+      tmpV.set(rt.x*(s+CAM.nx*0.5), clamp(-P.vy*0.07,-0.6,0.6)-CAM.ny*0.3, rt.z*(s+CAM.nx*0.5)); CAM.off.lerp(tmpV,1-Math.exp(-1.6*dt)); CAM.aim.copy(rc).add(CAM.off); }
     else { if(!CAM.off) CAM.off=new THREE.Vector3().copy(camLook).sub(rc); const k=2.4+(1-CAM.loose)*(1-CAM.loose)*45;
       CAM.off.lerp(tmpV.copy(camLook).sub(rc),1-Math.exp(-k*dt)); CAM.aim.copy(rc).add(CAM.off); }
     for(let i=0;i<3;i++){ camera.lookAt(CAM.aim); camera.updateMatrixWorld(); rp.set(P.x,P.y+0.9,P.z).project(camera);
       const lx=0.55, ly=0.42, ax=Math.abs(rp.x), ay=Math.abs(rp.y), f=rp.z>1?1:Math.max(ax>lx?(ax-lx)/ax:0, ay>ly?(ay-ly)/ay:0);
       if(f<=0) break; CAM.aim.lerp(tmpV.set(P.x,P.y+0.9,P.z),Math.min(1,f*1.15)); }
     camLook.copy(CAM.aim); }          // aim a little over the rider's head so you see down the hill
-  camera.lookAt(camLook);
+  camera.lookAt(camLook); if(Math.abs(CAM.nx||0)>0.001) camera.rotateZ(-(CAM.nx||0)*0.035);
   if(shake>0){ const s=0; camera.position.x+=rand(-s,s); camera.position.y+=rand(-s,s); shake=Math.max(0,shake-dt*2.2); }
   { const kmh=Math.hypot(P.vx,P.vz)*3.6, sk=(state==='play' && !P.air && !reduceMotion) ? clamp((kmh-25)/90,0,1) : 0;
     if(false){ const a=0; camera.position.x+=(Math.sin(now*0.061)+Math.sin(now*0.137)*0.6)*a; camera.position.y+=(Math.sin(now*0.079)+Math.sin(now*0.163)*0.6)*a; } }
@@ -5594,7 +5595,7 @@ function camGy(dt) {
   const kh = P.air ? 0 : kickerH(P.x, P.z); CAM.kH = CAM.kH == null || !P.air ? kh : CAM.kH + (kh - CAM.kH) * Math.min(1, 1.5 * Math.min(0.05, dt || 0.016));
   g = g / n + CAM.kH; const want = P.y - g;
   if (CAM.cl == null || (state !== 'play' && state !== 'paused') || Math.abs(want - CAM.cl) > 4) CAM.cl = want;
-  CAM.clR = (CAM.clR || 3) + ((P.air && P.airT > 0.1 ? 9 : P.grind ? 9 : 3) - (CAM.clR || 3)) * Math.min(1, (P.air && P.airT > 0.1 ? 4 : 8) * Math.min(0.05, dt || 0.016));
+  CAM.clR = (CAM.clR || 3) + ((P.air && P.airT > 0.1 ? 40 : P.grind ? 9 : 3) - (CAM.clR || 3)) * Math.min(1, (P.air && P.airT > 0.1 ? 4 : 8) * Math.min(0.05, dt || 0.016));
   CAM.cl += (want - CAM.cl) * Math.min(1, CAM.clR * Math.min(0.05, dt || 0.016));
   return g + CAM.cl;
 }
