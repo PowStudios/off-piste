@@ -2893,7 +2893,7 @@ const SCALE=[523.25,587.33,659.25,783.99,880,1046.5,1174.66,1318.51,1567.98,1760
 function sfxLand(mult,perfect){}   // no chime on landing a trick
 function sfxThump(v){ if(!AC) return; const t=AC.currentTime; let smp=false; try{ smp=sxLand(v); }catch(e){} if(!smp){ noiseHit(t,0.22+v*0.25,0.32+v*0.4,800); sfxCrunch(Math.min(1,0.2+v),t); }
   const o=AC.createOscillator(), g=AC.createGain(); o.frequency.setValueAtTime(110,t); o.frequency.exponentialRampToValueAtTime(42,t+0.25);
-  g.gain.setValueAtTime((0.6*v+0.2)*(smp?0.45:1),t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.32); o.connect(g); g.connect(master); o.start(t); o.stop(t+0.36); }
+  g.gain.setValueAtTime((0.6*v+0.2)*(smp?0.2:1),t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.32); o.connect(g); g.connect(master); o.start(t); o.stop(t+0.36); }
 function sfxTick(n){}
 function sfxPop(v){ if(!AC) return; const t=AC.currentTime; noiseHit(t,0.2,0.22+v*0.22,2600); noiseHit(t,0.12,0.25+v*0.2,500);
   const o=AC.createOscillator(), g=AC.createGain(); o.frequency.setValueAtTime(150,t); o.frequency.exponentialRampToValueAtTime(55,t+0.12); g.gain.setValueAtTime(0.22+v*0.2,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.16); o.connect(g); g.connect(master); o.start(t); o.stop(t+0.2); }   // just the snow, no beep
@@ -3204,7 +3204,7 @@ function land(){
   // landing turns some of the drop into forward speed instead of losing it
   { const hs=Math.hypot(P.vx,P.vz);
     if(hs>1){ P.heading=clamp(Math.atan2(P.vx,-P.vz),-1.5,1.5); P.turn=0;
-      const fx=Math.sin(P.heading), fz=-Math.cos(P.heading), keep=sketchy?0.95:1, gain=sketchy?0:Math.min(3,Math.max(0,-P.vy)*0.18);
+      const fx=Math.sin(P.heading), fz=-Math.cos(P.heading), keep=sketchy?0.95:1, gain=sketchy?0:(window.__oldAir?Math.min(3,Math.max(0,-P.vy)*0.18):Math.min(1,Math.max(0,-P.vy)*0.06));
       const ns=hs*keep+gain; P.vx=fx*ns; P.vz=fz*ns; } }
   const snapped=Math.round(total/Math.PI)*Math.PI;
   P.stance=mod(snapped,TAU); if(P.stance>TAU-0.01) P.stance=0;
@@ -3459,7 +3459,7 @@ function airStep(dt){
   if(IN.grab){ if(!P.grabName||(IN.grabWant&&IN.grabWant!==P.grabName&&P.grab<0.2)) P.grabName=IN.grabWant||'Crossed Japan'; P.grab=Math.min(1,P.grab+dt*4.2*(1.15-P.grab)); if(P.grab>0.7) P.grabT+=dt; }
   else P.grab=Math.max(0,P.grab-dt*4.5*(0.25+P.grab));
   pxGrabTrack(dt); try{ asStep(dt); }catch(e){}
-  { const hs=Math.hypot(P.vx,P.vz); if(hs>2 && hs<42){ const a=1+3.2*dt/hs; P.vx*=a; P.vz*=a; } } P.vy-=G*dt; try{ railGuide(dt,true); }catch(e){}
+  { const hs=Math.hypot(P.vx,P.vz); if(hs>2 && hs<42){ const a=1+(window.__oldAir?3.2:(hs<32?0.8:0))*dt/hs; P.vx*=a; P.vz*=a; } } P.vy-=G*dt; try{ railGuide(dt,true); }catch(e){}
   P.x+=P.vx*dt; P.z+=P.vz*dt; P.y+=P.vy*dt; bounds();
   const h=Math.floor(Math.abs(P.spin)/Math.PI+0.2), f=Math.floor(Math.abs(P.flip)/TAU+0.25), key=h*10+f;
   if(key!==P.liveKey){ P.liveKey=key; if(key>0){ setLive(h,f,Math.sign(P.flip)); sfxTick(h+f*2); } }
@@ -9661,8 +9661,8 @@ const SFXR = { ok: false, busy: false, fail: 0, b: {}, cv: null, cv2: null, gr: 
 function SXk(w) { return SFXR.ok && !window.__synthSfx ? (w === 'c' ? 0.35 : 0.3) : 1; }
 function sxLoad() {
   if (SFXR.busy || !AC || SFXR.fail > 2) return; SFXR.busy = true;
-  const L = ['carve1', 'carve2', 'grind', 'railhit', 'land', 'crunch'];
-  Promise.all(L.map(n => fetch('sfx/sfx_' + n + '.mp3?v=1').then(r => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); })
+  const L = ['carve1', 'carve2', 'grind', 'railhit', 'land2', 'crunch'];
+  Promise.all(L.map(n => fetch('sfx/sfx_' + n + '.mp3?v=2').then(r => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); })
     .then(a => new Promise((res, rej) => AC.decodeAudioData(a, res, rej))).then(b => { SFXR.b[n] = b; })))
     .then(() => { sxLoops(); SFXR.ok = true; })
     .catch(() => { SFXR.fail++; setTimeout(() => { SFXR.busy = false; }, 4000); });
@@ -9701,10 +9701,10 @@ function sxOne(buf, slot, n, gain, rate) {
   const g = AC.createGain(); g.gain.value = gain; s.connect(g); g.connect(master);
   s.start(AC.currentTime, Math.floor(Math.random() * n) * slot + 0.005, slot - 0.01);
 }
-function sxLand(v) {   // body hitting hard snow + a crunchy step on top; v 0..1 from airtime
+function sxLand(v) {   // a real board landing + a light crunchy step on top; v 0..1 from airtime
   if (!SFXR.ok || window.__synthSfx) return false;
-  sxOne(SFXR.b.land, 0.8, 3, 0.35 + v * 0.9, 0.92 + Math.random() * 0.16);
-  sxOne(SFXR.b.crunch, 0.8, 4, 0.25 + v * 0.45, 0.95 + Math.random() * 0.15);
+  sxOne(SFXR.b.land2, 1.0, 4, 0.5 + v * 0.8, 0.95 + Math.random() * 0.1);   // real snowboard landings (user disliked the body-fall thud)
+  sxOne(SFXR.b.crunch, 0.8, 4, 0.1 + v * 0.2, 1.0 + Math.random() * 0.15);
   return true;
 }
 function sxRail(v) {   // skis smacking onto the rail
