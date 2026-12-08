@@ -1210,6 +1210,7 @@ button:active:not(:disabled){scale:.95;transition-duration:.06s}
     <button class="go" id="resumeBtn">Resume<span aria-hidden="true">›</span></button>
     <nav class="mlist" aria-label="Pause menu">
       <button class="mi" id="restartBtn"><span>Restart run</span><em></em></button>
+      <button class="mi" data-sheet="sheetLevels"><span>Switch map</span><em class="lvlSum">Park</em></button>
       <button class="mi" id="photoBtn"><span>Photo mode</span><em>free camera</em></button>
       <button class="mi" data-sheet="sheetRider"><span>Rider</span><em class="riderSum">Skis</em></button>
       <button class="mi" data-sheet="sheetFit"><span>Fit</span><em class="fitSum">Custom</em></button>
@@ -2499,7 +2500,7 @@ function animateRig(dt,now){
       const inside = sgn*P.turn>0.25 ? Math.min(1,Math.abs(P.turn)) : 0;
       t.set(sgn*(0.27+Math.max(0,P.squash)*0.06),0.03-inside*0.1-Math.max(0,P.squash)*0.12,-0.2-tuck*0.16-Math.max(0,P.squash)*0.14);
       if(charge>0) t.lerp(vC.set(sgn*0.26,0.06,0.32),charge);
-    } else if(mode==='air'){ const fo=Math.min(1,Math.max(0,-(P.flipRateV||0))/5)*(1-Math.min(1,Math.abs(P.spinRateV||0)/5)); t.set(sgn*(0.2+0.42*armSpread+0.12*fo),0.44-0.12*(1-armSpread)+0.1*fo,-0.1-0.16*(1-armSpread)+0.14*fo); }
+    } else if(mode==='air'){ if(window.__oldArms!==true && typeof armAir==='function') armAir(t,sgn,i,now); else { const fo=Math.min(1,Math.max(0,-(P.flipRateV||0))/5)*(1-Math.min(1,Math.abs(P.spinRateV||0)/5)); t.set(sgn*(0.2+0.42*armSpread+0.12*fo),0.44-0.12*(1-armSpread)+0.1*fo,-0.1-0.16*(1-armSpread)+0.14*fo); } }
     else if(mode==='grind'){ const gb=RS.gb||0, gk2=Math.abs(Math.sin(P.stance+(P.visYaw||0))); t.set(sgn*(0.48+0.12*(RS.gImp||0)-0.1*gb*sgn),0.26+0.16*(RS.gImp||0)+0.18*gb*sgn+wob*0.04,-0.08+0.24*gb*sgn*(1-gk2)-0.16*gk2); }
     else t.set(sgn*0.5+Math.sin(now*0.02+i*2)*0.3,0.5+Math.cos(now*0.017+i)*0.3,Math.sin(now*0.013+i)*0.4);
     if(RS.popT>0) t.lerp(vC.set(sgn*0.3,0.72,-0.34),RS.popT);
@@ -2517,7 +2518,7 @@ function animateRig(dt,now){
       if(!window.__hkGrab) t.lerp(vC,Math.min(1,P.grab*1.2)); grabbing=true;
     }
     else if(gd && gd.free){ vC.set(sgn*gd.free[0],gd.free[1],gd.free[2]).applyMatrix4(R.torsoF.matrix); t.lerp(vC,Math.min(1,P.grab*1.2)); }
-    hS[i].lerp(t,k(grabbing?13:(mode==='crash'?9:pushPh>=0?26:mode==='air'?9:14)));
+    hS[i].lerp(t,k(grabbing?13:(mode==='crash'?9:pushPh>=0?26:mode==='air'?10:(RS.armL0>0?6:14))));
     { const d=vF.subVectors(hS[i],shoulder), l=d.length(); if(l>0.565) hS[i].copy(shoulder).addScaledVector(d,0.565/l); }
     const elbow=ik(shoulder,hS[i],0.3,0.28,vD.set(sgn*0.45,-0.5,0.75),vE);
     placeSeg(A.up,shoulder,elbow); placeSeg(A.fo,elbow,hS[i]);
@@ -3259,7 +3260,7 @@ function groundStep(dt){
   P.vx=fx*vF+lx*vL; P.vz=fz*vF+lz*vL; P.slip=Math.abs(vL); P.brake=Math.max(brake,P.hk*Math.min(1,sp/6)); P.tuck=tuck;
   { const hbIn=brake>0 && sp>2.5 ? Math.min(1,brake)*Math.min(1,(sp-2.5)/4) : 0; P.hkB=(P.hkB||0)+(hbIn-(P.hkB||0))*Math.min(1,(hbIn>(P.hkB||0)?6:3.5)*dt);
     if(hbIn>0 && !P.hbSide) P.hbSide=P.turn>0.15?1:P.turn<-0.15?-1:(Math.random()<0.5?1:-1); if(!hbIn && P.hkB<0.04) P.hbSide=0; }
-  const prevY=P.y; try{ railGuide(dt,false); }catch(e){} P.x+=P.vx*dt; P.z+=P.vz*dt; bounds();
+  const prevY=P.y; try{ railGuide(dt,false); }catch(e){} const kx0=P.x, kz0=P.z, kh0=kickerH(P.x,P.z); P.x+=P.vx*dt; P.z+=P.vz*dt; bounds(); try{ kWall(kx0,kz0,kh0); }catch(e){}
   if(tryRail()) return;
   const g=physH(P.x,P.z), pred=prevY+P.vy*dt-0.5*G*dt*dt;
   const glue=window.__glue!==false && LEVEL!=='mega' && LEVEL!=='pipe' && kickerH(P.x,P.z)<0.02 && kickerH(P.x-P.vx*dt*1.5,P.z-P.vz*dt*1.5)<0.02;
@@ -3566,7 +3567,7 @@ const STRK=(()=>{ const N=36, pos=new Float32Array(N*6), seed=[];
   return {N,pos,seed,g,m,ln}; })();
 function updateStreaks(dt){
   const sp=Math.hypot(P.vx,P.vz), on=state==='play' && !reduceMotion && GFX.level!=='low' && !CAM.fp;
-  const a=on ? clamp((sp-10)/22,0,1)*0.34 : 0;
+  const a=0;   // Dec 8: speed lines removed (user)
   STRK.m.opacity+=(a-STRK.m.opacity)*Math.min(1,5*dt);
   if(on && sp>4){ const n=sp*dt*(GFX.level==='low'?2:5), ux=P.vx/sp, uz=P.vz/sp;
     for(let i=0;i<Math.floor(n)+(Math.random()<n%1?1:0);i++){ const f=rand(3,26), l=rand(-7,7), x=P.x+ux*f-uz*l, z=P.z+uz*f+ux*l;
@@ -8012,6 +8013,116 @@ function railGuide(dt, air) {
     P.heading += wrap(r.heading - P.heading) * Math.min(1, dt * 7);
   }
 }
+
+/* ===== Dec 8: arms in the air =====
+   Takeoff: hands travel from the riding pose to the air pose over ~0.3 s instead of jumping up and out.
+   Spins: the arm on the side you spin towards wraps across the chest, the other opens behind (wind-up look).
+   Flips: backflip throws the arms up overhead, tucks them to the knees, then opens them to spot the landing;
+   frontflips throw down and forward. Straight airs: arms out for balance with a little drift, following your steer.
+   Coming down: hands come forward and lower to absorb. Torso-local coords: x side, y up (shoulder 0.44), -z forward. */
+function armAir(t, sgn, i, now) {
+  const sR = P.spinRateV || 0, fR = P.flipRateV || 0, sk = Math.min(1, Math.abs(sR) / 4.5), sd = Math.sign(sR) || 1;
+  const sm = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+  // balance pose
+  let x = sgn * (0.46 + Math.sin(now * 0.0047 + i * 1.7) * 0.035 + (IN.x || 0) * sgn * 0.06), y = 0.3 + Math.sin(now * 0.0061 + i) * 0.03 - (IN.x || 0) * sgn * 0.08, z = -0.14;
+  // spin wind-up
+  if (sk > 0.01) { const wrap = sgn * sd > 0;
+    const wx = wrap ? sgn * 0.02 : sgn * 0.5, wy = wrap ? 0.26 : 0.36, wz = wrap ? -0.34 : 0.2;
+    x += (wx - x) * sk; y += (wy - y) * sk; z += (wz - z) * sk; }
+  // flips
+  const fk = Math.min(1, Math.abs(fR) / 3.5) * (1 - 0.6 * sk) * (1 - (P.grab || 0));
+  if (fk > 0.01) { const af = Math.abs(P.flip || 0), back = fR > 0, tl0 = P.tLand != null ? P.tLand : 9;
+    const up = 1 - sm(0.5, 1.5, af), open = (1 - up) * (1 - sm(0.2, 0.6, tl0)), tk = Math.max(0, 1 - up - open);   // throw, stay tucked however many flips, open to spot the landing
+    const fx = sgn * (0.22 * up + 0.2 * tk + 0.44 * open), fy = (back ? 0.8 : 0.02) * up + (-0.12) * tk + 0.26 * open, fz = (back ? 0.06 : -0.46) * up + (-0.36) * tk + (-0.24) * open;
+    x += (fx - x) * fk; y += (fy - y) * fk; z += (fz - z) * fk; }
+  // spotting the landing
+  const tl = P.tLand != null ? P.tLand : 9; if (tl < 0.3 && (P.airT || 0) > 0.25) { const w = (1 - tl / 0.3) * 0.7 * (1 - (P.grab || 0));
+    x += (sgn * 0.34 - x) * w; y += (0.12 - y) * w; z += (-0.3 - z) * w; }
+  // takeoff: ease out of the riding pose
+  const a = sm(0, 0.32, P.airT || 0), rx = sgn * 0.27, ry = 0.03, rz = -0.2;
+  t.set(rx + (x - rx) * a, ry + (y - ry) * a, rz + (z - rz) * a);
+}
+
+/* ===== Dec 8: kicker / box side walls are walls =====
+   Riding into the side of a kicker used to step you up its full height in one physics step, and the ground code
+   turned that step into a huge upward speed (launch). Now a step up of 0.3 m+ in one step bounces you off the wall. */
+function kWall(x0, z0, h0) {
+  const h1 = kickerH(P.x, P.z); if (h1 - h0 < 0.3) return;
+  const hx = kickerH(P.x, z0) - h0, hz = kickerH(x0, P.z) - h0, sp0 = Math.hypot(P.vx, P.vz);
+  if (hx >= 0.3) { P.x = x0; P.vx *= -0.2; }
+  if (hz >= 0.3) { P.z = z0; P.vz *= -0.2; }
+  if (kickerH(P.x, P.z) - h0 >= 0.3) { P.x = x0; P.z = z0; P.vx *= -0.2; P.vz *= -0.2; }
+  const sp1 = Math.hypot(P.vx, P.vz); if (sp1 > 1) P.heading += wrap(Math.atan2(P.vx, -P.vz) - P.heading) * 0.5;
+  if (!P.kwCd || P.kwCd < performance.now()) { P.kwCd = performance.now() + 300; const hit = sp0 - sp1;
+    try { burst(P.x, P.y + 0.3, P.z, 10 + Math.min(40, hit * 4), 0.6); shake = Math.max(shake, Math.min(0.5, hit * 0.04)); } catch (e) {} }
+}
+
+/* ===== Dec 8: switch map from the pause menu =====
+   The pause menu's "Switch map" opens the mountain sheet; picking one there while paused drops you straight in. */
+(function pauseMap() {
+  const hook = () => { const box = document.getElementById('lvlList'); if (!box || box.__pm) return; box.__pm = true;
+    box.addEventListener('click', (e) => { if (!e.target.closest('.lvl')) return;
+      let was; try { was = state; } catch (er) { return; }
+      if (was !== 'paused') return;
+      setTimeout(() => { try { if (state === 'paused' || state === 'title') startRun(); } catch (er) {} }, 0); }); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook); else hook();
+  setTimeout(hook, 2000);
+})();
+
+/* ===== Dec 8: a Christmas tree in the lobby =====
+   Sits in the open patch up the hill on the left of the menu view (user: "this spot feels empty").
+   Layered pine, baubles, twinkling fairy lights, a glowing star with a dim warm light, presents underneath. */
+function lobbyXmas() {
+  if (typeof LOBBY === 'undefined' || !LOBBY || !LOBBY.set || !LOBBY.trees || LOBBY.xmas || typeof lobbyH !== 'function') return;
+  const X = 13.5, Z = 25, g = new THREE.Group(), y0 = lobbyH(X, Z) - 0.1; g.position.set(X, y0, Z); g.rotation.y = 0.6;
+  const H = 7.2, layers = 6, green = new THREE.MeshStandardMaterial({ color: 0x1f5a34, roughness: 0.9, flatShading: true });
+  const snow = new THREE.MeshStandardMaterial({ color: 0xe8eef8, roughness: 0.8, flatShading: true });
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.2, 8), new THREE.MeshStandardMaterial({ color: 0x4a3020, roughness: 1 }));
+  trunk.position.y = 0.6; g.add(trunk);
+  const rAt = []; // [y, radius] samples on the outside of the cone stack, for decorations
+  for (let i = 0; i < layers; i++) { const t = i / layers, r = 2.5 * (1 - t * 0.82), h = 2.0 * (1 - t * 0.45), y = 0.9 + t * (H - 2.2);
+    const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 11), green); c.position.y = y + h / 2; c.rotation.y = i * 0.7; c.castShadow = c.receiveShadow = true; g.add(c);
+    const s = new THREE.Mesh(new THREE.ConeGeometry(r * 0.55, h * 0.32, 11), snow); s.position.y = y + h - h * 0.16 + 0.02; s.rotation.y = i * 0.7; g.add(s);   // a cap of snow on each tier
+    for (let k = 0; k <= 4; k++) { const f = 0.15 + k * 0.17; rAt.push([y + h * f, r * (1 - f) * 0.98]); } }
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const onTree = (v) => { const [y, r] = rAt[(rnd() * rAt.length) | 0], a = rnd() * 6.283; v.set(Math.cos(a) * r, y, Math.sin(a) * r); return v; };
+  // baubles: shiny red, gold and blue
+  const NB = 46, bm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshStandardMaterial({ roughness: 0.25, metalness: 0.6, emissive: 0x220808 }), NB);
+  const d = new THREE.Object3D(), cols = [0xc81e2a, 0xe0b23a, 0x2b6fd6, 0xc81e2a, 0xf2f2f2], col = new THREE.Color();
+  for (let i = 0; i < NB; i++) { onTree(d.position); d.scale.setScalar(0.8 + rnd() * 0.6); d.updateMatrix(); bm.setMatrixAt(i, d.matrix); bm.setColorAt(i, col.set(cols[i % cols.length])); }
+  bm.castShadow = true; g.add(bm);
+  // fairy lights: small unlit bulbs (read as glowing at night) that twinkle
+  const NL = 90, lm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.055, 6, 5), new THREE.MeshBasicMaterial({ toneMapped: false }), NL), lp = [], lc = [0xffd27a, 0xff6a5a, 0x8fd4ff, 0xa6ff9a, 0xffd27a];
+  for (let i = 0; i < NL; i++) { const t = i / NL, y = 1.0 + t * (H - 1.6), r = 2.45 * (1 - (y - 0.9) / (H - 0.4)) + 0.1, a = t * 6.283 * 5.5;   // a spiral string round the tree
+    lp.push([Math.cos(a) * r, y, Math.sin(a) * r, rnd() * 6.283, 1.5 + rnd() * 2.5]); lm.setColorAt(i, col.set(lc[i % lc.length])); }
+  g.add(lm);
+  // star on top + a dim warm glow
+  const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + Math.PI / 2, r = i % 2 ? 0.2 : 0.48; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+  const star = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: false }), new THREE.MeshBasicMaterial({ color: 0xffd34d, toneMapped: false }));
+  star.geometry.center(); star.position.y = H + 0.15; g.add(star);
+  const glow = new THREE.PointLight(0xffc070, 1.2, 14, 2); glow.position.y = H - 1.5; g.add(glow);
+  // presents
+  const pc = [[0xc81e2a, 0xf2d04a], [0x2b6fd6, 0xffffff], [0x2f8f4e, 0xc81e2a], [0xf2f2f2, 0xc81e2a], [0x7a3fc0, 0xf2d04a]];
+  pc.forEach(([b, rb], i) => { const s = 0.45 + rnd() * 0.35, a = i / pc.length * 6.283 + 0.4, r = 1.6 + rnd() * 0.7, bx = new THREE.Group();
+    const box = new THREE.Mesh(new THREE.BoxGeometry(s, s * 0.8, s), new THREE.MeshStandardMaterial({ color: b, roughness: 0.7 })); box.position.y = s * 0.4; box.castShadow = true; bx.add(box);
+    const rm = new THREE.MeshStandardMaterial({ color: rb, roughness: 0.5 });
+    const r1 = new THREE.Mesh(new THREE.BoxGeometry(s * 1.02, s * 0.82, s * 0.14), rm), r2 = new THREE.Mesh(new THREE.BoxGeometry(s * 0.14, s * 0.82, s * 1.02), rm); r1.position.y = r2.position.y = s * 0.4; bx.add(r1, r2);
+    bx.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); bx.rotation.y = rnd() * 6.283; g.add(bx); });
+  LOBBY.set.add(g); LOBBY.xmas = g;
+  // clear the pines that crowd it or stand between the menu camera and it
+  try { const M = new THREE.Matrix4(), q = new THREE.Vector3(), Z0 = new THREE.Matrix4().makeScale(0, 0, 0), cx = 0.4, cz = -4.6, dx = X - cx, dz = Z - cz, L2 = dx * dx + dz * dz;
+    for (const m of LOBBY.trees) { let ch = false; for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); q.setFromMatrixPosition(M); if (M.elements[0] === 0) continue;
+      const t = Math.max(0, Math.min(1, ((q.x - cx) * dx + (q.z - cz) * dz) / L2)), sd = Math.hypot(q.x - (cx + dx * t), q.z - (cz + dz * t));
+      if (Math.hypot(q.x - X, q.z - Z) < 4.2 || (t > 0.45 && t < 1 && sd < 2.6)) { m.setMatrixAt(i, Z0); ch = true; } }
+      if (ch) m.instanceMatrix.needsUpdate = true; } } catch (e) {}
+  const m4 = new THREE.Object3D();
+  LOBBY.xmasTick = (now) => { for (let i = 0; i < NL; i++) { const p = lp[i], tw = 0.55 + 0.45 * Math.sin(now * 0.001 * p[4] + p[3]); m4.position.set(p[0], p[1], p[2]); m4.scale.setScalar(0.6 + tw * 0.7); m4.updateMatrix(); lm.setMatrixAt(i, m4.matrix); }
+    lm.instanceMatrix.needsUpdate = true; star.rotation.y = now * 0.0006; glow.intensity = 1.0 + 0.25 * Math.sin(now * 0.0021); };
+}
+(function xmasLoop() {
+  const f = (now) => { requestAnimationFrame(f); try { if (typeof LOBBY === 'undefined' || !LOBBY) return; if (!LOBBY.xmas) lobbyXmas(); else { if (LOBBY.xmas.parent !== LOBBY.set && LOBBY.set) LOBBY.set.add(LOBBY.xmas); if (LOBBY.on && LOBBY.xmasTick) LOBBY.xmasTick(now); } } catch (e) {} };
+  requestAnimationFrame(f);
+})();
 
 /* ===== Motion layer (Dec 8): UI animations on everything =====
    - panels/screens/sheets/modals animate OUT as well as in (the `hidden` setter is wrapped: the element
