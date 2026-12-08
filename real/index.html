@@ -2554,6 +2554,12 @@ function animateRig(dt,now){
     const grip=vE.copy(hS[i]).addScaledVector(fd,0.05);
     if(pinned) placeSeg(A.pole,grip,PUSHP.tl[i]); else placeSeg(A.pole,grip,vF.copy(grip).addScaledVector(pD[i],1.18));
   }
+  // joint speed limit: no joint can whip faster than a real body can move it (takeoff knee/hip pops, the head flipping
+  // sides mid-spin); big jumps get spread over a few frames instead of landing in one
+  try{ if(dt>0 && P.crash<=0 && window.__noLimit!==true){ const L=HQ.rl||(HQ.rl=[]), nodes=[R.body,R.torsoF,R.head,R.thighL,R.thighR,R.shinL,R.shinR], lim=[9,9,6,12,12,14,14];
+    for(let i=0;i<nodes.length;i++){ const n=nodes[i]; if(!n) continue; const q=n.quaternion; let p=L[i]; if(!p){ L[i]=q.clone(); continue; }
+      const a=2*Math.acos(Math.min(1,Math.abs(p.dot(q)))), mx=lim[i]*dt; if(a>mx){ p.slerp(q,mx/a); q.copy(p); } else p.copy(q); } }
+    else if(HQ.rl) HQ.rl.length=0; }catch(e){}
   if(CLOTH_IDX.length) bendAll(R.cloth||(R.cloth=clothBind(R.rider,false)));
 }
 
@@ -3432,6 +3438,16 @@ function updateRider(dt,now){
     o.rotation.x=P.vtilt*cs+P.visFlip;
     o.rotation.z=P.lean*cs+P.vtilt*sn; }
   }
+  // orientation carry: on any state change (land, take off, rail on/off, crash, get up) the body's orientation can jump
+  // (air and ground build it differently); absorb the jump and ease it out instead of snapping
+  try{ const q=o.quaternion, I=HQ.mxI||(HQ.mxI=new THREE.Quaternion()), off=HQ.mxO||(HQ.mxO=new THREE.Quaternion()), lq=HQ.mxL||(HQ.mxL=new THREE.Quaternion()), tq=HQ.mxT||(HQ.mxT=new THREE.Quaternion());
+    const st=(P.air?1:0)+(P.grind?2:0)+(P.crash>0?4:0)+(P.lift?8:0), mv=HQ.mxP?Math.hypot(P.x-HQ.mxP[0],P.y-HQ.mxP[1],P.z-HQ.mxP[2]):99;
+    if(HQ.mxS!==undefined && st!==HQ.mxS && dt>0 && mv<3 && !((HQ.mxS&4) && !(st&4)) && window.__noCarry!==true){ tq.copy(q).invert(); off.copy(lq).multiply(tq); if(off.w<0){ off.x=-off.x; off.y=-off.y; off.z=-off.z; off.w=-off.w; } }
+    else if(mv>=3 || ((HQ.mxS&4) && !(st&4))) off.identity();   // respawn happens behind the fade: start clean
+    HQ.mxS=st; HQ.mxP=[P.x,P.y,P.z];
+    if(dt>0){ HQ.mxC=P.crash>0?1:Math.max(0,(HQ.mxC||0)-dt*2); off.slerp(I,1-Math.exp(-dt*(HQ.mxC>0?6.5:11))); }
+    if(off.w<0.99999) q.premultiply(off);
+    lq.copy(q); }catch(e){}
   { const w=6.5; P.sqV=(P.sqV||0)+(-w*w*P.squash-2*1.0*w*(P.sqV||0))*dt; P.squash=Math.max(-0.1,Math.min(1,P.squash+P.sqV*dt)); }
   animateRig(dt,now);
   // keep the skis on top of the snow: tilt and lean on a slope push the boots below the surface, so measure where they
@@ -7996,6 +8012,147 @@ function railGuide(dt, air) {
     P.heading += wrap(r.heading - P.heading) * Math.min(1, dt * 7);
   }
 }
+
+/* ===== Motion layer (Dec 8): UI animations on everything =====
+   - panels/screens/sheets/modals animate OUT as well as in (the `hidden` setter is wrapped: the element
+     plays a short exit, then the real attribute is set; reading .hidden returns the new value at once)
+   - anything clickable (cursor:pointer) lifts on hover, squashes on press and springs back on release
+   - tabs / chips / options pop when they become selected
+   - new rows in any list (friends, leaderboards, chat, lobby players, shop) fade up, staggered
+   - numbers outside the live HUD bump when they change
+   - text inputs glow on focus
+   Uses Web Animations on the individual `scale` / `translate` properties so it never fights the game's
+   own transforms or CSS animations. Off with prefers-reduced-motion, or window.__noMotion = true. */
+(function motionLayer() {
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const off = () => window.__noMotion === true;
+  const SPRING = 'cubic-bezier(.2,.9,.3,1.25)', OUT = 'cubic-bezier(.4,0,.7,.2)';
+
+  /* ---------- CSS ---------- */
+  const css = `
+@keyframes mxOut{from{opacity:1}to{opacity:0;translate:0 10px;scale:.985}}
+@keyframes mxOutR{from{opacity:1}to{opacity:0;translate:40px 0}}
+@keyframes mxOutFade{from{opacity:1}to{opacity:0}}
+@keyframes mxIn{from{opacity:0;translate:0 12px;scale:.985}to{opacity:1;translate:0 0;scale:1}}
+@keyframes mxFadeIn{from{opacity:0}to{opacity:1}}
+@keyframes mxRow{from{opacity:0;translate:0 10px}to{opacity:1;translate:0 0}}
+@keyframes mxSel{0%{scale:1}40%{scale:1.07}100%{scale:1}}
+@keyframes mxNum{0%{scale:1}35%{scale:1.18}100%{scale:1}}
+.mxOut{pointer-events:none!important}
+.mxOut.mxOut{animation:mxOut .2s ${OUT} forwards!important}
+.mxOut.mxOut.sheet{animation-name:mxOutR!important}
+.mxOut.mxOut:is(.screen,#hud,#touch,#fade){animation-name:mxOutFade!important;animation-duration:.24s!important}
+.mxIn.mxIn{animation:mxIn .28s ${SPRING} backwards}
+.mxIn.mxIn:is(.screen,#hud,#touch){animation:mxFadeIn .26s ease backwards}
+.screen.uiIn:not(#title):not(#pause):not(#shop){animation:mxFadeIn .26s ease backwards}
+.screen.uiIn:not(#title):not(#pause):not(#shop) > *{animation:mxIn .34s ${SPRING} backwards .05s}
+#results.uiIn .res > *, #results.uiIn .lb > *, #career.uiIn .carTrack > *{animation:mxRow .32s ease backwards;animation-delay:calc(min(var(--mxi,0),14) * 35ms + 120ms)}
+.mxRow{animation:mxRow .3s ease backwards;animation-delay:calc(min(var(--mxi,0),12) * 30ms)}
+.mxSel{animation:mxSel .3s ${SPRING}}
+.mxNum{animation:mxNum .38s ${SPRING};display:inline-block}
+:is(input[type=text],input[type=password],input[type=email],input:not([type]),textarea,select){transition:box-shadow .2s ease,border-color .2s ease,background-color .2s ease}
+:is(input[type=text],input[type=password],input[type=email],input:not([type]),textarea):focus{box-shadow:0 0 0 2px rgba(255,255,255,.35),0 0 18px rgba(255,255,255,.12)}
+#opLoad{transition:opacity .45s ease}
+`;
+  const addCss = () => { if (document.getElementById('mxCss')) return; const st = document.createElement('style'); st.id = 'mxCss'; st.textContent = css; document.head.appendChild(st); };
+
+  /* ---------- exit animations: wrap the `hidden` property ---------- */
+  const PANEL = '.screen,.sheet,#shopModal,.shopModal,#raceInvite,#photoBar,#tut,#gameChat,#lobbyChat,#comboBox,#modeHud,#netList,#hypo,#coinGain,.newbest,.rzModal,#rzTut,#rzSel,#mbLoad,#payNote,#hud,#touch,.frPanel,.frPop,.menu,.lkPanel,.modal,[role=dialog]';
+  const D = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'hidden');
+  if (D && D.get && D.set && !HTMLElement.prototype.__mxHid) {
+    const visible = (el) => el.isConnected && el.getClientRects().length > 0;
+    Object.defineProperty(HTMLElement.prototype, 'hidden', { configurable: true, enumerable: true,
+      get() { return this.__mxOut ? true : D.get.call(this); },
+      set(v) {
+        v = !!v;
+        if (this.__mxOut) {                                   // already leaving
+          if (v) return;
+          clearTimeout(this.__mxT); this.__mxOut = false; this.classList.remove('mxOut');
+          D.set.call(this, false);
+          if (performance.now() - this.__mxS > 60) { this.classList.remove('mxIn'); void this.offsetWidth; this.classList.add('mxIn'); }   // a same-frame hide/show toggle just stays put
+          return;
+        }
+        if (v && !off() && !D.get.call(this) && this.matches && this.matches(PANEL) && visible(this) && document.visibilityState === 'visible') {
+          this.__mxOut = true; this.__mxS = performance.now(); this.classList.remove('uiIn', 'mxIn'); this.classList.add('mxOut');
+          const ms = this.matches('.screen,#hud,#touch') ? 240 : 200;
+          this.__mxT = setTimeout(() => { this.__mxOut = false; this.classList.remove('mxOut'); D.set.call(this, true); }, ms);
+          return;
+        }
+        const was = D.get.call(this); D.set.call(this, v);
+        if (!v && was && !off() && this.matches && this.matches(PANEL) && !this.matches('.screen,.sheet,#shopModal,#raceInvite,#photoBar,#tut')) {   // the game's own observer animates those; everything else gets a generic entrance
+          this.classList.remove('mxIn'); void this.offsetWidth; this.classList.add('mxIn'); clearTimeout(this.__mxIT); this.__mxIT = setTimeout(() => this.classList.remove('mxIn'), 700);
+        }
+      } });
+    HTMLElement.prototype.__mxHid = true;
+  }
+
+  /* ---------- hover / press on anything clickable ---------- */
+  const isBig = (el) => { const r = el.getBoundingClientRect(); return r.width > innerWidth * 0.6 || r.height > innerHeight * 0.45 || r.width * r.height < 30; };
+  const clickable = (t) => {
+    for (let el = t, k = 0; el && el !== document.body && k < 5; el = el.parentElement, k++) {
+      if (el.nodeType !== 1 || el.tagName === 'CANVAS' || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return null;
+      if (el.matches('button,a[href],[role=button],select,label[for],.go,.ghost,.tk,.mi,.set,.icon-btn,.tbtn,.back,.stile,.rzChip,.lkCard') || getComputedStyle(el).cursor === 'pointer')
+        return isBig(el) || el.disabled || el.getAttribute('aria-disabled') === 'true' ? null : el;
+    }
+    return null;
+  };
+  let hovEl = null, pressEl = null, pressA = null;
+  const lift = (el, on) => { if (!el.animate) return; el.__mxH && el.__mxH.cancel();
+    el.__mxH = el.animate([{ translate: on ? '0 0' : '0 -2px', filter: on ? 'brightness(1)' : 'brightness(1.1)' }, { translate: on ? '0 -2px' : '0 0', filter: on ? 'brightness(1.1)' : 'brightness(1)' }],
+      { duration: on ? 140 : 180, easing: 'ease-out', fill: on ? 'forwards' : 'none' }); };
+  document.addEventListener('pointerover', (e) => { if (off() || e.pointerType === 'touch') return; const el = clickable(e.target); if (el === hovEl) return;
+    if (hovEl) lift(hovEl, false); hovEl = el; if (el) lift(el, true); }, true);
+  document.addEventListener('pointerout', (e) => { if (!hovEl || (e.relatedTarget && hovEl.contains(e.relatedTarget))) return; lift(hovEl, false); hovEl = null; }, true);
+  document.addEventListener('pointerdown', (e) => { if (off() || e.button > 0) return; const el = clickable(e.target); if (!el || !el.animate) return;
+    pressEl = el; pressA && pressA.cancel(); pressA = el.animate([{ scale: '1' }, { scale: '0.94' }], { duration: 90, easing: 'ease-out', fill: 'forwards' }); }, true);
+  const release = () => { if (!pressEl) return; const el = pressEl; pressEl = null; pressA && pressA.cancel(); pressA = null;
+    el.animate([{ scale: '0.94' }, { scale: '1.04', offset: 0.5 }, { scale: '1' }], { duration: 280, easing: 'ease-out' }); };
+  document.addEventListener('pointerup', release, true); document.addEventListener('pointercancel', release, true);
+  document.addEventListener('keydown', (e) => { if (off() || (e.key !== 'Enter' && e.key !== ' ')) return; const el = document.activeElement; if (el && el !== document.body && el.animate && clickable(el) === el)
+    el.animate([{ scale: '1' }, { scale: '0.95', offset: 0.35 }, { scale: '1' }], { duration: 240, easing: 'ease-out' }); }, true);
+
+  /* ---------- watch the DOM: selection pops, new list rows, number bumps ---------- */
+  const SELC = ['on', 'sel', 'selected', 'active', 'picked', 'cur', 'equipped', 'eq', 'chosen', 'checked'];
+  const LIVE = '#hud,#touch,#opLoad,canvas';   // per-frame HUD text: never animate it
+  const keyOf = (n) => (n.dataset && (n.dataset.id || n.dataset.k)) || n.id || (n.textContent || '').replace(/[\d:.,%+\-]+/g, '#').trim().slice(0, 80) || n.className;
+  const rowTimes = new WeakMap();
+  function rows(parent, added) {
+    if (!parent || parent.nodeType !== 1 || parent.closest(LIVE) && !parent.closest('#gameChat,#netList,.chatlog')) return;
+    const kids = parent.children; if (kids.length < 2 && added.length < 2 && !parent.matches('.chatlog,.mlist,.lb,.topList,.lbpList,.frList')) return;
+    const prev = parent.__mxKeys || new Set(), now = new Set(); for (const k of kids) now.add(keyOf(k)); parent.__mxKeys = now;
+    const t = performance.now(), last = rowTimes.get(parent) || 0; rowTimes.set(parent, t);
+    let i = 0; for (const n of added) { if (n.nodeType !== 1 || !n.isConnected || prev.has(keyOf(n))) continue;
+      if (t - last < 250 && i > 3) break;
+      if (n.getAnimations && n.getAnimations().length) continue;
+      n.style.setProperty('--mxi', i++); n.classList.remove('mxRow'); void n.offsetWidth; n.classList.add('mxRow');
+      setTimeout(() => n.classList.remove('mxRow'), 900); }
+  }
+  const numT = new WeakMap();
+  const mo = new MutationObserver((ms) => {
+    if (off()) return;
+    const byParent = new Map();
+    for (const m of ms) {
+      if (m.type === 'attributes') { const el = m.target, o = (m.oldValue || '').split(/\s+/);
+        if (SELC.some((c) => el.classList.contains(c) && !o.includes(c)) && !el.closest(LIVE) && el.getClientRects().length && clickable(el) === el) {
+          el.classList.remove('mxSel'); void el.offsetWidth; el.classList.add('mxSel'); setTimeout(() => el.classList.remove('mxSel'), 400); }
+        continue; }
+      if (m.type === 'childList') {
+        if (m.addedNodes.length) { const a = byParent.get(m.target) || []; for (const n of m.addedNodes) a.push(n); byParent.set(m.target, a); }
+        const el = m.target;   // a number that changed in place (outside the live HUD)
+        if (el.nodeType === 1 && el.children.length === 0 && /^\s*[\d,.:+\-%]+\s*$/.test(el.textContent || '') && !el.closest(LIVE) && el.getClientRects().length) {
+          const t = performance.now(); if (t - (numT.get(el) || 0) > 350) { numT.set(el, t); el.classList.remove('mxNum'); void el.offsetWidth; el.classList.add('mxNum'); setTimeout(() => el.classList.remove('mxNum'), 420); } }
+      }
+    }
+    for (const [p, a] of byParent) rows(p, a);
+  });
+  function start() {
+    addCss();
+    mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+    // stagger index for results / career rows
+    setInterval(() => { if (off()) return; document.querySelectorAll('#results .res,#results .lb,#career .carTrack').forEach((p) => { let i = 0; for (const k of p.children) k.style.setProperty('--mxi', i++); }); }, 1000);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
 
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
