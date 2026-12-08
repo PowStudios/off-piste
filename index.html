@@ -8657,6 +8657,190 @@ function santaTabs(box) {
 (function santaWarm() { let n = 0; const t = setInterval(() => { if (++n > 120) { clearInterval(t); return; }
   try { if (typeof state !== 'undefined' && state === 'title' && typeof HK !== 'undefined' && HK.ready && typeof PV !== 'undefined') { santaShot(); if (PV.pose) clearInterval(t); } } catch (e) {} }, 2500); })();
 
+/* ===== Dec 8b (user): the Santa suit gets a black belt with a gold buckle and white fur trim (jacket hem, sleeve cuffs, pant cuffs),
+   and Santa skis (candy-cane stripes, gold wordmark). The trim is fitted to the rider's actual coat and pants: we read the posed
+   garment vertices around each bone and wrap the belt/fur around that outline, then parent it to the bone so it moves with you. */
+const SDT = { mats: null, riders: new Map() };
+function sdMats() {
+  if (SDT.mats) return SDT.mats;
+  return (SDT.mats = { fur: new THREE.MeshStandardMaterial({ color: 0xfbf8f2, roughness: 1 }), belt: new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.42, metalness: 0.15 }),
+    gold: new THREE.MeshStandardMaterial({ color: 0xe6b94a, metalness: 0.95, roughness: 0.22 }) });
+}
+const SD_ARM = /^(clavicle|upperarm|lowerarm|hand|thumb|index|middle|ring|pinky)/, SD_TORSO = /^(pelvis|spine_0[123])$/, SD_LEG = /^(thigh|calf|foot|ball)/;
+// posed world positions of a rider's visible garment meshes, keeping only verts whose main bone passes `keep`
+function sdVerts(r, names, keep) {
+  const out = [], v = new THREE.Vector3();
+  for (const n of names) { const p = r.parts[n]; if (!p || !p.visible) continue;
+    p.traverse((o) => { if (!o.isMesh) return; const pa = o.geometry.attributes.position, si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight, bones = o.isSkinnedMesh ? o.skeleton.bones : null;
+      for (let i = 0; i < pa.count; i++) {
+        if (bones && si) { const ws = [sw.getX(i), sw.getY(i), sw.getZ(i), sw.getW(i)], is = [si.getX(i), si.getY(i), si.getZ(i), si.getW(i)]; let best = 0, bi = 0; for (let k = 0; k < 4; k++) if (ws[k] > best) { best = ws[k]; bi = is[k]; } const bn = bones[bi]; if (!bn || !keep(bn.name)) continue; o.boneTransform(i, v); }
+        else v.fromBufferAttribute(pa, i);
+        v.applyMatrix4(o.matrixWorld); out.push(v.x, v.y, v.z); } }); }
+  return out;
+}
+// outline of those verts around a bone's Y axis at local height t: 48 points, pushed out by `off`
+function sdRing(bone, W, t, hb, off) {
+  const inv = new THREE.Matrix4().copy(bone.matrixWorld).invert(), v = new THREE.Vector3(), N = 48, R = new Array(N).fill(0), L = []; let cx = 0, cz = 0, c = 0;
+  for (let i = 0; i < W.length; i += 3) { v.set(W[i], W[i + 1], W[i + 2]).applyMatrix4(inv); if (Math.abs(v.y - t) > hb) continue; L.push(v.x, v.z); cx += v.x; cz += v.z; c++; }
+  if (c < 10) return null; cx /= c; cz /= c;
+  for (let i = 0; i < L.length; i += 2) { const dx = L[i] - cx, dz = L[i + 1] - cz, k = ((Math.round(Math.atan2(dz, dx) / 6.2832 * N) % N) + N) % N, rr = Math.hypot(dx, dz); if (rr > R[k]) R[k] = rr; }
+  for (let p = 0; p < N; p++) for (let k = 0; k < N; k++) if (!R[k]) R[k] = Math.max(R[(k + 1) % N], R[(k + N - 1) % N]);
+  let S = R.slice(); for (let p = 0; p < 3; p++) S = S.map((x, k) => Math.max(x * 0.9, (S[(k + 1) % N] + S[(k + N - 1) % N] + x * 2) / 4));
+  return S.map((rr, k) => { const a = k / N * 6.2832; return new THREE.Vector3(cx + Math.cos(a) * (rr + off), t, cz + Math.sin(a) * (rr + off)); });
+}
+// local-height range of some verts along a bone
+function sdSpan(bone, W) { const inv = new THREE.Matrix4().copy(bone.matrixWorld).invert(), v = new THREE.Vector3(), ys = [];
+  for (let i = 0; i < W.length; i += 3) { v.set(W[i], W[i + 1], W[i + 2]).applyMatrix4(inv); ys.push(v.y); } if (ys.length < 10) return null; ys.sort((a, b) => a - b);
+  return { lo: ys[Math.floor(ys.length * 0.01)], hi: ys[Math.floor(ys.length * 0.99)] }; }
+const sdHash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
+function sdFurTube(pts, rad) {
+  const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true, 'centripetal'), 96, rad, 10, true), p = g.attributes.position, n = g.attributes.normal;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = rad * 0.45 * (sdHash(Math.round(x * 300), Math.round(y * 300), Math.round(z * 300)) - 0.3);
+    p.setXYZ(i, x + n.getX(i) * k, y + n.getY(i) * k, z + n.getZ(i) * k); }
+  g.computeVertexNormals(); const m = new THREE.Mesh(g, sdMats().fur); m.castShadow = true; return m;
+}
+function sdBand(pts, h, th) {   // a flat strap following the outline: outer face, inner face, top and bottom edges
+  const N = pts.length, pos = [], idx = [], c = new THREE.Vector3(); pts.forEach((p) => c.add(p)); c.divideScalar(N);
+  for (const p of pts) { const o = new THREE.Vector3(p.x - c.x, 0, p.z - c.z).normalize(); for (const [d, y] of [[0, h / 2], [0, -h / 2], [-th, -h / 2], [-th, h / 2]]) pos.push(p.x + o.x * d, p.y + y, p.z + o.z * d); }
+  for (let i = 0; i < N; i++) { const a = i * 4, b = ((i + 1) % N) * 4; for (let s = 0; s < 4; s++) { const s2 = (s + 1) % 4; idx.push(a + s, a + s2, b + s, b + s, a + s2, b + s2); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, sdMats().belt); m.castShadow = true; return m;
+}
+function sdBuckle(pts, bone, root) {   // gold frame on the front of the belt
+  const fw = new THREE.Vector3(0, 0, 1).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())).applyQuaternion(bone.getWorldQuaternion(new THREE.Quaternion()).invert()); fw.y = 0; fw.normalize();
+  let best = pts[0], bd = -9; const c = new THREE.Vector3(); pts.forEach((p) => c.add(p)); c.divideScalar(pts.length);
+  for (const p of pts) { const d = new THREE.Vector3(p.x - c.x, 0, p.z - c.z).normalize().dot(fw); if (d > bd) { bd = d; best = p; } }
+  const g = new THREE.Group(), M = sdMats().gold, W = 0.1, H = 0.082, T = 0.014, D = 0.014;
+  for (const [w, h, x, y] of [[W, T, 0, H / 2 - T / 2], [W, T, 0, -H / 2 + T / 2], [T, H, W / 2 - T / 2, 0], [T, H, -W / 2 + T / 2, 0]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, D), M); b.position.set(x, y, 0); b.castShadow = true; g.add(b); }
+  const pin = new THREE.Mesh(new THREE.BoxGeometry(0.012, H - T * 2, D * 0.8), M); g.add(pin);
+  g.position.set(best.x, best.y, best.z).addScaledVector(new THREE.Vector3(best.x - c.x, 0, best.z - c.z).normalize(), 0.008);
+  g.lookAt(new THREE.Vector3(best.x, best.y, best.z).add(new THREE.Vector3(best.x - c.x, 0, best.z - c.z)));   // local +z points out
+  return g;
+}
+function sdClearTrim(rd) { const L = SDT.riders.get(rd); if (!L) return; for (const o of L) { o.parent && o.parent.remove(o); o.traverse((m) => { if (m.geometry) m.geometry.dispose(); }); } SDT.riders.delete(rd); }
+function sdBuildTrim(rd) {
+  sdClearTrim(rd); const b = rd.bones, L = []; rd.root.updateMatrixWorld(true);
+  const coat = ['Puffer', 'Shell', 'Hoodie'].filter((n) => rd.parts[n] && rd.parts[n].visible).slice(0, 1), pants = ['Pants', 'PantsBaggy'].filter((n) => rd.parts[n] && rd.parts[n].visible);
+  const add = (bone, o) => { if (o) { bone.add(o); L.push(o); } };
+  try {
+    const T = sdVerts(rd, coat, (n) => SD_TORSO.test(n)), sp = sdSpan(b.hips, T);
+    if (sp) {
+      const hem = sdRing(b.hips, T, sp.lo + 0.03, 0.025, 0.012); if (hem) add(b.hips, sdFurTube(hem, 0.034));
+      const by = Math.min(sp.lo + 0.2, 0.16), belt = sdRing(b.hips, T, by, 0.03, 0.013); if (belt) { add(b.hips, sdBand(belt, 0.062, 0.016)); add(b.hips, sdBuckle(belt, b.hips, rd.root)); }
+    }
+    for (const s of ['L', 'R']) {
+      const fa = b['forearm' + s], A = sdVerts(rd, coat, (n) => /^lowerarm/.test(n) && n.endsWith(s.toLowerCase())), as = fa && sdSpan(fa, A);
+      if (as) { const cuff = sdRing(fa, A, as.hi - 0.025, 0.02, 0.008); if (cuff) add(fa, sdFurTube(cuff, 0.026)); }
+      const sh = b['shin' + s], Pv = sdVerts(rd, pants, (n) => /^calf/.test(n) && n.endsWith(s.toLowerCase())), ps = sh && sdSpan(sh, Pv);
+      if (ps) { const pc = sdRing(sh, Pv, ps.hi - 0.04, 0.025, 0.008); if (pc) add(sh, sdFurTube(pc, 0.03)); }
+    }
+  } catch (e) { console.warn('[santa trim]', e); }
+  SDT.riders.set(rd, L);
+}
+// keep trim on whoever is wearing the costume (you and other riders), rebuilt when the coat/pants change
+function sdTrimTick() {
+  if (typeof HK === 'undefined' || !HK.rider) return;
+  const want = (rd, on) => { const key = on ? ['Puffer', 'Shell', 'Hoodie', 'Pants', 'PantsBaggy'].map((n) => rd.parts[n] && rd.parts[n].visible ? 1 : 0).join('') : '';
+    if ((rd.__sdKey || '') === key) return; rd.__sdKey = key; if (on) sdBuildTrim(rd); else sdClearTrim(rd); };
+  want(HK.rider, santaWearing());
+  try { if (typeof NET !== 'undefined' && NET.peers) for (const r of NET.peers.values()) if (r.hk && r.hk.rd) want(r.hk.rd, Array.isArray(r.lkA) && r.lkA.length === 6 && r.lkA.every((c, i) => c === SANTA.look[i])); } catch (e) {}
+}
+// Santa skis: candy-cane stripes and a gold wordmark (drawn on the ski top texture)
+function sdSkiTex() {
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 1024; const g = cv.getContext('2d');
+  g.fillStyle = '#f6f3ee'; g.fillRect(0, 0, 128, 1024);
+  g.save(); g.beginPath(); g.rect(0, 0, 128, 1024); g.clip(); g.fillStyle = '#c3151d';
+  for (let y = -200; y < 1200; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(128, y - 70); g.lineTo(128, y - 40); g.lineTo(0, y + 30); g.closePath(); g.fill(); }
+  g.restore();
+  g.fillStyle = '#c3151d'; g.fillRect(28, 380, 72, 264);
+  g.save(); g.translate(64, 512); g.rotate(-Math.PI / 2); g.font = '900 italic 50px "Archivo Black", Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const gr = g.createLinearGradient(0, -30, 0, 30); gr.addColorStop(0, '#fff1c4'); gr.addColorStop(0.5, '#e6b94a'); gr.addColorStop(1, '#a8761c'); g.fillStyle = gr; g.fillText('SANTA', 0, 2); g.restore();
+  g.fillStyle = '#e6b94a'; g.fillRect(0, 0, 5, 1024); g.fillRect(123, 0, 5, 1024);
+  const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; return t;
+}
+function sdSkiHook() {
+  if (SDT.skiHooked || typeof drawSki !== 'function') return; SDT.skiHooked = true;
+  const od = drawSki; drawSki = function (kind, c1, c2) { return kind === 'Santa' ? sdSkiTex() : od(kind, c1, c2); };
+  if (typeof hkFitFromLook === 'function') { const of = hkFitFromLook; hkFitFromLook = function () { const f = of.apply(this, arguments); try { if (santaWearing()) f.ski = 'Santa'; } catch (e) {} return f; }; }
+  if (typeof hkSyncLook === 'function') { const os = hkSyncLook; hkSyncLook = function () { const k = santaWearing() ? 1 : 0; if (SDT.lastOn !== k) { SDT.lastOn = k; HK.lookKey = ''; } return os.apply(this, arguments); }; }
+}
+setInterval(() => { try { sdSkiHook(); sdTrimTick(); } catch (e) {} }, 500);
+
+/* ===== Dec 8b (user): wearing the Santa costume, a pair of reindeer pulls you. Model: "Stag" by Quaternius (CC0, poly.pizza),
+   served as reindeer.glb and only loaded once you wear the costume. They gallop ahead along your line, take off and fly when you
+   do, idle when you stop; red harness with gold bells, the left one has a glowing red nose, reins run back to your hands. */
+const RD = { g: null, loading: false, team: [], reins: [], on: false, y: null, vy: 0, t0: 0 };
+function rdLoad() {
+  if (RD.g || RD.loading || !THREE.GLTFLoader) return; RD.loading = true;
+  new THREE.GLTFLoader().load('/reindeer.glb?v=1', (g) => { RD.g = g; RD.loading = false; }, undefined, () => { RD.loading = false; RD.fail = (RD.fail || 0) + 1; });
+}
+function rdMake(nose) {
+  const s = hkClone(RD.g.scene), root = new THREE.Group(); root.add(s);
+  const bb = new THREE.Box3().setFromObject(s), H = bb.max.y - bb.min.y || 1, k = 1.75 / H; s.scale.setScalar(k); s.position.y = -bb.min.y * k;
+  const bones = {}; s.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } if (o.isBone) bones[o.name] = o; });
+  // which way does the model face? (head ahead of the body centre)
+  s.updateMatrixWorld(true); const hp = new THREE.Vector3(), cp = new THREE.Vector3(); (bones.Head || s).getWorldPosition(hp); (bones.Body || bones.Torso || s).getWorldPosition(cp);
+  const d = hp.sub(cp); d.y = 0; if (d.lengthSq() > 1e-6) s.rotation.y = Math.atan2(-d.x, -d.z) + Math.PI;   // turn it so it faces +z
+  const mixer = new THREE.AnimationMixer(s), clip = (n) => RD.g.animations.find((a) => a.name === n), act = {};
+  for (const n of ['Gallop', 'Gallop_Jump', 'Walk', 'Idle']) { const c = clip(n); if (c) { act[n] = mixer.clipAction(c); act[n].play(); act[n].setEffectiveWeight(n === 'Idle' ? 1 : 0); } }
+  // harness: a red collar with gold bells round the neck, and a red nose for the lead
+  const neck = bones.Neck2 || bones.Neck1 || bones.Torso3; let collar = null;
+  if (neck) { const ws = new THREE.Vector3(); neck.getWorldScale(ws); const u = 1 / (ws.x || 1);
+    collar = new THREE.Group(); neck.add(collar);
+    const red = new THREE.MeshStandardMaterial({ color: 0xb3141c, roughness: 0.6 }), gold = new THREE.MeshStandardMaterial({ color: 0xe6b94a, metalness: 0.95, roughness: 0.25 });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2 * u, 0.035 * u, 8, 24), red); ring.rotation.x = Math.PI / 2; collar.add(ring);
+    for (let i = 0; i < 7; i++) { const a = -1.2 + i * 0.4, b = new THREE.Mesh(new THREE.SphereGeometry(0.045 * u, 10, 8), gold); b.position.set(Math.cos(a) * 0.22 * u, -0.03 * u, Math.sin(a) * 0.22 * u); collar.add(b); }
+  }
+  if (nose && bones.Head) { const he = bones.Head_end || bones.Head, tip = new THREE.Vector3(); he.getWorldPosition(tip); const hw = new THREE.Vector3(); bones.Head.getWorldPosition(hw);
+    // the nose sits forward of the head, past the end bone along the head's direction
+    const dir = tip.clone().sub(hw); const L = dir.length(); const fwd = new THREE.Vector3(); s.getWorldDirection(fwd);
+    const n = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 10), new THREE.MeshStandardMaterial({ color: 0xff2a2a, emissive: 0xff1010, emissiveIntensity: 1.6, roughness: 0.3 }));
+    const glow = new THREE.PointLight(0xff3030, 0.9, 4, 2);
+    root.add(n); n.add(glow); root.userData.nose = n; root.userData.noseHead = bones.Head; root.userData.noseL = L; }
+  root.userData = Object.assign(root.userData, { mixer, act, bones, neck, w: { Gallop: 0, Gallop_Jump: 0, Walk: 0, Idle: 1 } });
+  return root;
+}
+function rdRein() {   // a flat leather strap we re-shape every frame
+  const N = 14, g = new THREE.BufferGeometry(), pos = new Float32Array(N * 2 * 3), idx = [];
+  for (let i = 0; i < N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x5a1a12, roughness: 0.7, side: THREE.DoubleSide })); m.frustumCulled = false; m.userData.N = N; return m;
+}
+function rdShapeRein(m, a, b, sag) {
+  const N = m.userData.N, p = m.geometry.attributes.position, d = b.clone().sub(a), side = new THREE.Vector3(-d.z, 0, d.x).normalize().multiplyScalar(0.016), v = new THREE.Vector3();
+  for (let i = 0; i < N; i++) { const t = i / (N - 1); v.copy(a).lerp(b, t); v.y -= Math.sin(t * Math.PI) * sag; p.setXYZ(i * 2, v.x + side.x, v.y, v.z + side.z); p.setXYZ(i * 2 + 1, v.x - side.x, v.y, v.z - side.z); }
+  p.needsUpdate = true; m.geometry.computeVertexNormals(); m.geometry.computeBoundingSphere();
+}
+function rdTeardown() { for (const r of RD.team) { r.parent && r.parent.remove(r); r.userData.mixer.stopAllAction(); } for (const m of RD.reins) { m.parent && m.parent.remove(m); m.geometry.dispose(); } RD.team = []; RD.reins = []; RD.y = null; }
+function rdTick(dt, now) {
+  const want = santaWearing() && typeof state !== 'undefined' && (state === 'play' || state === 'paused') && !window.__noReindeer && typeof P !== 'undefined' && !(CAM && CAM.fp);
+  if (!want) { if (RD.team.length) rdTeardown(); return; }
+  if (!RD.g) { if (!RD.fail || RD.fail < 3) rdLoad(); return; }
+  if (!RD.team.length) { for (let i = 0; i < 2; i++) { const r = rdMake(i === 0); scene.add(r); RD.team.push(r); const rn = rdRein(); scene.add(rn); RD.reins.push(rn); } }
+  const sp = Math.hypot(P.vx, P.vz), fx = sp > 0.8 ? P.vx / sp : Math.sin(P.heading || 0), fz = sp > 0.8 ? P.vz / sp : -Math.cos(P.heading || 0);
+  RD.fx = RD.fx == null ? fx : RD.fx + (fx - RD.fx) * Math.min(1, dt * 4); RD.fz = RD.fz == null ? fz : RD.fz + (fz - RD.fz) * Math.min(1, dt * 4);
+  const fl = Math.hypot(RD.fx, RD.fz) || 1, FX = RD.fx / fl, FZ = RD.fz / fl, SX = -FZ, SZ = FX, ahead = 5.2 + Math.min(2.5, sp * 0.06);
+  const ry = (typeof R !== 'undefined' && R.rider) ? R.rider.position.y : P.y, cx = P.x + FX * ahead, cz = P.z + FZ * ahead;
+  let gy = ry; try { gy = physH(cx, cz); } catch (e) {}
+  // on the snow they run on the snow; in the air (or over a drop) they fly level with you
+  const ty = P.air || P.grind ? Math.max(gy, ry + 0.25 + (P.vy || 0) * 0.12) : Math.max(gy, ry - 1.2);
+  if (RD.y == null) RD.y = ty; const w = P.air ? 8 : 10; RD.vy += (-w * w * (RD.y - ty) - 2 * w * RD.vy) * dt; RD.y += RD.vy * dt;
+  const flying = RD.y > gy + 0.35, yaw = Math.atan2(FX, FZ);
+  const hands = []; try { for (const s of ['handL', 'handR']) { const v = new THREE.Vector3(); HK.rider.bones[s].getWorldPosition(v); hands.push(v); } } catch (e) {}
+  RD.team.forEach((r, i) => {
+    const side = (i ? 1 : -1) * 0.62, x = cx + SX * side, z = cz + SZ * side, bob = flying ? Math.sin(now * 0.004 + i) * 0.08 : 0;
+    r.position.set(x, RD.y + bob, z); r.rotation.set(flying ? -0.12 : 0, yaw, 0, 'YXZ');
+    const u = r.userData, tgt = flying ? 'Gallop_Jump' : sp > 5 ? 'Gallop' : sp > 0.8 ? 'Walk' : 'Idle';
+    for (const n in u.act) { u.w[n] += ((n === tgt ? 1 : 0) - u.w[n]) * Math.min(1, dt * 6); u.act[n].setEffectiveWeight(u.w[n]); }
+    if (u.act.Gallop) u.act.Gallop.timeScale = 0.7 + Math.min(1.2, sp / 18); if (u.act.Walk) u.act.Walk.timeScale = 0.6 + sp / 4; if (u.act.Gallop_Jump) u.act.Gallop_Jump.timeScale = 0.8;
+    u.mixer.update(dt);
+    if (u.nose) { r.updateMatrixWorld(true); const hw = new THREE.Vector3(), he = (u.bones.Head_end || u.noseHead), tw = new THREE.Vector3(); u.noseHead.getWorldPosition(hw); he.getWorldPosition(tw);
+      const d = tw.clone().sub(hw).normalize(); const p = tw.clone().addScaledVector(d, 0.04); r.worldToLocal(p); u.nose.position.copy(p); u.nose.material.emissiveIntensity = 1.3 + 0.5 * Math.sin(now * 0.006); }
+    const rn = RD.reins[i]; if (rn && hands[i] && u.neck) { const a = hands[i], b = new THREE.Vector3(); u.neck.getWorldPosition(b); rdShapeRein(rn, a, b, Math.min(0.5, a.distanceTo(b) * 0.05)); rn.visible = true; }
+  });
+}
+(function rdLoop() { let lt = performance.now(); const f = (now) => { const dt = Math.min(0.05, (now - lt) / 1000); lt = now; try { rdTick(state === 'paused' ? 0 : dt, now); } catch (e) { if (!RD.err) { RD.err = 1; console.warn('[reindeer]', e); } } requestAnimationFrame(f); }; requestAnimationFrame(f); })();
+
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
   '#3b5bdb', '#2f9bd6', '#5fd3c6', '#2f7a5a', '#5d7a3e', '#a7c957', '#e9d758', '#c8a27a', '#8a5a3c', '#5b3a2e'];

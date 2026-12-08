@@ -36,3 +36,6 @@ To update the game later, open your site in Netlify, go to **Deploys**, and drag
 - The relays are free community services, so they can occasionally be slow or down.
 - About 8 players per room is comfortable.
 - Cost: hosting on Netlify or GitHub Pages is free. A custom domain such as `offpiste.com` is optional and costs roughly $10–20 a year.
+
+## Credits
+- Reindeer: "Stag" by Quaternius, public domain (CC0), via poly.pizza.
