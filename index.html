@@ -1237,7 +1237,7 @@ button:active:not(:disabled){scale:.95;transition-duration:.06s}
   <div class="set"><span>Sound</span><button class="soundBtn">On</button></div>
   <div class="set"><span>Lighting</span><button class="lightBtn">Midnight</button></div>
   <div class="set"><span>Weather</span><button class="weatherBtn">Light snow</button></div>
-  <div class="set"><span>Graphics</span><button class="gfxBtn">Auto</button></div>
+  <div class="set"><span>Graphics</span><button class="gfxBtn">Auto</button></div> <div class="set"><span>FPS counter</span><button class="fpsBtn" aria-pressed="true">On</button></div>
 </section>
 <section class="sheet" id="sheetRider" hidden aria-label="Rider">
   <header><button class="back">‹ Back</button><h2>Rider</h2></header>
@@ -9115,6 +9115,33 @@ function rdTick(dt, now) {
     if (setup()) { CL.on = true; requestAnimationFrame(frame); }
     else { const b = document.getElementById('clipBtn'); if (b) b.hidden = true; }
   }, 400);
+})();
+
+// ===== Dec 8 (user): FPS counter on screen. Counts real displayed frames (its own rAF), updates twice a second.
+// Settings > FPS counter turns it on/off (saved). Shown while riding; hidden on menus so it doesn't clutter them.
+(function () {
+  let on = true; try { on = localStorage.getItem('op-fps') !== '0'; } catch (e) {}
+  const box = document.createElement('div'); box.id = 'fpsBox'; box.setAttribute('aria-hidden', 'true');
+  box.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:40;padding:3px 7px;border-radius:3px;background:rgba(0,0,0,.45);color:#7dff8a;font:700 12px/1.2 ui-monospace,Consolas,monospace;pointer-events:none;display:none;letter-spacing:.02em';
+  document.body.appendChild(box);
+  const label = () => document.querySelectorAll('.fpsBtn').forEach((b) => { b.textContent = on ? 'On' : 'Off'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('.fpsBtn'); if (!b) return;
+    on = !on; try { localStorage.setItem('op-fps', on ? '1' : '0'); } catch (e2) {} label(); });
+  label();
+  let n = 0, t0 = performance.now(), worst = 0, last = t0;
+  function tick(now) {
+    n++; worst = Math.max(worst, now - last); last = now;
+    if (now - t0 >= 500) {
+      const fps = Math.round(n * 1000 / (now - t0));
+      let playing = false; try { playing = state === 'play'; } catch (e) {}
+      box.style.display = on && playing && !document.hidden ? 'block' : 'none';
+      box.textContent = fps + ' FPS';
+      box.style.color = fps >= 50 ? '#7dff8a' : fps >= 30 ? '#ffd21f' : '#ff5a5a';
+      n = 0; t0 = now; worst = 0;
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
 })();
 
 
