@@ -1238,7 +1238,7 @@ button:active:not(:disabled){scale:.95;transition-duration:.06s}
   <div class="set"><span>Sound</span><button class="soundBtn">On</button></div>
   <div class="set"><span>Lighting</span><button class="lightBtn">Midnight</button></div>
   <div class="set"><span>Weather</span><button class="weatherBtn">Light snow</button></div>
-  <div class="set"><span>Graphics</span><button class="gfxBtn">Auto</button></div> <div class="set"><span>FPS counter</span><button class="fpsBtn" aria-pressed="true">On</button></div>
+  <div class="set"><span>Graphics</span><button class="gfxBtn">Auto</button></div> <div class="set"><span>FPS counter</span><button class="fpsBtn" aria-pressed="true">On</button></div> <div class="set"><span>Speed test (runs next time you ride)</span><button class="benchBtn">Start</button></div>
 </section>
 <section class="sheet" id="sheetRider" hidden aria-label="Rider">
   <header><button class="back">‹ Back</button><h2>Rider</h2></header>
@@ -1942,7 +1942,7 @@ function treeViewCheck(){ if(!ART.tree || state==='title') return; camera.getWor
   const y=Math.atan2(TV.dir.x,TV.dir.z); let dy=Math.abs(y-TV.yaw); if(dy>Math.PI) dy=TAU-dy;
   if(dy>0.3 || Math.hypot(camera.position.x-TV.x,camera.position.z-TV.z)>(state==='play'?2.5:12)) packTrees(); }
 function cullTrees(){ packTrees(); }
-function treeThin(x,z,ad){ if(!ART.tree) return false; if(LEVEL==='back' && window.__backTrees!==true) return true;   /* Dec 8 experiment (user): no trees in Backcountry */ if(GFX.level!=='low' || window.__thinTrees===false) return false; let h=Math.sin(x*12.9898+z*78.233)*43758.5453; h-=Math.floor(h); return h<(ad>25?0.65:0.4); }
+function treeThin(x,z,ad){ if(!ART.tree || window.__thinTrees===false) return false; const low=GFX.level==='low', back=LEVEL==='back'; if(!low && !back) return false;   /* Dec 8 (user): fewer trees in Backcountry for everyone, fewest on low */ let h=Math.sin(x*12.9898+z*78.233)*43758.5453; h-=Math.floor(h); return h<(low?(ad>25?0.65:0.4):(ad>25?0.5:0.25)); }
 function setTree(slot,x,y,z,s){
   const ry = wrand(0,TAU);
   if(ART.tree){
@@ -9144,6 +9144,52 @@ function rdTick(dt, now) {
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
+
+  // ===== Speed test (user: Chromebook fps). Settings > Speed test arms it; on your next ride, after a few seconds,
+  // it measures fps with one suspect switched off at a time and shows the table, so we can see what's actually slow
+  // on that device. Everything is put back after each step.
+  let armed = false; try { armed = localStorage.getItem('op-bench') === '1'; } catch (e) {}
+  const bLabel = () => document.querySelectorAll('.benchBtn').forEach((b) => { b.textContent = armed ? 'Ready: go ride' : 'Start'; });
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('.benchBtn'); if (!b) return;
+    armed = !armed; try { localStorage.setItem('op-bench', armed ? '1' : '0'); } catch (e2) {} bLabel(); });
+  bLabel();
+  const panel = document.createElement('div'); panel.id = 'benchBox';
+  panel.style.cssText = 'position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:60;min-width:260px;padding:10px 14px;border-radius:4px;background:rgba(8,10,22,.9);color:#fff;font:600 13px/1.45 ui-monospace,Consolas,monospace;display:none;white-space:pre';
+  document.body.appendChild(panel);
+  panel.addEventListener('click', () => { if (!bench.run) panel.style.display = 'none'; });
+  const bench = { run: false };
+  const count = (ms) => new Promise((res) => { let n = 0, t0 = 0; const f = (t) => { if (!t0) t0 = t; n++; if (t - t0 >= ms) res(Math.round((n - 1) * 1000 / (t - t0))); else requestAnimationFrame(f); }; requestAnimationFrame(f); });
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function runBench() {
+    bench.run = true; armed = false; try { localStorage.setItem('op-bench', '0'); } catch (e) {} bLabel();
+    const rows = []; let gpu = '?';
+    try { const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) {}
+    const head = 'SPEED TEST: keep riding, don\'t pause\n' + String(gpu).slice(0, 48) + '\nGraphics ' + (GFX && GFX.level) + ', ' + renderer.domElement.width + 'x' + renderer.domElement.height + '\n';
+    const show = (extra) => { panel.style.display = 'block'; panel.textContent = head + '\n' + rows.join('\n') + (extra ? '\n' + extra : ''); };
+    const hkMasks = [];
+    const tests = [
+      ['Normal', () => {}, () => {}],
+      ['No rider', () => { try { HK.root.traverse((o) => { hkMasks.push([o, o.layers.mask]); o.layers.mask = 1 << 30; }); } catch (e) {} }, () => { for (const [o, m] of hkMasks) o.layers.mask = m; hkMasks.length = 0; }],
+      ['Half res', () => { bench.pr = renderer.getPixelRatio(); renderer.setPixelRatio(bench.pr * 0.5); }, () => { renderer.setPixelRatio(bench.pr); }],
+      ['No HUD blur', () => { bench.st = document.createElement('style'); bench.st.textContent = '*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}'; document.head.appendChild(bench.st); }, () => { bench.st.remove(); }],
+      ['Nothing drawn', () => { bench.cm = camera.layers.mask; camera.layers.mask = 1 << 29; }, () => { camera.layers.mask = bench.cm; }],
+      ['Normal again', () => {}, () => {}],
+    ];
+    try {
+      for (const [name, on, off] of tests) {
+        let playing = true; try { playing = state === 'play'; } catch (e) {}
+        if (!playing) { rows.push('(stopped: you left the run)'); break; }
+        show('testing: ' + name + '...');
+        on(); let fps = 0;
+        try { await wait(600); fps = await count(2500); } finally { off(); }
+        rows.push((name + '               ').slice(0, 15) + String(fps).padStart(4) + ' fps');
+      }
+    } catch (e) { rows.push('error: ' + e.message); }
+    bench.run = false; show('\nScreenshot this and send it. Tap to close.');
+  }
+  setInterval(() => { let playing = false; try { playing = state === 'play'; } catch (e) {}
+    if (armed && playing && !bench.run) { if (!bench.at) bench.at = performance.now(); if (performance.now() - bench.at > 4000) { bench.at = 0; runBench(); } }
+    else if (!playing) bench.at = 0; }, 500);
 })();
 
 
