@@ -4812,7 +4812,7 @@ function shopDetail(it){ SHOP.sel=it; const m=$('shopModal'), card=m.querySelect
   const r=rarity(it); card.className='smCard r-'+r; shopArt($('smArt'),it,true); $('smArt').classList.toggle('sShift',!!it.shift);
   $('smRar').textContent=r; $('smName').textContent=it.name; $('smKind').textContent=KIND_LABEL[it.kind];
   $('smDesc').textContent=it.d || (it.kind==='outfit'?'A full fit: jacket, pants, helmet, goggles and gloves. Change any part later in Fit.':'Ski topsheet colour. Shows on your skis and in your tracks.');
-  shopDetailBtns(); m.hidden=false; $('smBuy').focus(); }
+  shopDetailBtns(); m.hidden=false; $('smBuy').focus({preventScroll:true}); card.scrollTop=0; }
 function shopDetailBtns(){ const it=SHOP.sel; if(!it) return; const own=gearOk(it), worn=own&&isWorn(it), b=$('smBuy'), pr=$('smPrice');
   pr.textContent=''; if(!own){ const c=document.createElement('i'); c.className='coin'; pr.append(c,document.createTextNode(fmt(it.cost))); } else pr.textContent='Owned';
   b.classList.toggle('eq',own&&worn); b.disabled=false;
@@ -7254,7 +7254,8 @@ function pxVis() {
     '.mpThumb[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--lb,#ffd21f);transform:translateY(-4px)}' +
     '.shopModal{padding:0!important}.smCard{width:100vw!important;height:100vh;max-height:none!important;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr)!important;clip-path:none!important;box-shadow:none!important}' +
     '.smArt{height:100%!important}.smInfo{padding:56px 48px!important;justify-content:center}.smInfo h2{font-size:clamp(46px,5vw,76px)!important}.smDesc{font-size:17px}' +
-    '@media (max-width:700px){.smCard{grid-template-columns:1fr!important;grid-template-rows:55vh auto}.smInfo{padding:20px!important}}' +
+    '.smCard{grid-template-rows:100%;overflow:hidden!important}.smArt{min-height:0;overflow:hidden}.smArt canvas,.smArt img{max-width:100%;max-height:100%}.smInfo{min-height:0;overflow:auto}' +   // Dec 8 (user): the art grew taller than the screen, so the name scrolled off and only Buy showed
+    '@media (max-width:700px){.smCard{grid-template-columns:1fr!important;grid-template-rows:55vh auto!important;overflow:auto!important}.smInfo{padding:20px!important;overflow:visible}}' +
     '.pQuick{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}' +
     '.pqBtn{display:grid;gap:2px;padding:10px 12px;border:0;border-left:4px solid var(--lb,#ffd21f);background:rgba(255,255,255,.08);color:#fff;text-align:left;font:inherit;cursor:pointer}' +
     '.pqBtn:hover,.pqBtn:focus-visible{background:rgba(255,255,255,.16);outline:none}' +
@@ -7785,6 +7786,42 @@ setTimeout(function () {
       try { showTrick(to ? '180 to switch' : '180', '', false); } catch (e2) {}
     } catch (err) {}
   });
+})();
+
+// ===== Dec 8 (user): how many people are playing right now. Every open game sends a heartbeat on the public relays
+// (one id per browser, so two tabs count once) and every game counts the ids heard in the last 40 s. Hidden tabs stop sending.
+(function () {
+  const T = 'offpiste/v1/here/', seen = new Map(); let me = '';
+  try { me = LB.pid; } catch (e) {}
+  if (!/^[a-z0-9]{10}$/.test(me || '')) { me = Math.random().toString(36).slice(2, 12).padEnd(10, '0'); }
+  const el = document.createElement('div'); el.className = 'onNow'; el.hidden = true; el.innerHTML = '<i></i><b>0</b><span>playing now</span>';
+  const css = document.createElement('style');
+  css.textContent = '.onNow{position:fixed;left:18px;bottom:16px;z-index:40;display:flex;align-items:center;gap:7px;padding:7px 13px 7px 11px;background:rgba(8,12,28,.62);backdrop-filter:blur(6px);border-left:3px solid var(--lb,#ffd21f);color:#fff;pointer-events:none}' +
+    '.onNow[hidden]{display:none}.onNow i{width:8px;height:8px;border-radius:50%;background:#3ddc6a;box-shadow:0 0 0 0 rgba(61,220,106,.6);animation:onPulse 2s infinite}' +
+    '.onNow b{font:800 italic 20px/1 var(--lbFont,"Barlow Condensed",sans-serif)}.onNow span{font:700 11px/1 var(--body,system-ui,sans-serif);letter-spacing:.08em;text-transform:uppercase;color:#cfd5e6}' +
+    '@keyframes onPulse{70%{box-shadow:0 0 0 7px rgba(61,220,106,0)}100%{box-shadow:0 0 0 0 rgba(61,220,106,0)}}';
+  document.head.appendChild(css); document.body.appendChild(el);
+  const cl = () => { try { return PUB.clients || []; } catch (e) { return []; } };
+  function hook() {
+    for (const c of cl()) {
+      if (!c.__here) { c.__here = 1;
+        c.on('message', (topic, buf) => { if (!topic.startsWith(T)) return; const id = topic.slice(T.length); if (!/^[a-z0-9]{10}$/.test(id)) return;
+          if (buf && buf.length === 1 && buf[0] === 48) { seen.delete(id); return; }   // "0": that game was closed
+          seen.set(id, Date.now()); });
+        c.on('connect', () => { c.subscribe(T + '+', { qos: 0 }); beat(); }); }
+      if (c.connected && !c.__hereSub) { c.__hereSub = 1; c.subscribe(T + '+', { qos: 0 }); }
+    }
+  }
+  function beat() { if (document.hidden) return; seen.set(me, Date.now()); for (const c of cl()) if (c.connected) c.publish(T + me, '1', { qos: 0 }); }
+  function show() {
+    const now = Date.now(); for (const [k, t] of seen) if (now - t > 40000) seen.delete(k);
+    const up = cl().some((c) => c.connected); let menu = false; try { menu = state === 'title'; } catch (e) {}
+    el.hidden = !(up && menu); if (up) el.querySelector('b').textContent = Math.max(1, seen.size).toLocaleString();
+  }
+  setInterval(() => { hook(); show(); }, 1000);
+  setInterval(beat, 15000); setTimeout(beat, 2500);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) beat(); });
+  window.addEventListener('pagehide', () => { for (const c of cl()) if (c.connected) c.publish(T + me, '0', { qos: 0 }); });
 })();
 
 
