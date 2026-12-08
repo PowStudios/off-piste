@@ -7548,10 +7548,10 @@ setTimeout(function () {
   try { for (const [k, n] of GRAB_KEYS) { if (k === 'ShiftRight') continue; h += '<div><kbd>' + (nice[k] || k.replace('Key', '')) + '</kbd><span>' + n + '</span></div>'; } } catch (e) {}
   el.innerHTML = h + '</div>'; document.body.appendChild(el);
   const st = document.createElement('style');
-  st.textContent = '.tkPanel{position:fixed;right:14px;top:50%;transform:translateY(-50%);z-index:30;pointer-events:none;background:rgba(8,12,28,.5);backdrop-filter:blur(4px);padding:10px 12px 8px;color:#fff;font:600 11.5px/1.2 inherit;font-family:inherit;min-width:176px;border-left:3px solid #ffd21f}' +
-    '.tkPanel[hidden]{display:none}.tkPanel .tkH{margin:0 0 6px;font-weight:900;text-transform:uppercase;letter-spacing:.06em;font-size:12px;display:flex;justify-content:space-between;gap:10px}.tkPanel .tkH span{opacity:.55;font-weight:700;text-transform:none;letter-spacing:0;font-size:10.5px}' +
-    '.tkPanel .tkG{margin-top:9px}.tkPanel div{display:flex;align-items:center;gap:7px;margin:3px 0}.tkPanel .tkGrid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;margin:0}' +
-    '.tkPanel kbd{min-width:22px;text-align:center;padding:2px 5px;background:rgba(255,255,255,.14);border-bottom:2px solid rgba(255,255,255,.25);font:800 10.5px/1.2 inherit;font-family:inherit}.tkPanel span{opacity:.9}';
+  st.textContent = '.tkPanel{position:fixed;right:14px;top:50%;transform:translateY(-50%);z-index:30;pointer-events:none;background:rgba(8,12,28,.5);backdrop-filter:blur(4px);padding:6px 8px 5px;color:#fff;font:600 9.5px/1.15 inherit;font-family:inherit;opacity:.85;border-left:3px solid #ffd21f}' +
+    '.tkPanel[hidden]{display:none}.tkPanel .tkH{margin:0 0 4px;font-weight:900;text-transform:uppercase;letter-spacing:.06em;font-size:9.5px;display:flex;justify-content:space-between;gap:10px}.tkPanel .tkH span{opacity:.55;font-weight:700;text-transform:none;letter-spacing:0;font-size:8.5px}' +
+    '.tkPanel .tkG{margin-top:9px}.tkPanel div{display:flex;align-items:center;gap:5px;margin:2px 0}.tkPanel .tkGrid{display:grid;grid-template-columns:1fr 1fr;gap:0 8px;margin:0}' +
+    '.tkPanel kbd{min-width:15px;text-align:center;padding:1px 3px;background:rgba(255,255,255,.14);border-bottom:2px solid rgba(255,255,255,.25);font:800 8.5px/1.2 inherit;font-family:inherit}.tkPanel span{opacity:.9}';
   document.head.appendChild(st);
   let on = true; try { on = localStorage.getItem('op-tkeys') !== '0'; } catch (e) {}
   window.addEventListener('keydown', (e) => {
