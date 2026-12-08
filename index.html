@@ -465,7 +465,9 @@ body.touch .speedo b{font-size:32px}
 .charge{height:7px;transform:skewX(-24deg);background:var(--plate)}
 .charge i{background:var(--accG)}
 /* speed vignette: the edges close in a little when you're flying */
-#hud::before{content:'';position:fixed;inset:0;pointer-events:none;opacity:calc(var(--spd,0)*1.9 - .45);
+html.gfx-low #hud::before,html.noHud #hud::before{display:none}
+html.noHud #hud{display:none!important}
+#hud::before{content:'';position:fixed;inset:0;pointer-events:none;will-change:opacity;opacity:calc(var(--spd,0)*1.9 - .45);
   background:radial-gradient(ellipse 72% 66% at 50% 52%,transparent 50%,rgba(0,0,0,.62) 100%)}
 /* results */
 #results .card{animation:hzIn .4s both}
@@ -1238,7 +1240,7 @@ button:active:not(:disabled){scale:.95;transition-duration:.06s}
   <div class="set"><span>Sound</span><button class="soundBtn">On</button></div>
   <div class="set"><span>Lighting</span><button class="lightBtn">Midnight</button></div>
   <div class="set"><span>Weather</span><button class="weatherBtn">Light snow</button></div>
-  <div class="set"><span>Graphics</span><button class="gfxBtn">Auto</button></div> <div class="set"><span>FPS counter</span><button class="fpsBtn" aria-pressed="true">On</button></div> <div class="set"><span>Speed test (runs next time you ride)</span><button class="benchBtn">Start</button></div>
+  <div class="set"><span>Graphics</span><button class="gfxBtn">Auto</button></div> <div class="set"><span>HUD (score, speed, timer)</span><button class="hudBtn" aria-pressed="true">On</button></div> <div class="set"><span>FPS counter</span><button class="fpsBtn" aria-pressed="true">On</button></div> <div class="set"><span>Speed test (runs next time you ride)</span><button class="benchBtn">Start</button></div>
 </section>
 <section class="sheet" id="sheetRider" hidden aria-label="Rider">
   <header><button class="back">‹ Back</button><h2>Rider</h2></header>
@@ -1776,11 +1778,14 @@ const farBase=new Float32Array(farGeo.attributes.position.count*2); for(let i=0;
 const farT=new THREE.Mesh(farGeo,new THREE.MeshStandardMaterial({color:L(0xf4eeff),roughness:0.9,metalness:0})); farT.frustumCulled=false; farT.receiveShadow=true; scene.add(farT);
 let farKey='';
 const FAR_NB=[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1],[-0.5,0],[0.5,0],[0,0.5],[0,-0.5]];
+const FARC=new Map(); let farTag='';
 function updateFar(){ const st=FARW/FARN, ox=Math.round(P.x/st)*st, oz=Math.round(P.z/st)*st, key=ox+','+oz+'|'+LEVEL+'|'+COURSE_END;
   if(key===farKey) return; farKey=key; farT.position.set(ox,0,oz); const p=farGeo.attributes.position;
   for(let i=0;i<p.count;i++){ const x=ox+farBase[i*2], z=oz+farBase[i*2+1];
     const nx=Math.max(0,Math.abs(x-P.x)-80), nz=Math.max(0, z>P.z ? z-P.z-45 : P.z-z-255), out=Math.min(1,Math.hypot(nx,nz)/40);   // tucked under the fine grid, rising to meet the real slope past it
-    let h=baseH(x,z); if(out<1){ const hs=st*0.55; for(const [dx,dz] of FAR_NB) h=Math.min(h,baseH(x+dx*hs,z+dz*hs)); }
+    if(i===0){ let sd=0; try{ sd=WORLD_SEED; }catch(e){} const tg=LEVEL+'|'+COURSE_END+'|'+sd; if(tg!==farTag||FARC.size>60000){ FARC.clear(); farTag=tg; } }
+    const ck=Math.round(x/st)*100000+Math.round(z/st); let fc=FARC.get(ck); if(!fc){ fc=[baseH(x,z),NaN]; FARC.set(ck,fc); }
+    let h=fc[0]; if(out<1){ if(fc[1]!==fc[1]){ const hs=st*0.55; let m=h; for(const [dx,dz] of FAR_NB) m=Math.min(m,baseH(x+dx*hs,z+dz*hs)); fc[1]=m; } h=fc[1]; }
     p.setY(i, h-(1.5+6*(LEVEL==='alpine'||lvTint(LEVEL)?1:0.4))*(1-out)); }
   p.needsUpdate=true; farGeo.computeVertexNormals(); }
 /* ---------- chairlift (High Alpine): towers, sagging haul ropes, and chairs that actually run up and down the line ---------- */
@@ -2681,7 +2686,7 @@ function autoLevel(){
   return isTouch ? 'medium' : 'high';
 }
 function applyGfx(level){
-  const L2=GFX_LEVELS[level]; if(level!==GFX.level) GFX.scale=1; GFX.level=level; GFX.parts=L2.parts; GFX.flakes=L2.flakes; GFX.treeD=L2.treeD; try{ lowSnow(level==='low'); }catch(e){}
+  const L2=GFX_LEVELS[level]; if(level!==GFX.level) GFX.scale=1; GFX.level=level; GFX.parts=L2.parts; GFX.flakes=L2.flakes; GFX.treeD=L2.treeD; document.documentElement.classList.toggle('gfx-low', level==='low'); try{ lowSnow(level==='low'); }catch(e){}
   const dpr=window.devicePixelRatio||1;
   renderer.setPixelRatio(Math.max(Math.min(1,dpr)*(level==='low'?0.62:0.9), GFX.scale*(level==='low' ? Math.min(1,dpr)*L2.ratio : Math.min(dpr, isTouch?Math.min(1.5,L2.ratio):L2.ratio))));
   cullTrees();
@@ -3679,11 +3684,11 @@ function updateHud(){
   setText('score',fmt(stats.score)); setText('spd',String(Math.round(sp)));
   setText('time',modeClock());
   // speedometer: needle arc fills to 110 km/h
-  const f=Math.min(1,sp/120); if(Math.abs(f-(hudEls.lastSpd||0))>0.002){ hudEls.lastSpd=f; hudEls.spdArc.style.strokeDashoffset=String(100*(1-f)); hudEls.ndl.style.transform='rotate('+(135+270*f).toFixed(1)+'deg)'; document.body.style.setProperty('--spd',f.toFixed(3)); hudEls.speedo.classList.toggle('fast',sp>=70); }
-  if(combo.mult>0){ hudEls.comboBox.hidden=false; setText('comboTxt','×'+combo.mult+'  ·  '+fmt(combo.pts)); hudEls.comboBar.style.width=(combo.t/5*100)+'%'; }
+  const f=Math.min(1,sp/120); if(Math.abs(f-(hudEls.lastSpd||0))>0.002){ hudEls.lastSpd=f; hudEls.spdArc.style.strokeDashoffset=String(100*(1-f)); hudEls.ndl.style.transform='rotate('+(135+270*f).toFixed(1)+'deg)'; { const q=GFX.level==='low'?0:Math.round(f*25)/25; if(q!==hudEls.vq){ hudEls.vq=q; (hudEls.hudEl||(hudEls.hudEl=$('hud'))).style.setProperty('--spd',String(q)); } } hudEls.speedo.classList.toggle('fast',sp>=70); }
+  if(combo.mult>0){ hudEls.comboBox.hidden=false; setText('comboTxt','×'+combo.mult+'  ·  '+fmt(combo.pts)); { const bw=(combo.t/5*100).toFixed(0)+'%'; if(hudEls.bw!==bw){ hudEls.bw=bw; hudEls.comboBar.style.width=bw; } } }
   else hudEls.comboBox.hidden=true;
   const ch=P.charge/0.4;
-  hudEls.charge.classList.toggle('on',ch>0.02); hudEls.charge.classList.toggle('full',ch>=0.99); hudEls.chargeBar.style.width=(ch*100)+'%';
+  hudEls.charge.classList.toggle('on',ch>0.02); hudEls.charge.classList.toggle('full',ch>=0.99); { const cw=(Math.max(0,Math.min(1,ch))*100).toFixed(0)+'%'; if(hudEls.cw!==cw){ hudEls.cw=cw; hudEls.chargeBar.style.width=cw; } }
 }
 
 /* ---------- Flow ---------- */
@@ -5009,7 +5014,7 @@ const phE=new THREE.Euler(0,0,0,'YXZ'), phF=new THREE.Vector3();
 function photoEnter(){ if(state!=='paused') return; state='photo'; show(null); $('hud').hidden=true; $('touch').hidden=true; $('photoBar').hidden=false; tagLayer.hidden=true;
   setFPVis(false); camera.clearViewOffset(); camOff=-1; phE.setFromQuaternion(camera.quaternion,'YXZ'); PHO.yaw=phE.y; PHO.pitch=phE.x; PHO.fov=camera.fov; PHO.keys.clear(); PHO.hide=false; $('phRider').textContent='Hide rider';
   $('phHint').textContent=isTouch?'Drag to look · pinch to move':'Drag to look · WASD to move · Q / E down and up · scroll to zoom'; }
-function photoExit(){ if(state!=='photo') return; state='paused'; $('photoBar').hidden=true; tagLayer.hidden=false; R.rider.visible=true; show('pause'); $('resumeBtn').focus(); }
+function photoExit(){ if(state!=='photo') return; state='paused'; $('hud').hidden=false; $('touch').hidden=!isTouch; $('photoBar').hidden=true; tagLayer.hidden=false; R.rider.visible=true; show('pause'); $('resumeBtn').focus(); }
 function photoCam(dt){
   const k=PHO.keys, sp=(k.has('ShiftLeft')||k.has('ShiftRight')?16:5)*dt;
   phF.set(-Math.sin(PHO.yaw)*Math.cos(PHO.pitch),Math.sin(PHO.pitch),-Math.cos(PHO.yaw)*Math.cos(PHO.pitch));
@@ -9167,6 +9172,12 @@ function rdTick(dt, now) {
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('.fpsBtn'); if (!b) return;
     on = !on; try { localStorage.setItem('op-fps', on ? '1' : '0'); } catch (e2) {} label(); });
   label();
+  // Dec 8 (user): HUD on/off. Off hides score, speed, timer and trick popups while riding.
+  let hudOn = true; try { hudOn = localStorage.getItem('op-hud') !== '0'; } catch (e) {}
+  const hLabel = () => { document.documentElement.classList.toggle('noHud', !hudOn); document.querySelectorAll('.hudBtn').forEach((b) => { b.textContent = hudOn ? 'On' : 'Off'; b.setAttribute('aria-pressed', hudOn ? 'true' : 'false'); }); };
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('.hudBtn'); if (!b) return;
+    hudOn = !hudOn; try { localStorage.setItem('op-hud', hudOn ? '1' : '0'); } catch (e2) {} hLabel(); });
+  hLabel();
   let n = 0, t0 = performance.now(), worst = 0, last = t0;
   function tick(now) {
     n++; worst = Math.max(worst, now - last); last = now;
