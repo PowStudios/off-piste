@@ -2894,7 +2894,7 @@ const SCALE=[523.25,587.33,659.25,783.99,880,1046.5,1174.66,1318.51,1567.98,1760
 function sfxLand(mult,perfect){}   // no chime on landing a trick
 function sfxThump(v){ if(!AC) return; const t=AC.currentTime; let smp=false; try{ smp=sxLand(v); }catch(e){} if(!smp){ noiseHit(t,0.22+v*0.25,0.32+v*0.4,800); sfxCrunch(Math.min(1,0.2+v),t); }
   const o=AC.createOscillator(), g=AC.createGain(); o.frequency.setValueAtTime(110,t); o.frequency.exponentialRampToValueAtTime(42,t+0.25);
-  g.gain.setValueAtTime((0.6*v+0.2)*(smp?0.2:1),t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.32); o.connect(g); g.connect(master); o.start(t); o.stop(t+0.36); }
+  g.gain.setValueAtTime((0.6*v+0.2)*(smp?0:1),t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.32); o.connect(g); g.connect(master); o.start(t); o.stop(t+0.36); }
 function sfxTick(n){}
 function sfxPop(v){ if(!AC) return; const t=AC.currentTime; noiseHit(t,0.2,0.22+v*0.22,2600); noiseHit(t,0.12,0.25+v*0.2,500);
   const o=AC.createOscillator(), g=AC.createGain(); o.frequency.setValueAtTime(150,t); o.frequency.exponentialRampToValueAtTime(55,t+0.12); g.gain.setValueAtTime(0.22+v*0.2,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.16); o.connect(g); g.connect(master); o.start(t); o.stop(t+0.2); }   // just the snow, no beep
@@ -9687,7 +9687,7 @@ const SFXR = { ok: false, busy: false, fail: 0, b: {}, cv: null, cv2: null, gr: 
 function SXk(w) { return SFXR.ok && !window.__synthSfx ? (w === 'c' ? 0.35 : 0.3) : 1; }
 function sxLoad() {
   if (SFXR.busy || !AC || SFXR.fail > 2) return; SFXR.busy = true;
-  const L = ['carve1', 'carve2', 'grind', 'railhit', 'land2', 'land3', 'oof'];
+  const L = ['carve1', 'carve2', 'grind', 'railhit', 'oof'];   // land2/land3 samples dropped Dec 8 (synth landing)
   Promise.all(L.map(n => fetch('sfx/sfx_' + n + '.mp3?v=4').then(r => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); })
     .then(a => new Promise((res, rej) => AC.decodeAudioData(a, res, rej))).then(b => { SFXR.b[n] = b; })))
     .then(() => { sxLoops(); SFXR.ok = true; })
@@ -9727,11 +9727,25 @@ function sxOne(buf, slot, n, gain, rate) {
   const g = AC.createGain(); g.gain.value = gain; s.connect(g); g.connect(master);
   s.start(AC.currentTime, Math.floor(Math.random() * n) * slot + 0.005, slot - 0.01);
 }
-function sxLand(v) {   // v 0..1 from airtime. User: the old one "sounds more like a footstep than a landing" (the crunch layer was
-  if (!SFXR.ok || window.__synthSfx) return false;   // literally footsteps): now a heavy whump into packed snow, the board slap, and a spray hiss
-  sxOne(SFXR.b.land3, 1.0, 4, 0.45 + v * 0.75, 0.86 + Math.random() * 0.1);   // Elements-Library "Hard Impact on Snow", pitched down for weight
-  sxOne(SFXR.b.land2, 1.0, 4, 0.2 + v * 0.3, 0.95 + Math.random() * 0.1);     // skis/board slapping down
-  sxSpray(0.18 + v * 0.32, 0.35 + v * 0.35);
+// Dec 8 (user: "the landing sounds like a fart, just make ur own sound"). The fart was the falling 110->42 Hz sub-tone under
+// it plus the pitched-down impact sample. Now fully synthesised, no tones at all, only shaped noise:
+//   slap  - a few ms of bright click: the skis smacking the snow
+//   pack  - a short mid-band noise burst sweeping down: snow compacting under you (the weight, without any boom)
+//   crunch- the dense grain burst (sfxCrunch): squeaky packed snow
+//   spray - a hiss that sweeps down as the edges bite and throw snow
+function sxLand(v) {
+  if (!AC || window.__oldLand) return false;
+  const t = AC.currentTime, n = (f, q, type, a, d, g, f2, off) => {
+    const s = AC.createBufferSource(); s.buffer = noiseBuf; const b = AC.createBiquadFilter(); b.type = type; b.Q.value = q;
+    b.frequency.setValueAtTime(f, t + (off || 0)); if (f2) b.frequency.exponentialRampToValueAtTime(f2, t + (off || 0) + d);
+    const G = AC.createGain(); G.gain.setValueAtTime(0.0001, t + (off || 0)); G.gain.linearRampToValueAtTime(g, t + (off || 0) + a); G.gain.exponentialRampToValueAtTime(0.0001, t + (off || 0) + a + d);
+    s.connect(b); b.connect(G); G.connect(master); s.start(t + (off || 0), Math.random() * 1.5); s.stop(t + (off || 0) + a + d + 0.05); };
+  const r = 0.9 + Math.random() * 0.2;
+  n(4200 * r, 0.7, 'bandpass', 0.001, 0.025, 0.35 + v * 0.35);                          // slap
+  n(1500 * r, 0.8, 'bandpass', 0.004, 0.09 + v * 0.08, 0.5 + v * 0.55, 520);              // pack
+  n(2600 * r, 1.2, 'bandpass', 0.002, 0.05, 0.25 + v * 0.3, 1200, 0.02);                  // second, smaller crunch of the tails settling
+  try { sfxCrunch(Math.min(1, 0.45 + v * 0.7), t + 0.005); } catch (e) {}               // grains
+  n(7000, 0.5, 'bandpass', 0.03, 0.3 + v * 0.35, 0.1 + v * 0.18, 2600, 0.03);             // spray
   return true;
 }
 // the snow spraying out from under the skis as they bite after a landing: a short burst of the carve-edge recording
