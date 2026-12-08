@@ -1942,7 +1942,7 @@ function treeViewCheck(){ if(!ART.tree || state==='title') return; camera.getWor
   const y=Math.atan2(TV.dir.x,TV.dir.z); let dy=Math.abs(y-TV.yaw); if(dy>Math.PI) dy=TAU-dy;
   if(dy>0.3 || Math.hypot(camera.position.x-TV.x,camera.position.z-TV.z)>(state==='play'?2.5:12)) packTrees(); }
 function cullTrees(){ packTrees(); }
-function treeThin(x,z,ad){ if(GFX.level!=='low' || !ART.tree || window.__thinTrees===false) return false; let h=Math.sin(x*12.9898+z*78.233)*43758.5453; h-=Math.floor(h); return h<(ad>25?0.65:0.4); }
+function treeThin(x,z,ad){ if(!ART.tree) return false; if(LEVEL==='back' && window.__backTrees!==true) return true;   /* Dec 8 experiment (user): no trees in Backcountry */ if(GFX.level!=='low' || window.__thinTrees===false) return false; let h=Math.sin(x*12.9898+z*78.233)*43758.5453; h-=Math.floor(h); return h<(ad>25?0.65:0.4); }
 function setTree(slot,x,y,z,s){
   const ry = wrand(0,TAU);
   if(ART.tree){
@@ -5308,7 +5308,8 @@ function mbRender(rdt) {
   if (MB.has && rdt > 0) { MB.cm.decompose(MB.c, MB.q1, MB.sz3 || (MB.sz3 = new THREE.Vector3())); MB.pm.decompose(MB.T.v || (MB.T.v = new THREE.Vector3()), MB.q0, MB.sz3);
     MB.dq.copy(MB.q0).multiply(MB.qi.copy(MB.q1).invert()); rate = 2 * Math.acos(Math.min(1, Math.abs(MB.dq.w))) / rdt; }
   MB.pm.copy(MB.cm); MB.has = true;
-  const on = MB.ok && state === 'play' && P.air && !(P.crash > 0) && !reduceMotion && !(CAM.fp) && R.rider.visible && GFX.level !== 'low' && rate > 3;
+  if (state === 'play' && !P.air && rdt > 0) { MB.ft = MB.ft == null ? rdt : MB.ft * 0.96 + Math.min(0.1, rdt) * 0.04; MB.slowT = MB.ft > 1 / 56 ? (MB.slowT || 0) + rdt : 0; if (MB.slowT > 2 && window.__mbForce !== true) MB.slow = true; }
+  const on = !MB.slow && MB.ok && state === 'play' && P.air && !(P.crash > 0) && !reduceMotion && !(CAM.fp) && R.rider.visible && GFX.level !== 'low' && rate > 3;
   MB.a += ((on ? Math.min(1, (rate - 3) / 6) : 0) - MB.a) * Math.min(1, 14 * rdt);
   if (MB.a < 0.03 || !on) { renderer.render(scene, camera); return; }
   renderer.render(scene, camera);
@@ -9940,7 +9941,7 @@ function lobbyLaunch(b) {
   const g = lobbyH(0, b.z); b.y0 = g + 3.6; b.y1 = g + 1.6;
 }
 function lobbyPose(b, u, carve) {
-  if (state === 'resort' && b.r && b.r.root && !hkSeen(b.r.root)) { b.r.root.visible = false; return; }   // Dec 8 (fps): resort bots off-screen
+  if ((state === 'resort' || state === 'title') && b.r && b.r.root && !hkSeen(b.r.root)) { b.r.root.visible = false; return; }   // Dec 8 (fps): resort bots off-screen
   const sm = (a, c, x) => { const t = Math.min(1, Math.max(0, (x - a) / (c - a))); return t * t * (3 - 2 * t); };
   const tuck = sm(0.04, 0.22, u) * (1 - sm(0.82, 0.98, u)), gr = b.g ? sm(0.2, 0.36, u) * (1 - sm(0.7, 0.86, u)) : 0;
   const r = b.r, W = r.restW, p = b.p, Lf = HK_LIFT, hp = W.hips.p, sgL = Math.sign(W.handL.p.x - hp.x) || 1;
@@ -10062,7 +10063,7 @@ function lobbyFrame(dt) {
   if (Array.isArray(LOBBY.trees) && LOBBY.trees[0].parent !== LOBBY.set) LOBBY.trees = null;   // got detached somehow: grow them back
   try { lobbyTrees(); } catch (e) { console.warn('[lobby trees]', e); LOBBY.trees = null; }
   try { lobbyLift(dt); } catch (e) { console.warn('[lobby lift]', e); LOBBY.liftOff = true; }
-  if (!LOBBY.bots.length && HK.ready && HK.src) { const n = GFX.level === 'low' ? 2 : isTouch ? 4 : 6; for (let i = 0; i < n; i++) LOBBY.bots.push(lobbyBot(i)); }
+  if (!LOBBY.bots.length && HK.ready && HK.src) { const n = GFX.level === 'low' ? 0 : isTouch ? 1 : 2; /* Dec 8 (user: lobby lagging): was 2 / 4 / 6 */ for (let i = 0; i < n; i++) LOBBY.bots.push(lobbyBot(i)); }
   lobbyBots(Math.min(0.05, dt));
   lobbyMates(now0());
 }
