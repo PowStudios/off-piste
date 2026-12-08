@@ -7520,45 +7520,65 @@ function pxVis() {
   // ---------- Map picker on Drop in: full screen, real screenshots (violet-hour-web/maps/<id>.jpg) ----------
   const MAPS_DIR = /\/real\//.test(location.pathname) ? '../maps/' : 'maps/';
   function signSvg2(sign) { return typeof signSvg === 'function' ? signSvg(sign) : ''; }
-  let ov = null, mpSel = null;
+  let ov = null, mpSel = null, mpF = 'all';
+  // Dec 8 (user: the map picker "looks bad"): a grid of map cards over the blurred lobby instead of one full-screen
+  // screenshot with a thin strip. Difficulty filter chips up top, a Drop in bar along the bottom. Click a card to pick
+  // it, click it again (or double-click, or Enter) to drop in. Arrow keys move round the grid.
+  const MP_TAGS = { back: ['Powder', 'Kickers', 'Rails'], park: ['Tables', 'Jibs', 'Mega mound'], alpine: ['Open bowl', 'Wind lips', 'Chairlift'],
+    basin: ['Cliffs', 'Pillows', 'Deep pow'], spines: ['Spines', 'Flutes', 'Cornices'], creek: ['Gully', 'Pillow stacks', 'Banks'],
+    cattrack: ['Road gaps', 'Banks'], glades: ['Tight trees', 'Pillows'], mega: ['Drop-in', 'Giant kicker'], steep: ['45° face', 'Kickers'],
+    everest: ['3.2 km', 'Summit to base'], pipe: ['Halfpipe'] };
+  const MP_DIFF = { green: 'Easy', blue: 'Intermediate', black: 'Advanced', double: 'Expert' };
+  const mpIds = () => Object.keys(LEVELS).filter((id) => id !== 'resort');
   function mpShow(id) {
     if (!ov || !LEVELS[id]) return; mpSel = id; const l = LEVELS[id];
-    const hero = ov.querySelector('.mpHero'), nx = new Image(); nx.src = MAPS_DIR + id + '.jpg';
-    nx.onload = () => { if (mpSel === id) { hero.style.backgroundImage = 'url(' + nx.src + ')'; hero.classList.remove('swap'); void hero.offsetWidth; hero.classList.add('swap'); } };
     ov.querySelector('.mpName').textContent = l.name; ov.querySelector('.mpSign').innerHTML = signSvg2(l.sign);
-    ov.querySelector('.mpDesc').textContent = l.desc;
-    ov.querySelectorAll('.mpThumb').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
-    const cur = ov.querySelector('.mpThumb[aria-pressed=true]'); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    ov.querySelector('.mpDiff').textContent = MP_DIFF[l.sign] || ''; ov.querySelector('.mpDesc').textContent = l.desc || '';
+    ov.querySelectorAll('.mpCard').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
+    const cur = ov.querySelector('.mpCard[aria-pressed=true]'); if (cur && cur.scrollIntoView && !cur.hidden) cur.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
+  function mpFilter(f) { mpF = f; if (!ov) return;
+    ov.querySelectorAll('.mpChip').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.f === f)));
+    ov.querySelectorAll('.mpCard').forEach((c) => { c.hidden = f !== 'all' && LEVELS[c.dataset.id].sign !== f; }); }
   function mpGo(id) { id = id || mpSel; if (!LEVELS[id]) return; if (typeof roomBlock === 'function' && roomBlock(id)) return; closePick(); if (LEVEL !== id || USER_LEVEL !== id) setLevel(id); startRun(); }
   function picker() {
     if (ov) return ov;
     ov = mk('div', 'mapPick'); ov.hidden = true; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Choose a map');
-    ov.innerHTML = '<div class="mpHero"></div><div class="mpShade"></div>' +
-      '<div class="mpTop"><h2>Pick a map</h2><button type="button" class="mpX" aria-label="Close">✕</button></div>' +
-      '<div class="mpInfo"><div class="mpTitle"><span class="mpSign"></span><b class="mpName"></b></div><p class="mpDesc"></p>' +
-      '<button type="button" class="mpGo">Drop in<span aria-hidden="true">›</span></button></div>' +
-      '<div class="mpStrip" role="listbox" aria-label="Maps"></div>';
-    const strip = ov.querySelector('.mpStrip');
-    for (const [id, l] of Object.entries(LEVELS)) {
-      const b = mk('button', 'mpThumb'); b.type = 'button'; b.dataset.id = id; b.setAttribute('role', 'option');
-      const im = new Image(); im.loading = 'lazy'; im.alt = ''; im.src = MAPS_DIR + id + '.jpg';
-      b.append(im, mk('b', '', l.name));
+    ov.innerHTML = '<div class="mpWrap"><div class="mpTop"><h2>Pick a map</h2><div class="mpChips" role="group" aria-label="Difficulty"></div>' +
+      '<button type="button" class="mpX" aria-label="Close">✕</button></div>' +
+      '<div class="mpGrid" role="listbox" aria-label="Maps"></div></div>' +
+      '<div class="mpBar"><div class="mpInfo"><div class="mpTitle"><span class="mpSign"></span><b class="mpName"></b><span class="mpDiff"></span></div><p class="mpDesc"></p></div>' +
+      '<button type="button" class="mpGo">Drop in<span aria-hidden="true">›</span></button></div>';
+    const chips = ov.querySelector('.mpChips'), have = new Set(mpIds().map((id) => LEVELS[id].sign));
+    for (const [f, n] of [['all', 'All'], ['green', 'Easy'], ['blue', 'Intermediate'], ['black', 'Advanced'], ['double', 'Expert']]) {
+      if (f !== 'all' && !have.has(f)) continue;
+      const c = mk('button', 'mpChip'); c.type = 'button'; c.dataset.f = f; c.innerHTML = f === 'all' ? '' : signSvg2(f); c.append(mk('span', '', n));
+      c.addEventListener('click', () => mpFilter(f)); chips.append(c); }
+    const grid = ov.querySelector('.mpGrid');
+    for (const id of mpIds()) { const l = LEVELS[id];
+      const b = mk('button', 'mpCard'); b.type = 'button'; b.dataset.id = id; b.setAttribute('role', 'option'); b.setAttribute('aria-label', l.name);
+      const im = new Image(); im.loading = 'lazy'; im.alt = ''; im.src = MAPS_DIR + id + '.jpg'; im.onerror = () => { im.remove(); b.classList.add('noImg'); };
+      const tg = mk('div', 'mpTags'); for (const t of MP_TAGS[id] || []) tg.append(mk('span', '', t));
+      const nm = mk('div', 'mpCName'); nm.innerHTML = signSvg2(l.sign); nm.append(mk('b', '', l.name));
+      const dif = mk('i', 'mpCDiff', MP_DIFF[l.sign] || '');
+      b.append(im, mk('div', 'mpFade'), dif, nm, tg);
       b.addEventListener('click', () => { if (mpSel === id) mpGo(id); else mpShow(id); });
       b.addEventListener('dblclick', () => mpGo(id));
-      b.addEventListener('mouseenter', () => mpShow(id)); b.addEventListener('focus', () => mpShow(id));
-      strip.append(b);
-    }
+      grid.append(b); }
     ov.querySelector('.mpX').addEventListener('click', closePick);
     ov.querySelector('.mpGo').addEventListener('click', () => mpGo());
+    ov.addEventListener('click', (e) => { if (e.target === ov) closePick(); });
     (document.getElementById('title') || document.body).append(ov);
     return ov;
   }
-  function openPick() { const o = picker(); o.hidden = false; mpShow(USER_LEVEL || LEVEL); const g = o.querySelector('.mpGo'); if (g) g.focus(); }
+  function openPick() { const o = picker(); o.hidden = false; mpFilter('all'); mpShow(LEVELS[USER_LEVEL] ? USER_LEVEL : LEVEL); const g = o.querySelector('.mpGo'); if (g) g.focus(); }
   function closePick() { if (ov) ov.hidden = true; }
   window.addEventListener('keydown', (e) => { if (!ov || ov.hidden) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closePick(); }
-    else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const ids = Object.keys(LEVELS), i = ids.indexOf(mpSel); mpShow(ids[(i + (e.key === 'ArrowRight' ? 1 : -1) + ids.length) % ids.length]); e.preventDefault(); e.stopImmediatePropagation(); }
+    else if (/^Arrow/.test(e.key)) { const cards = [...ov.querySelectorAll('.mpCard:not([hidden])')], ids = cards.map((c) => c.dataset.id); if (!ids.length) return;
+      const cols = Math.max(1, Math.round(ov.querySelector('.mpGrid').clientWidth / (cards[0].offsetWidth + 14))), i = Math.max(0, ids.indexOf(mpSel)),
+        d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowDown' ? cols : -cols;
+      mpShow(ids[Math.max(0, Math.min(ids.length - 1, i + d))]); e.preventDefault(); e.stopImmediatePropagation(); }
     else if (e.key === 'Enter' && !(document.activeElement && document.activeElement.classList.contains('mpX'))) { e.preventDefault(); e.stopImmediatePropagation(); mpGo(); } }, true);
   const sb = $q('#startBtn');
   if (sb) sb.addEventListener('click', (e) => {
@@ -7626,23 +7646,41 @@ function pxVis() {
   // ---------- styles ----------
   const st = document.createElement('style'); st.textContent =
     '#title .lbPlay .mtn.modePick{display:grid;grid-template-columns:1fr}#title .lbPlay .modePick .mtnCur{width:100%}' +
-    '.mapPick{position:fixed;inset:0;z-index:200;background:#060a1c;color:#fff;overflow:hidden}.mapPick[hidden]{display:none}' +
-    '.mpHero{position:absolute;inset:0;background:#0b1230 center/cover no-repeat}.mpHero.swap{animation:mpFade .35s ease}@keyframes mpFade{from{opacity:.35;transform:scale(1.03)}to{opacity:1;transform:none}}' +
-    '.mpShade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(4,8,26,.82) 0%,rgba(4,8,26,.35) 42%,transparent 65%),linear-gradient(0deg,rgba(4,8,26,.92) 0%,rgba(4,8,26,.4) 26%,transparent 45%),linear-gradient(180deg,rgba(4,8,26,.55),transparent 18%)}' +
-    '.mpTop{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;justify-content:space-between;padding:22px 28px}' +
-    '.mpTop h2{margin:0;font:800 italic 34px/1 var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase;letter-spacing:.02em}' +
-    '.mpX{width:48px;height:48px;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:22px;cursor:pointer}.mpX:hover{background:rgba(255,255,255,.26)}' +
-    '.mpInfo{position:absolute;left:36px;bottom:190px;width:min(560px,calc(100% - 72px));display:grid;gap:12px}' +
-    '.mpTitle{display:flex;align-items:center;gap:12px}.mpSign svg{width:30px;height:30px;display:block}' +
-    '.mpName{font:800 italic clamp(48px,7vw,96px)/.9 var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase;text-shadow:0 4px 24px rgba(0,0,0,.45)}' +
-    '.mpDesc{margin:0;font:16px/1.45 var(--body,system-ui,sans-serif);color:#e3e8f5;text-shadow:0 1px 8px rgba(0,0,0,.6);max-width:520px}' +
-    '.mpGo{justify-self:start;display:flex;align-items:center;gap:26px;height:68px;padding:0 28px;border:0;background:var(--lb,#ffd21f);color:#101322;font:800 italic 38px/1 var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase;cursor:pointer;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}.mpGo:hover{background:#ffe152}' +
-    '.mpStrip{position:absolute;left:0;right:0;bottom:0;display:flex;gap:10px;padding:16px 28px 22px;overflow-x:auto;scrollbar-width:thin}' +
-    '.mpThumb{position:relative;flex:none;width:200px;aspect-ratio:16/9;padding:0;border:0;background:#111a3d;cursor:pointer;overflow:hidden;box-shadow:inset 0 0 0 2px rgba(255,255,255,.18);transition:transform .14s,box-shadow .14s}' +
-    '.mpThumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}' +
-    '.mpThumb b{position:absolute;left:0;right:0;bottom:0;padding:16px 10px 7px;background:linear-gradient(0deg,rgba(4,8,26,.9),transparent);font:800 italic 17px/1 var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase;color:#fff;text-align:left}' +
-    '.mpThumb:hover,.mpThumb:focus-visible{transform:translateY(-4px);outline:none}' +
-    '.mpThumb[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--lb,#ffd21f);transform:translateY(-4px)}' +
+    '.mapPick{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;color:#fff;background:linear-gradient(180deg,rgba(6,10,28,.78),rgba(6,10,28,.9));backdrop-filter:blur(14px) saturate(1.1);-webkit-backdrop-filter:blur(14px) saturate(1.1);animation:mpIn .22s ease}.mapPick[hidden]{display:none}' +
+    'body:has(.mapPick:not([hidden])) .onNow{display:none}' +
+    '@keyframes mpIn{from{opacity:0}to{opacity:1}}' +
+    '.mpWrap{flex:1;min-height:0;display:flex;flex-direction:column;width:min(1280px,100%);margin:0 auto;padding:22px 28px 0}' +
+    '.mpTop{display:flex;align-items:center;gap:18px;padding-bottom:16px;flex-wrap:wrap}' +
+    '.mpTop h2{margin:0;font:800 italic 40px/1 var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase;letter-spacing:.02em}' +
+    '.mpChips{display:flex;gap:6px;flex-wrap:wrap;flex:1}' +
+    '.mpChip{display:flex;align-items:center;gap:7px;height:36px;padding:0 14px;border:0;background:rgba(255,255,255,.08);color:#d9deea;font:800 italic 17px/1 var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase;cursor:pointer;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}' +
+    '.mpChip svg{width:15px;height:15px}.mpChip:hover{background:rgba(255,255,255,.16)}.mpChip[aria-pressed=true]{background:var(--lb,#ffd21f);color:#101322}' +
+    '.mpX{width:46px;height:46px;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:20px;cursor:pointer}.mpX:hover{background:rgba(255,255,255,.24)}' +
+    '.mpGrid{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;align-content:start;grid-auto-rows:max-content;padding:4px 4px 22px;scrollbar-width:thin}' +
+    '.mpCard{position:relative;display:block;width:100%;padding:0;border:0;background:#111a3d;cursor:pointer;overflow:hidden;color:#fff;text-align:left;box-shadow:0 8px 22px rgba(0,0,0,.35);transition:transform .16s ease,box-shadow .16s ease}' +
+    '.mpCard::before{content:"";display:block;padding-top:62.5%}' +   // the card's height (aspect-ratio rows collapsed in the scrolling grid)
+    '.mpCard[hidden]{display:none}.mpCard.noImg{background:linear-gradient(160deg,#2a3a78,#0d1434)}' +
+    '.mpCard img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .5s ease,filter .2s}' +
+    '.mpCard .mpFade{position:absolute;inset:0;background:linear-gradient(0deg,rgba(4,8,26,.95) 0%,rgba(4,8,26,.55) 32%,transparent 62%)}' +
+    '.mpCard:hover,.mpCard:focus-visible{transform:translateY(-4px);box-shadow:0 14px 30px rgba(0,0,0,.5);outline:none}.mpCard:hover img{transform:scale(1.06)}' +
+    '.mpCard::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);pointer-events:none;transition:box-shadow .16s}' +
+    '.mpCard[aria-pressed=true]{transform:translateY(-4px)}.mpCard[aria-pressed=true]::after{box-shadow:inset 0 0 0 4px var(--lb,#ffd21f)}' +
+    '.mpCDiff{position:absolute;top:10px;left:10px;padding:4px 9px;background:rgba(4,8,26,.72);font:700 11px/1 var(--body,system-ui,sans-serif);letter-spacing:.1em;text-transform:uppercase;font-style:normal;color:#dfe5f2}' +
+    '.mpCard[aria-pressed=true] .mpCDiff{background:var(--lb,#ffd21f);color:#101322}' +
+    '.mpCName{position:absolute;left:14px;right:12px;bottom:36px;display:flex;align-items:center;gap:9px}.mpCName svg{width:20px;height:20px;flex:none}' +
+    '.mpCName b{font:800 italic 30px/1 var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase;text-shadow:0 2px 14px rgba(0,0,0,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.mpTags{position:absolute;left:14px;right:12px;bottom:12px;display:flex;gap:6px;flex-wrap:nowrap;overflow:hidden}' +
+    '.mpTags span{flex:none;padding:3px 8px;background:rgba(255,255,255,.14);font:600 12px/1.2 var(--body,system-ui,sans-serif);color:#e7ebf5}' +
+    '.mpBar{flex:none;display:flex;align-items:center;gap:24px;padding:16px max(28px,calc((100% - 1280px) / 2 + 28px));background:rgba(8,13,36,.94);border-top:3px solid var(--lb,#ffd21f)}' +
+    '.mpInfo{flex:1;min-width:0;display:grid;gap:4px}.mpTitle{display:flex;align-items:center;gap:10px}.mpSign svg{width:24px;height:24px;display:block}' +
+    '.mpName{font:800 italic 38px/1 var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase}' +
+    '.mpDiff{padding:3px 8px;background:rgba(255,255,255,.12);font:700 11px/1 var(--body,system-ui,sans-serif);letter-spacing:.1em;text-transform:uppercase;color:#cfd6e6}' +
+    '.mpDesc{margin:0;font:15px/1.4 var(--body,system-ui,sans-serif);color:#c9d0e0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.mpGo{flex:none;display:flex;align-items:center;gap:22px;height:64px;padding:0 30px;border:0;background:var(--lb,#ffd21f);color:#101322;font:800 italic 36px/1 var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase;cursor:pointer;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}.mpGo:hover{background:#ffe152}' +
+    '@media (max-width:700px){.mpWrap{padding:14px 12px 0}.mpTop{gap:10px;padding-bottom:10px}.mpTop h2{font-size:28px;flex:1}.mpChips{order:3;flex:1 0 100%;flex-wrap:nowrap;overflow-x:auto}.mpChip{height:32px;font-size:15px;flex:none}' +
+    '  .mpGrid{grid-template-columns:repeat(2,1fr);gap:8px}.mpCName{bottom:10px;left:9px}.mpCName b{font-size:20px}.mpCName svg{width:15px;height:15px}.mpTags{display:none}.mpCDiff{top:6px;left:6px;font-size:9px}' +
+    '  .mpBar{padding:10px 12px;gap:12px}.mpName{font-size:26px}.mpDesc,.mpDiff{display:none}.mpGo{height:52px;font-size:28px;padding:0 20px}}' +
+    '@media (max-height:500px) and (orientation:landscape){.mpWrap{padding-top:10px}.mpTop{padding-bottom:8px}.mpTop h2{font-size:26px}.mpGrid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}.mpBar{padding:8px 20px}.mpGo{height:48px;font-size:26px}.mpDesc{display:none}}' +
     '.shopModal{padding:0!important}.smCard{width:100vw!important;height:100vh;max-height:none!important;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr)!important;clip-path:none!important;box-shadow:none!important}' +
     '.smArt{height:100%!important}.smInfo{padding:56px 48px!important;justify-content:center}.smInfo h2{font-size:clamp(46px,5vw,76px)!important}.smDesc{font-size:17px}' +
     '.smCard{grid-template-rows:100%;overflow:hidden!important}.smArt{min-height:0;overflow:hidden}.smArt canvas,.smArt img{max-width:100%;max-height:100%}.smInfo{min-height:0;overflow:auto}' +   // Dec 8 (user): the art grew taller than the screen, so the name scrolled off and only Buy showed
@@ -7662,7 +7700,7 @@ function pxVis() {
     '.drRow b{font:800 italic 19px var(--lbFont,"Barlow Condensed",sans-serif)}' +
     '.drRow .got{opacity:.45}.drRow .now{background:var(--lb,#ffd21f);color:#101322}.drRow .now small{color:#3a3410}' +
     '.drClaim{width:100%;height:56px;border:0;background:var(--lb,#ffd21f);color:#101322;font:800 italic 26px var(--lbFont,"Barlow Condensed",sans-serif);text-transform:uppercase;cursor:pointer}' +
-    '@media (max-width:600px){.mpInfo{left:16px;bottom:140px}.mpThumb{width:150px}.mpGo{height:56px;font-size:30px}.pqBtn b{font-size:16px}.drRow b{font-size:15px}}';
+    '@media (max-width:600px){.pqBtn b{font-size:16px}.drRow b{font-size:15px}}';
   document.head.appendChild(st);
 })();
 
