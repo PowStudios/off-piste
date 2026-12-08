@@ -8843,6 +8843,214 @@ function rdTick(dt, now) {
 }
 (function rdLoop() { let lt = performance.now(); const f = (now) => { const dt = Math.min(0.05, (now - lt) / 1000); lt = now; try { rdTick(state === 'paused' ? 0 : dt, now); } catch (e) { if (!RD.err) { RD.err = 1; console.warn('[reindeer]', e); } } requestAnimationFrame(f); }; requestAnimationFrame(f); })();
 
+// ===== Dec 8: clip button. Always keeps the last ~10-20 s of riding; Q or the HUD button saves it as a video with the funski.uk watermark =====
+(function () {
+  const CL = window.CLIP = { on: false, recs: [], cv: null, cx: null, stream: null, mime: '', ext: 'webm', seg: 18000, last: 0, trick: null, blob: null, url: null };
+  const okRec = () => typeof MediaRecorder === 'function' && typeof HTMLCanvasElement.prototype.captureStream === 'function';
+  function pickMime() {
+    const list = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    for (const m of list) { try { if (MediaRecorder.isTypeSupported(m)) return m; } catch (e) {} }
+    return '';
+  }
+  const playing = () => typeof state !== 'undefined' && state === 'play';
+  const small = () => (typeof LOWEND !== 'undefined' && LOWEND) || (typeof isTouch !== 'undefined' && isTouch);
+
+  function setup() {
+    if (CL.cv || !okRec() || typeof renderer === 'undefined') return false;
+    CL.mime = pickMime(); CL.ext = /mp4/.test(CL.mime) ? 'mp4' : 'webm';
+    const cv = CL.cv = document.createElement('canvas'); CL.cx = cv.getContext('2d', { alpha: false });
+    sizeCv();
+    CL.fps = small() ? 24 : 30;
+    CL.stream = cv.captureStream(CL.fps);
+    return true;
+  }
+  function sizeCv() {
+    const src = renderer.domElement, a = (src.width || 16) / (src.height || 9), L = small() ? 960 : 1280;
+    let w, h; if (a >= 1) { w = L; h = Math.round(L / a); } else { h = L; w = Math.round(L * a); }
+    w -= w % 2; h -= h % 2;
+    if (CL.cv.width !== w || CL.cv.height !== h) { CL.cv.width = w; CL.cv.height = h; }
+  }
+  // game sound goes into the clip too (master is made on first input)
+  function addAudio() {
+    if (CL.aud || typeof AC === 'undefined' || !AC || typeof master === 'undefined' || !master) return;
+    try { const d = AC.createMediaStreamDestination(); master.connect(d); const t = d.stream.getAudioTracks()[0]; if (t) { CL.stream.addTrack(t); CL.aud = t; } } catch (e) {}
+  }
+  function mkRec() {
+    addAudio();
+    let mr; try { mr = new MediaRecorder(CL.stream, { mimeType: CL.mime || undefined, videoBitsPerSecond: small() ? 2500000 : 4000000, audioBitsPerSecond: 128000 }); } catch (e) { return null; }
+    const r = { mr, chunks: [], act: 0, keep: null };
+    mr.ondataavailable = (e) => { if (e.data && e.data.size) r.chunks.push(e.data); };
+    mr.onstop = () => { if (r.keep) r.keep(new Blob(r.chunks, { type: (CL.mime || 'video/webm').split(';')[0] })); r.chunks = []; };
+    try { mr.start(1000); } catch (e) { return null; }
+    return r;
+  }
+  function drop(r) { r.keep = null; try { if (r.mr.state !== 'inactive') r.mr.stop(); } catch (e) {} }
+
+  // two recorders half a segment apart, so one of them always holds 10-20 s
+  function recTick(dt) {
+    if (!CL.on) return;
+    const go = playing();
+    if (go && CL.recs.length < 2 && (CL.recs.length === 0 || CL.recs[0].act >= CL.seg / 2)) { const r = mkRec(); if (r) CL.recs.push(r); }
+    for (let i = 0; i < CL.recs.length; i++) {
+      const r = CL.recs[i], st = r.mr.state;
+      if (go) { if (st === 'paused') try { r.mr.resume(); } catch (e) {} r.act += dt; }
+      else if (st === 'recording') try { r.mr.pause(); } catch (e) {}
+    }
+    // restart the oldest only once the other one already holds half a segment, so a clip is never short
+    if (go && CL.recs.length) {
+      let a = 0; for (let i = 1; i < CL.recs.length; i++) if (CL.recs[i].act > CL.recs[a].act) a = i;
+      const A = CL.recs[a], B = CL.recs[1 - a];
+      if (A.act >= CL.seg && (!B || B.act >= CL.seg / 2)) { drop(A); const n = mkRec(); if (n) CL.recs[a] = n; else CL.recs.splice(a, 1); }
+    }
+  }
+
+  // overlays drawn into the clip: trick name popups, the spin counter, the watermark
+  function font(w, px) { return w + ' ' + px + "px 'Barlow Condensed','Arial Narrow',sans-serif"; }
+  function txt(cx, s, x, y, px, col, al) {
+    cx.globalAlpha = al; cx.font = font(800, px); cx.lineWidth = Math.max(2, px * 0.12); cx.strokeStyle = 'rgba(0,0,0,.55)'; cx.lineJoin = 'round';
+    cx.strokeText(s, x, y); cx.fillStyle = col; cx.fillText(s, x, y); cx.globalAlpha = 1;
+  }
+  function overlay(cx, W, H, now) {
+    const u = Math.min(W, H) / 720;
+    cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    const lv = typeof hudEls !== 'undefined' && hudEls.live;
+    if (lv && lv.classList.contains('on') && getComputedStyle(lv).opacity > 0.05) {
+      const d = hudEls.liveDeg.textContent, s = hudEls.liveSub.textContent;
+      if (d) txt(cx, d, W / 2, H * 0.17, 60 * u, '#ffffff', 0.95);
+      if (s) txt(cx, s, W / 2, H * 0.17 + 42 * u, 22 * u, '#ffd21f', 0.95);
+    }
+    const t = CL.trick;
+    if (t) {
+      const k = (now - t.t) / 1900;
+      if (k >= 1) CL.trick = null;
+      else {
+        const sc = k < 0.12 ? 0.7 + 0.3 * (k / 0.12) + 0.08 * Math.sin(k / 0.12 * Math.PI) : 1, al = k > 0.8 ? (1 - k) / 0.2 : 1;
+        cx.save(); cx.translate(W / 2, H * 0.3); cx.scale(sc, sc);
+        txt(cx, t.name.toUpperCase(), 0, 0, 46 * u, t.bad ? '#ff6b6b' : '#ffffff', al);
+        if (t.pts) txt(cx, t.pts, 0, 40 * u, 26 * u, '#ffd21f', al);
+        cx.restore();
+      }
+    }
+    // watermark, bottom right
+    cx.textAlign = 'right'; cx.textBaseline = 'alphabetic';
+    const x = W - 22 * u, y = H - 22 * u;
+    cx.font = font(800, 42 * u);
+    const wP = cx.measureText('PISTE').width;
+    txt(cx, 'PISTE', x, y - 26 * u, 42 * u, '#ffd21f', 0.95);
+    txt(cx, 'OFF ', x - wP, y - 26 * u, 42 * u, '#ffffff', 0.95);
+    txt(cx, 'play free · funski.uk', x, y, 21 * u, '#ffffff', 0.92);
+    cx.textAlign = 'left';
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = CL.last ? Math.min(100, now - CL.last) : 0; CL.last = now;
+    if (!CL.on) return;
+    if (playing()) {
+      if (!CL.nextDraw || now >= CL.nextDraw - 2) {
+        CL.nextDraw = (CL.nextDraw && now - CL.nextDraw < 200 ? CL.nextDraw : now) + 1000 / CL.fps;
+        try { sizeCv(); const W = CL.cv.width, H = CL.cv.height; CL.cx.drawImage(renderer.domElement, 0, 0, W, H); overlay(CL.cx, W, H, now); } catch (e) {}
+      }
+    }
+    recTick(dt);
+  }
+
+  // ---- saving + the little card ----
+  const css = `
+#clipBtn svg circle.dot{fill:#ff3b3b;stroke:none}
+#clipBtn.flash{animation:clFlash .5s ease}
+@keyframes clFlash{0%{transform:scale(1)}30%{transform:scale(1.18);background:#ffd21f}100%{transform:scale(1)}}
+.clipCard{position:fixed;left:max(14px,env(safe-area-inset-left,0px));bottom:max(14px,env(safe-area-inset-bottom,0px));z-index:60;width:min(300px,56vw);background:var(--plate,rgba(0,0,0,.7));
+  border:1px solid rgba(255,255,255,.14);padding:10px;font-family:'Barlow Condensed','Arial Narrow',sans-serif;color:#fff;transform:translateY(16px);opacity:0;visibility:hidden;pointer-events:none;transition:transform .25s cubic-bezier(.2,.9,.3,1),opacity .2s,visibility 0s .25s}
+.clipCard.on{transform:none;opacity:1;visibility:visible;pointer-events:auto;transition:transform .25s cubic-bezier(.2,.9,.3,1),opacity .2s}
+.clipCard .clT{display:flex;align-items:center;justify-content:space-between;font-weight:800;letter-spacing:.08em;font-size:14px;margin-bottom:8px}
+.clipCard .clT b{color:#ffd21f}
+.clipCard .clX{background:none;border:0;color:#fff;font-size:20px;line-height:1;padding:0 4px;cursor:pointer;opacity:.8}
+.clipCard video{display:block;width:100%;max-height:34vh;background:#000;object-fit:contain}
+.clipCard .clB{display:flex;gap:6px;margin-top:8px}
+.clipCard .clB button{flex:1;border:0;padding:9px 6px;font:800 14px 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.06em;cursor:pointer;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.clipCard .clSave{background:#ffd21f;color:#101322}
+.clipCard .clShare{background:#fff;color:#101322}
+.clipCard .clS{font-size:12px;opacity:.7;margin-top:6px;letter-spacing:.03em}`;
+  function addUi() {
+    if (document.getElementById('clipBtn')) return true;
+    const bar = document.querySelector('.icon-btns'); if (!bar) return false;
+    const st = document.createElement('style'); st.id = 'clipCss'; st.textContent = css; document.head.appendChild(st);
+    const b = document.createElement('button'); b.className = 'icon-btn'; b.id = 'clipBtn'; b.setAttribute('aria-label', 'Clip the last few seconds (Q)'); b.title = 'Clip it (Q)';
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/><circle class="dot" cx="9.5" cy="12" r="2.4"/></svg>';
+    b.addEventListener('click', (e) => { e.preventDefault(); b.blur(); saveClip(); });
+    bar.insertBefore(b, bar.firstChild);
+    const c = CL.card = document.createElement('div'); c.className = 'clipCard'; c.setAttribute('aria-live', 'polite');
+    c.innerHTML = '<div class="clT"><span><b>CLIP</b> SAVED</span><button class="clX" aria-label="Close">×</button></div><video muted loop playsinline autoplay></video>' +
+      '<div class="clB"><button class="clSave">SAVE VIDEO</button><button class="clShare" hidden>SHARE</button></div><div class="clS">Post it and tag funski.uk ✌️</div>';
+    document.body.appendChild(c);
+    c.querySelector('.clX').onclick = hideCard;
+    c.querySelector('.clSave').onclick = download;
+    c.querySelector('.clShare').onclick = share;
+    return true;
+  }
+  function fileName() { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return 'off-piste-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '.' + CL.ext; }
+  function download() {
+    if (!CL.blob) return; const a = document.createElement('a'); a.href = CL.url; a.download = CL.name; document.body.appendChild(a); a.click(); a.remove();
+    const s = CL.card.querySelector('.clS'); s.textContent = 'Saved to your downloads ✓';
+  }
+  function fileOf() { try { return new File([CL.blob], CL.name, { type: CL.blob.type }); } catch (e) { return null; } }
+  async function share() {
+    const f = fileOf(); if (!f) return;
+    try { await navigator.share({ files: [f], title: 'Off Piste', text: 'Off Piste, free ski game · https://funski.uk' }); } catch (e) {}
+  }
+  function hideCard() { CL.card.classList.remove('on'); clearTimeout(CL.hideT); const v = CL.card.querySelector('video'); try { v.pause(); } catch (e) {} }
+  function showCard(blob) {
+    if (CL.url) URL.revokeObjectURL(CL.url);
+    CL.blob = blob; CL.url = URL.createObjectURL(blob); CL.name = fileName();
+    const v = CL.card.querySelector('video'); v.src = CL.url; try { const pp = v.play(); if (pp && pp.catch) pp.catch(() => {}); } catch (e) {}
+    const f = fileOf(), sh = CL.card.querySelector('.clShare');
+    sh.hidden = !(f && navigator.canShare && navigator.canShare({ files: [f] }));
+    CL.card.querySelector('.clS').textContent = 'Post it and tag funski.uk ✌️';
+    CL.card.classList.add('on'); clearTimeout(CL.hideT); CL.hideT = setTimeout(hideCard, 25000);
+  }
+  function note(m) { if (typeof netToast === 'function') netToast(m); }
+  function saveClip() {
+    if (!CL.on) { note(okRec() ? 'Clips start once you are riding' : "Your browser can't record clips"); return; }
+    let best = null; for (const r of CL.recs) if (!best || r.act > best.act) best = r;
+    if (!best || best.act < 2500) { note('Ride for a few seconds first, then clip it'); return; }
+    const i = CL.recs.indexOf(best);
+    best.keep = (blob) => { if (blob.size > 2000) showCard(blob); else note("Couldn't save that clip"); };
+    try { best.mr.requestData(); } catch (e) {}
+    try { best.mr.stop(); } catch (e) { note("Couldn't save that clip"); }
+    const n = mkRec(); if (n) CL.recs[i] = n; else CL.recs.splice(i, 1);
+    const b = document.getElementById('clipBtn'); if (b) { b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); }
+    if (typeof sdSfx === 'function') try { sdSfx('tick'); } catch (e) {}
+    note('Clipped! ✂');
+  }
+  CL.save = saveClip;
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'KeyQ' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) return;
+    if (!playing()) return;
+    saveClip();
+  });
+
+  // wait for the game to exist, then start
+  const boot = setInterval(() => {
+    if (typeof renderer === 'undefined' || typeof state === 'undefined') return;
+    if (!addUi()) return;
+    clearInterval(boot);
+    // copy the trick popup into the clip whenever the game pops it
+    const tk = document.getElementById('trick'), tn = document.getElementById('trickName'), tp = document.getElementById('trickPts');
+    if (tk && tn) new MutationObserver(() => {
+      if (!tk.classList.contains('show')) return;
+      const name = tn.textContent.trim(); if (!name) return;
+      const now = performance.now(), pts = tp ? tp.textContent.trim() : '';
+      if (CL.trick && CL.trick.name === name && CL.trick.pts === pts && now - CL.trick.t < 120) return;
+      CL.trick = { name, pts, bad: tk.classList.contains('bad'), t: now };
+    }).observe(tk, { attributes: true, attributeFilter: ['class'] });
+    if (setup()) { CL.on = true; requestAnimationFrame(frame); }
+    else { const b = document.getElementById('clipBtn'); if (b) b.hidden = true; }
+  }, 400);
+})();
+
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
   '#3b5bdb', '#2f9bd6', '#5fd3c6', '#2f7a5a', '#5d7a3e', '#a7c957', '#e9d758', '#c8a27a', '#8a5a3c', '#5b3a2e'];
