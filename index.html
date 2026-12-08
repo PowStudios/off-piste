@@ -1942,6 +1942,8 @@ function treeViewCheck(){ if(!ART.tree || state==='title') return; camera.getWor
   const y=Math.atan2(TV.dir.x,TV.dir.z); let dy=Math.abs(y-TV.yaw); if(dy>Math.PI) dy=TAU-dy;
   if(dy>0.3 || Math.hypot(camera.position.x-TV.x,camera.position.z-TV.z)>(state==='play'?2.5:12)) packTrees(); }
 function cullTrees(){ packTrees(); }
+function lowSnow(on){ if(!window.__snowLow){ window.__snowLow=new THREE.MeshLambertMaterial({color:snowMat.color.clone(), vertexColors:true}); window.__farStd=farT.material; window.__farLow=new THREE.MeshLambertMaterial({color:farT.material.color.clone()}); }
+  const u=on && window.__cheapSnow!==false; terrain.material=u?window.__snowLow:snowMat; farT.material=u?window.__farLow:window.__farStd; }
 function treeThin(x,z,ad){ if(!ART.tree || window.__thinTrees===false) return false; const low=GFX.level==='low', back=LEVEL==='back'; if(!low && !back) return false;   /* Dec 8 (user): fewer trees in Backcountry for everyone, fewest on low */ let h=Math.sin(x*12.9898+z*78.233)*43758.5453; h-=Math.floor(h); return h<(low?(ad>25?0.65:0.4):(ad>25?0.5:0.25)); }
 function setTree(slot,x,y,z,s){
   const ry = wrand(0,TAU);
@@ -2679,7 +2681,7 @@ function autoLevel(){
   return isTouch ? 'medium' : 'high';
 }
 function applyGfx(level){
-  const L2=GFX_LEVELS[level]; if(level!==GFX.level) GFX.scale=1; GFX.level=level; GFX.parts=L2.parts; GFX.flakes=L2.flakes; GFX.treeD=L2.treeD;
+  const L2=GFX_LEVELS[level]; if(level!==GFX.level) GFX.scale=1; GFX.level=level; GFX.parts=L2.parts; GFX.flakes=L2.flakes; GFX.treeD=L2.treeD; try{ lowSnow(level==='low'); }catch(e){}
   const dpr=window.devicePixelRatio||1;
   renderer.setPixelRatio(Math.max(Math.min(1,dpr)*(level==='low'?0.62:0.9), GFX.scale*(level==='low' ? Math.min(1,dpr)*L2.ratio : Math.min(dpr, isTouch?Math.min(1.5,L2.ratio):L2.ratio))));
   cullTrees();
@@ -9169,6 +9171,7 @@ function rdTick(dt, now) {
     const hkMasks = [];
     const tests = [
       ['Normal', () => {}, () => {}],
+      ['Old snow', () => { window.__cheapSnow = false; try { lowSnow(GFX.level === 'low'); } catch (e) {} }, () => { window.__cheapSnow = true; try { lowSnow(GFX.level === 'low'); } catch (e) {} }],
       ['No rider', () => { try { HK.root.traverse((o) => { hkMasks.push([o, o.layers.mask]); o.layers.mask = 1 << 30; }); } catch (e) {} }, () => { for (const [o, m] of hkMasks) o.layers.mask = m; hkMasks.length = 0; }],
       ['Half res', () => { bench.pr = renderer.getPixelRatio(); renderer.setPixelRatio(bench.pr * 0.5); }, () => { renderer.setPixelRatio(bench.pr); }],
       ['No HUD blur', () => { bench.st = document.createElement('style'); bench.st.textContent = '*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}'; document.head.appendChild(bench.st); }, () => { bench.st.remove(); }],
