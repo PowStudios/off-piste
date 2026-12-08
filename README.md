@@ -39,3 +39,5 @@ To update the game later, open your site in Netlify, go to **Deploys**, and drag
 
 ## Credits
 - Reindeer: "Stag" by Quaternius, public domain (CC0), via poly.pizza.
+- Polar bear: "Running Brown Bear" by Google Data Arts Team, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), via poly.pizza, recoloured white.
+- Sound effects: CC0 recordings from freesound.org, listed in sfx/CREDITS.txt.

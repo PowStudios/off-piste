@@ -3158,6 +3158,7 @@ function crash(msg){
   burst(P.x,P.y,P.z,170,1.5); shake=reduceMotion?0.2:1; sfxCrash(); facePowder(1);
   if(combo.mult>0) showTrick('Combo lost', fmt(combo.pts*combo.mult)+' pts gone', true); else showTrick(msg,'',true);
   combo.mult=0; combo.pts=0; combo.t=0; combo.rails=0; trailPush(false);
+  try{ bearRoll(); }catch(e){}
 }
 function respawn(){
   if(P.lift){ lrOff(false); return; }
@@ -3468,6 +3469,7 @@ function airStep(dt){
   if(P.y<=g){ P.y=g; land(); }
 }
 function crashStep(dt){
+  try{ if(bearStep(dt)) return; }catch(e){}
   P.crash-=dt; P.crashT=(P.crashT||0)+dt; if(typeof hkYardStep==='function') hkYardStep(dt);
   P.vy-=G*dt; P.x+=P.vx*dt; P.z+=P.vz*dt; bounds(); P.y+=P.vy*dt; const gH=physH(P.x,P.z), onG=P.y<=gH+0.02;
   if(P.y<gH){ P.y=gH; const imp=-P.vy; if(imp>5){ P.vy=imp*0.16; const hf=Math.max(0.45,1-imp*0.03); P.vx*=hf; P.vz*=hf; burst(P.x,P.y,P.z,40+Math.min(80,imp*6),0.9); shake=Math.max(shake,reduceMotion?0:Math.min(0.6,imp*0.04)); P.tumV*=0.7; } else P.vy=0; }
@@ -3480,6 +3482,7 @@ function crashStep(dt){
   if(P.crash<=0) respawn();
 }
 function step(dt){
+  try{ if(specStep(dt)) return; }catch(e){}
   if(P.lift){ lrStep(dt); return; }
   pxStep(dt);
   if(P.crash<=0){ P.preSp=Math.hypot(P.vx,P.vz); P.preV=[P.vx,P.vy,P.vz]; }
@@ -3503,7 +3506,7 @@ function updateRider(dt,now){
   const lift = P.crash>0 ? 0.3 : P.grind ? 0.72+(P.grind.hop>0?0.34*Math.sin(Math.PI*(1-P.grind.hop/0.3)):0) : P.air ? 0.7 : 0.62; // skis sit on the snow (their groove trails behind them); any lower and they vanish under it
   { const wx=P.grind?8:13, wy=P.grind?14:14; P.gOxV=(P.gOxV||0)+(-wx*wx*(P.gOx||0)-2*wx*(P.gOxV||0))*dt; P.gOx=(P.gOx||0)+P.gOxV*dt; P.gOyV=(P.gOyV||0)+(-wy*wy*(P.gOy||0)-2*wy*(P.gOyV||0))*dt; P.gOy=(P.gOy||0)+P.gOyV*dt; }   // springs: the leftover offset keeps the speed you came in with, then settles (no velocity snap at contact)
   R.rider.position.set(P.x+P.gOx,P.y+lift+(P.skiFix||0)+P.gOy,P.z);
-  R.rider.visible = !(P.ghost>0 && Math.floor(now/90)%2===0);
+  R.rider.visible = !window.__specOn && !(P.ghost>0 && Math.floor(now/90)%2===0);
   const o=R.orient;
   if(P.crash>0){
     o.rotation.set(P.tumble*2.2, -P.heading+(P.tumY||0), Math.sin(P.tumble*1.7)*0.6*Math.min(1,(P.tumV||0)/2));
@@ -9712,6 +9715,222 @@ function sxRail(v) {   // skis smacking onto the rail
   sxOne(SFXR.b.railhit, 0.6, 1, 0.45 * (v == null ? 1 : v / 0.7), 0.9 + Math.random() * 0.2);
   return true;
 }
+
+// ===== Dec 8 (user: "spectate friends"). Watch a friend's run from their camera.
+// Start: Watch button next to a riding friend (lobby party box or the squad list in a run), or V in a run.
+// While watching: your rider is hidden (so friends don't see a ghost of you), the camera and the hill follow them,
+// ←/→ switch between friends, Space / Esc = "Ride from here" (drop in where they are). Free ride only, friends/party only.
+// Only touches NET/HK/state from timers, key handlers and the step() hook (they don't exist yet at load).
+const SPEC = { id: null, pend: null, pendAt: 0, lost: 0, px: 0, py: 0, pz: 0, vx: 0, vz: 0, bar: null, ui: false };
+function specOk(r) { return !!r && (partyIn() || typeof frPeerOk !== 'function' || frPeerOk(r)); }
+function specRiding(r) { return !!(r && r.st && r.sp); }
+function specList() { const a = []; try { for (const [id, r] of NET.peers) if (specRiding(r) && specOk(r)) a.push(id); } catch (e) {} return a; }
+function specStart(id) {
+  const r = NET.peers.get(id); if (!r) return;
+  if (!specOk(r)) { netToast('You can only watch friends. Add ' + nameFor(r) + ' in Friends first'); return; }
+  if (!specRiding(r)) { netToast(nameFor(r) + ' is in the lobby'); return; }
+  if (state === 'play' && RUNMODE === 'free' && (r.lv || 'back') === LEVEL) { specBegin(id); return; }
+  if (state === 'play' || state === 'paused') { if (RUNMODE !== 'free') { netToast('Watching only works in free ride'); return; } }
+  // from the lobby (or another mountain): drop in on their mountain in free ride, then start watching
+  if ((r.lv || 'back') !== LEVEL && LEVELS[r.lv]) setLevel(r.lv);
+  window.__modeOv = 'free'; try { closeSheet(true); } catch (e) {} startRun(); SPEC.pend = id; SPEC.pendAt = performance.now();
+}
+function specBegin(id) {
+  const r = NET.peers.get(id); if (!r || !r.sp) return;
+  const tz = r.sp.z;
+  // build the hill down to them in steps, like a warp (same seed and order as everyone else)
+  if (tz < P.z - 120) { let z = P.z, n = 0; while (z > tz && n++ < 5000) { z = Math.max(tz, z - 120); P.z = z; P.x = center(z); CP.z = z; CP.x = P.x; generateUntil(z - 340); recycle(); } }
+  SPEC.id = id; SPEC.lost = 0; SPEC.px = r.sp.x; SPEC.py = r.sp.y; SPEC.pz = r.sp.z; SPEC.vx = 0; SPEC.vz = -8;
+  window.__specOn = true; try { updateTerrain(true); } catch (e) {}
+  netToast('Watching ' + nameFor(r)); specBar();
+}
+function specStop(ride) {
+  if (!SPEC.id) return; const r = NET.peers.get(SPEC.id); SPEC.id = null; window.__specOn = false; specBar();
+  if (ride && r && r.sp) {
+    P.x = r.sp.x; P.z = r.sp.z + 3; P.y = physH(P.x, P.z) + 0.05; const h = clamp(Math.atan2(SPEC.vx, -SPEC.vz), -1.5, 1.5), s = Math.max(6, Math.hypot(SPEC.vx, SPEC.vz) * 0.8);
+    Object.assign(P, { vx: Math.sin(h) * s, vy: 0, vz: -Math.cos(h) * s, heading: h, turn: 0, air: false, airT: 0, crash: 0, spin: 0, flip: 0, spinRate: 0, flipRate: 0, grind: null, grab: 0, ghost: 1.6 });
+    CP.x = P.x; CP.z = P.z; try { updateTerrain(true); markPools(); } catch (e) {}
+    netToast('Riding with ' + nameFor(r));
+  } else { P.vx = 0; P.vz = -3; P.ghost = 1.6; }
+}
+function specCycle(d) { const L = specList(); if (!L.length) return; const i = L.indexOf(SPEC.id); specBegin(L[(i + d + L.length) % L.length]); }
+// called at the top of step(): while watching, you ride along with them instead of simulating yourself
+function specStep(dt) {
+  if (!SPEC.id) return false;
+  const r = NET.peers.get(SPEC.id);
+  if (state !== 'play' || RUNMODE !== 'free' || !r || !specRiding(r) || (r.lv || 'back') !== LEVEL || !r.g.visible) {
+    SPEC.lost += dt; if (SPEC.lost > 2.5 || !r) { const n = r ? nameFor(r) : 'Your friend'; specStop(true); netToast(n + ' stopped riding'); }
+    return true;
+  }
+  SPEC.lost = 0;
+  const x = r.sp.x, y = r.sp.y, z = r.sp.z, k = Math.min(1, dt * 6);
+  if (dt > 0) { const ivx = (x - SPEC.px) / dt, ivz = (z - SPEC.pz) / dt; if (Math.hypot(ivx, ivz) < 60) { SPEC.vx += (ivx - SPEC.vx) * k; SPEC.vz += (ivz - SPEC.vz) * k; } }
+  SPEC.px = x; SPEC.py = y; SPEC.pz = z;
+  const g = physH(x, z), py = Math.max(g, y - 0.62);
+  Object.assign(P, { x, z, y: py, vx: SPEC.vx, vz: SPEC.vz, vy: 0, air: py > g + 0.4, crash: 0, grind: null, ghost: 0.5, charge: 0, turn: 0, pushT: 0 });
+  if (P.air) P.airT = (P.airT || 0) + dt; else P.airT = 0;
+  return true;
+}
+function specBar() {
+  if (!SPEC.bar) {
+    const b = document.createElement('div'); b.className = 'specBar'; b.hidden = true;
+    b.innerHTML = '<button type="button" class="spPrev" aria-label="Previous friend">‹</button><div class="spMid"><small>Watching</small><b></b></div><button type="button" class="spNext" aria-label="Next friend">›</button><button type="button" class="spRide">Ride from here</button>';
+    b.querySelector('.spPrev').onclick = () => specCycle(-1); b.querySelector('.spNext').onclick = () => specCycle(1); b.querySelector('.spRide').onclick = () => specStop(true);
+    const st = document.createElement('style');
+    st.textContent = '.specBar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:8px;padding:8px 10px;background:rgba(8,8,10,.82);border:1px solid rgba(255,255,255,.18);border-radius:10px;color:#fff;font-family:inherit;font-weight:600;font-size:14px;line-height:1.2;backdrop-filter:blur(6px)}' +
+      '.specBar .spMid{display:flex;flex-direction:column;align-items:center;min-width:130px}.specBar small{font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.6}.specBar b{font-size:16px}' +
+      '.specBar button{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:7px;padding:7px 11px;font-family:inherit;font-weight:600;cursor:pointer}.specBar .spPrev,.specBar .spNext{font-size:18px;padding:4px 11px}' +
+      '.specBar .spRide{background:#fff;color:#000;border-color:#fff}.specHint{display:block;font-size:10px;opacity:.55;text-align:center;margin-top:2px}' +
+      '.lbpWatch,.sqWatch{margin-left:auto;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:3px 8px;font-family:inherit;font-weight:600;font-size:11px;line-height:1;cursor:pointer}' +
+      '.sqWatch{display:block;margin:-2px 0 6px 18px}html.specOn #hud .scoreBox,html.specOn .sqList,html.specOn #trickKeys,html.specOn .tkPanel,html.specOn #speedo{display:none!important}';
+    document.head.appendChild(st); document.body.appendChild(b); SPEC.bar = b;
+  }
+  const on = !!SPEC.id && state === 'play'; SPEC.bar.hidden = !on; document.documentElement.classList.toggle('specOn', on);
+  if (on) { const r = NET.peers.get(SPEC.id); SPEC.bar.querySelector('b').textContent = r ? nameFor(r) : ''; const n = specList().length;
+    SPEC.bar.querySelector('.spPrev').hidden = SPEC.bar.querySelector('.spNext').hidden = n < 2; }
+}
+// keys: V watch / next friend, ←/→ switch, Space or Esc = ride from here (capture phase, so Esc doesn't open the pause menu)
+window.addEventListener('keydown', (e) => {
+  try {
+    if (/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) return;
+    if (SPEC.id && state === 'play') {
+      if (e.code === 'Escape' || e.code === 'Space') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) specStop(true); return; }
+      if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) specCycle(e.code === 'ArrowLeft' ? -1 : 1); return; }
+      if (e.code === 'KeyV' && !e.repeat) { e.preventDefault(); specCycle(1); return; }
+      if (/^(Key[WASDRTQEJKLUHYNBFXZ]|Arrow|Shift|Digit)/.test(e.code)) { e.stopImmediatePropagation(); return; }   // no tricks/steering/clips while watching
+    }
+    if (e.code === 'KeyV' && !e.repeat && state === 'play' && NET.room) { const L = specList(); if (L.length) specStart(L[0]); else netToast('No friends riding right now'); }
+  } catch (err) {}
+}, true);
+// Watch buttons next to riding friends: lobby party box rows and the squad list in a run
+setTimeout(function specUiLoop() {
+  try {
+    if (SPEC.pend && state === 'play' && performance.now() - SPEC.pendAt > 600) { const id = SPEC.pend; SPEC.pend = null; specBegin(id); }
+    if (SPEC.pend && performance.now() - SPEC.pendAt > 8000) SPEC.pend = null;
+    if (SPEC.id && state !== 'play' && state !== 'paused') { SPEC.id = null; window.__specOn = false; }
+    specBar();
+    const ids = [...NET.peers.keys()];
+    const rows = document.querySelectorAll('.lbParty .lbpList .lbpRow');
+    rows.forEach((el, i) => { if (i === 0) return; const id = ids[i - 1], r = NET.peers.get(id); let b = el.querySelector('.lbpWatch'); const ok = specRiding(r) && specOk(r);
+      if (ok && !b) { b = document.createElement('button'); b.type = 'button'; b.className = 'lbpWatch'; b.textContent = 'Watch'; el.appendChild(b); el.style.display = 'flex'; el.style.alignItems = 'center'; }
+      if (b) { b.hidden = !ok; b.onclick = (ev) => { ev.stopPropagation(); specStart(id); }; } });
+    document.querySelectorAll('.sqList [data-peer]').forEach((el) => { const id = el.dataset.peer, r = NET.peers.get(id), ok = specRiding(r) && specOk(r) && (r.lv || 'back') === LEVEL && RUNMODE === 'free';
+      let b = el.nextElementSibling; if (!(b && b.classList.contains('sqWatch'))) b = null;
+      if (ok && !b) { b = document.createElement('button'); b.type = 'button'; b.className = 'sqWatch'; b.textContent = 'Watch' + (isTouch ? '' : ' · V'); el.after(b); }
+      if (b) { b.hidden = !ok; b.onclick = () => { specStart(id); b.blur(); }; } });
+  } catch (e) {}
+  setTimeout(specUiLoop, 250);
+}, 1500);
+
+// ===== Dec 8 (user): "if u bail theres a 5% chance a polar bear runs and grabs u in its mouth".
+// Model: "Running Brown Bear" by Google Data Arts Team (CC-BY 3.0, via poly.pizza, credited in README), repainted polar white
+// at load (vertex colours). Morph-target run cycle. window.__bearOdds overrides the 5% (1 = every bail, for testing).
+// Sequence: you bail -> a beat later the bear charges in from the side -> lunges, grabs you in its mouth -> turns and
+// carries you off into the trees -> normal fade + respawn. Purely local (friends don't see it).
+const BEAR = { g: null, loading: false, fail: 0, grp: null, mixer: null, act: null, on: false, ph: '', t: 0, x: 0, z: 0, h: 0, sp: 0, ex: 0, ez: 0, mouth: null, snd: null };
+const BEAR_S = 0.0105, BEAR_MOUTH = [0, 112, 100];
+function bearLoad() {
+  if (BEAR.g || BEAR.loading || BEAR.fail > 2 || !THREE.GLTFLoader) return; BEAR.loading = true;
+  new THREE.GLTFLoader().load('bear.glb?v=1', (g) => { BEAR.g = g; BEAR.loading = false; try { bearBuild(); } catch (e) { console.warn('[bear]', e); BEAR.fail = 9; } },
+    undefined, () => { BEAR.loading = false; BEAR.fail++; });
+}
+function bearBuild() {
+  const s = BEAR.g.scene, grp = new THREE.Group();
+  s.traverse((o) => {
+    if (!o.isMesh) return; o.frustumCulled = false; o.castShadow = true;
+    const c = o.geometry.getAttribute('color');
+    if (c) for (let i = 0; i < c.count; i++) {   // brown fur -> polar cream; black nose/eyes and the red mouth stay
+      const r = c.getX(i), g = c.getY(i), b = c.getZ(i);
+      if (r > 0.06 && r < 0.115 && g < 0.08) { const v = 0.9 + Math.random() * 0.06; c.setXYZ(i, 0.93 * v, 0.92 * v, 0.86 * v); }
+    }
+    if (c) c.needsUpdate = true;
+    const m = o.material; if (m) { m.vertexColors = true; if (m.color) m.color.set(0xffffff); m.roughness = 0.95; m.metalness = 0; m.needsUpdate = true; }
+  });
+  s.scale.setScalar(BEAR_S); grp.add(s); grp.visible = false; scene.add(grp); BEAR.grp = grp; BEAR.model = s;
+  BEAR.mixer = new THREE.AnimationMixer(s);
+  if (BEAR.g.animations[0]) { BEAR.act = BEAR.mixer.clipAction(BEAR.g.animations[0]); BEAR.act.play(); }
+  BEAR.mouth = new THREE.Vector3();
+}
+// roll the dice on a bail
+function bearRoll() {
+  const odds = window.__bearOdds != null ? +window.__bearOdds : 0.05;
+  if (!BEAR.grp || BEAR.on || state !== 'play' || LEVEL === 'resort' || P.lift || window.__specOn) return;
+  if (Math.random() >= odds) return;
+  BEAR.on = true; BEAR.ph = 'wait'; BEAR.t = 0; P.crash = Math.max(P.crash, 1.2);
+}
+function bearGround(x, z) { return physH(x, z); }
+function bearPlace(dt) {
+  const g = BEAR.grp, y = bearGround(BEAR.x, BEAR.z), fx = Math.sin(BEAR.h), fz = Math.cos(BEAR.h);
+  const sl = (bearGround(BEAR.x + fx * 1.2, BEAR.z + fz * 1.2) - bearGround(BEAR.x - fx * 1.2, BEAR.z - fz * 1.2)) / 2.4;
+  g.position.set(BEAR.x, y, BEAR.z); g.rotation.set(0, 0, 0); g.rotateY(BEAR.h); g.rotateX(-Math.atan(sl));
+  if (BEAR.mixer) { if (BEAR.act) BEAR.act.timeScale = BEAR.sp > 0.3 ? 0.55 + BEAR.sp / 9 : 0.12; BEAR.mixer.update(dt); }
+  g.updateMatrixWorld(true); BEAR.mouth.set(BEAR_MOUTH[0], BEAR_MOUTH[1], BEAR_MOUTH[2]); BEAR.model.localToWorld(BEAR.mouth);
+}
+function bearTurnTo(tx, tz, dt, rate) { const want = Math.atan2(tx - BEAR.x, tz - BEAR.z); let d = want - BEAR.h; d = Math.atan2(Math.sin(d), Math.cos(d)); BEAR.h += d * Math.min(1, rate * dt); }
+function bearEnd() { BEAR.on = false; BEAR.ph = ''; if (BEAR.grp) BEAR.grp.visible = false; if (BEAR.z0 != null) { try { CAM.zoom = BEAR.z0; } catch (e) {} BEAR.z0 = null; } }
+// called at the top of crashStep(); returns true while the bear is moving you (crash physics skipped)
+function bearStep(dt) {
+  if (!BEAR.on) return false;
+  if (state !== 'play' || !BEAR.grp) { bearEnd(); return false; }
+  BEAR.t += dt; P.crash = Math.max(P.crash, 1.0);
+  if (BEAR.ph === 'wait') {   // you tumble; then the bear appears off to the side, ~26 m away, and charges
+    if (BEAR.t > 0.55) {
+      camera.updateMatrixWorld(); const rx = camera.matrixWorld.elements[0], rz = camera.matrixWorld.elements[2], s = Math.random() < 0.5 ? -1 : 1;
+      const cx = camera.position.x - P.x, cz = camera.position.z - P.z, cl = Math.hypot(cx, cz) || 1;
+      BEAR.x = P.x + rx * s * 22 - (cx / cl) * 10; BEAR.z = P.z + rz * s * 22 - (cz / cl) * 10;   // to the side and a little ahead of you, so it's in view
+      BEAR.h = Math.atan2(P.x - BEAR.x, P.z - BEAR.z); BEAR.sp = 0; BEAR.grp.visible = true; BEAR.ph = 'run'; BEAR.t = 0;
+      try { if (!CAM.fp && BEAR.z0 == null) { BEAR.z0 = CAM.zoom; CAM.zoom = Math.max(CAM.zoom, 4.6); } } catch (e) {}   // pull back so you see it coming (not saved)
+      try { bearSfx(); } catch (e) {}
+      try { showTrick('Polar bear!', '', true); } catch (e) {}
+    }
+    return false;
+  }
+  if (BEAR.ph === 'run') {
+    BEAR.sp = Math.min(12.5, BEAR.sp + 22 * dt); bearTurnTo(P.x, P.z, dt, 7);
+    BEAR.x += Math.sin(BEAR.h) * BEAR.sp * dt; BEAR.z += Math.cos(BEAR.h) * BEAR.sp * dt; bearPlace(dt);
+    const d = Math.hypot(P.x - BEAR.x, P.z - BEAR.z);
+    if (d < 1.9 || BEAR.t > 5) { BEAR.ph = 'grab'; BEAR.t = 0; P.vx = P.vz = P.vy = 0; }
+    return false;
+  }
+  if (BEAR.ph === 'grab') {   // skids to a stop, bites, lifts you
+    BEAR.sp = Math.max(0, BEAR.sp - 30 * dt); BEAR.x += Math.sin(BEAR.h) * BEAR.sp * dt; BEAR.z += Math.cos(BEAR.h) * BEAR.sp * dt; bearPlace(dt);
+    const k = Math.min(1, BEAR.t / 0.35); bearHold(k, dt);
+    if (BEAR.t > 0.45) { BEAR.ph = 'carry'; BEAR.t = 0;   // run off away from the piste, into the trees
+      const away = Math.sign(BEAR.x - center(BEAR.z)) || 1; BEAR.ex = BEAR.x + away * 60; BEAR.ez = BEAR.z - 25; }
+    return true;
+  }
+  if (BEAR.ph === 'carry') {
+    bearTurnTo(BEAR.ex, BEAR.ez, dt, 3.2); BEAR.sp = Math.min(10, BEAR.sp + 14 * dt);
+    BEAR.x += Math.sin(BEAR.h) * BEAR.sp * dt; BEAR.z += Math.cos(BEAR.h) * BEAR.sp * dt; bearPlace(dt); bearHold(1, dt);
+    if (BEAR.t > 3.4) { bearEnd(); P.crash = 0.29; P.vx = P.vz = P.vy = 0; return false; }   // fade out + respawn as normal
+    return true;
+  }
+  bearEnd(); return false;
+}
+// rider dangling sideways from the bear's jaws
+function bearHold(k, dt) {
+  const tx = BEAR.mouth.x, ty = BEAR.mouth.y - 0.3, tz = BEAR.mouth.z;   // tuned so your pelvis sits in the jaws
+  P.x += (tx - P.x) * k; P.z += (tz - P.z) * k; P.y += (ty - P.y) * k;
+  P.heading = BEAR.h; P.tumY = 0.89 + Math.sin(performance.now() * 0.009) * 0.12;   // body across the jaws, head on one side, skis on the other
+  P.tumble += (Math.PI / 4 - P.tumble) * Math.min(1, 6 * dt); P.tumV = 0.35;
+}
+// a growl: CC0 clip if loaded, else a low noise snarl
+function bearSfx() {
+  if (!AC || !master) return;
+  if (BEAR.snd) { const s = AC.createBufferSource(); s.buffer = BEAR.snd; const g = AC.createGain(); g.gain.value = 0.9; s.connect(g); g.connect(master); s.start(); return; }
+  const t = AC.currentTime, s = AC.createBufferSource(); s.buffer = noiseBuf; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(260, t); f.frequency.linearRampToValueAtTime(140, t + 1.1);
+  const am = AC.createOscillator(); am.frequency.value = 28; const ag = AC.createGain(); ag.gain.value = 0.35; const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.7, t + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
+  am.connect(ag); ag.connect(g.gain); s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + 1.4); am.start(t); am.stop(t + 1.4);
+}
+// preload once you're riding (only ~165 KB), plus the growl clip
+setTimeout(function bearPre() {
+  try {
+    if (state === 'play') { bearLoad();
+      if (AC && !BEAR.snd && !BEAR.sndL) { BEAR.sndL = 1; fetch('sfx/sfx_bear.mp3?v=1').then((r) => r.ok ? r.arrayBuffer() : Promise.reject()).then((a) => new Promise((res, rej) => AC.decodeAudioData(a, res, rej))).then((b) => { BEAR.snd = b; }).catch(() => {}); } }
+    if (BEAR.on && state !== 'play' && state !== 'paused') bearEnd();
+  } catch (e) {}
+  setTimeout(bearPre, 1000);
+}, 2000);
 
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',

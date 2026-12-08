@@ -8,3 +8,4 @@ sfx_grind.mp3    Skateboarding Rail Slide by C-V                  https://freeso
 sfx_railhit.mp3  Skateboard hitting metal rail by Bruno_Garcez    https://freesound.org/people/Bruno_Garcez/sounds/243766/
 sfx_land2.mp3    Snowboard_Sequence_Mono by Nox_Sound             https://freesound.org/people/Nox_Sound/sounds/667729/
 sfx_crunch.mp3   Snow Footsteps Crunch 1 Mono by JRWEntertainment https://freesound.org/people/JRWEntertainment/sounds/614137/
+sfx_bear.mp3     Bear Angry Growl by celldroid                    https://freesound.org/people/celldroid/sounds/763026/
