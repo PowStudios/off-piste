@@ -2535,7 +2535,7 @@ function animateRig(dt,now){
       if(P.grind||mode==='grind'){ SI.yL=SI.yR=SI.pL=SI.pR=SI.yLv=SI.yRv=SI.pLv=SI.pRv=SI.eL=SI.eR=SI.zL=SI.zR=0; }   // on a rail: skis flat and straight on top, nothing extra
       // Dec 8 (user clip: "why are the back of the skis crossing", wants them parallel like the reference): never let the skis toe
       // out far enough for the tails to touch (tail gap stays >= ~0.2 m); a snowplough wedge (tips in) is still allowed.
-      if(!window.__skiCross){ const dl=SI.yL-SI.yR, mx=0.08; if(dl>mx){ const c=(dl-mx)/2; SI.yL-=c; SI.yR+=c; } }
+      if(!window.__skiCross){ const dl=SI.yL-SI.yR, mx=mode=="air"?0.012:0.08; if(dl>mx){ const c=(dl-mx)/2; SI.yL-=c; SI.yR+=c; } }
       const cl=(x,m)=>Math.max(-m,Math.min(m,x));
       R.skiParts.L.rotation.y+=cl(SI.yL,0.3); R.skiParts.R.rotation.y+=cl(SI.yR,0.3);
       R.skiParts.L.rotation.x=cl(SI.pL,0.3); R.skiParts.R.rotation.x=cl(SI.pR,0.3);
