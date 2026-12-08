@@ -5593,7 +5593,7 @@ function camGy(dt) {
   const sp = Math.hypot(P.vx, P.vz), dx = sp > 1 ? P.vx / sp : 0, dz = sp > 1 ? P.vz / sp : -1; let g = 0, n = 0;
   for (let t = -3; t <= 3.001; t += 0.5) { const w = 1.15 - Math.abs(t) / 3; for (const sd of [-1, 1]) { g += w * groundH(P.x + dx * t - dz * sd, P.z + dz * t + dx * sd); n += w; } }
   // kickers: use the height under you (not samples past the lip, which step as they fall off it); in the air it fades out smoothly
-  const kh = P.air ? 0 : kickerH(P.x, P.z); CAM.kH = CAM.kH == null || !P.air ? kh : CAM.kH + (kh - CAM.kH) * Math.min(1, 1.5 * Math.min(0.05, dt || 0.016));
+  const kh = (P.air || P.grind) ? 0 : kickerH(P.x, P.z); CAM.kH = CAM.kH == null ? kh : CAM.kH + (kh - CAM.kH) * Math.min(1, (P.air ? 1.5 : P.grind ? 4 : 9) * Math.min(0.05, dt || 0.016));
   g = g / n + CAM.kH; const want = P.y - g;
   if (CAM.cl == null || (state !== 'play' && state !== 'paused') || Math.abs(want - CAM.cl) > 4) CAM.cl = want;
   CAM.clR = (CAM.clR || 3) + ((P.air && P.airT > 0.1 ? 40 : P.grind ? 9 : 3) - (CAM.clR || 3)) * Math.min(1, (P.air && P.airT > 0.1 ? 4 : 8) * Math.min(0.05, dt || 0.016));
