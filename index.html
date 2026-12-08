@@ -1947,7 +1947,12 @@ function treeViewCheck(){ if(!ART.tree || state==='title') return; camera.getWor
   const y=Math.atan2(TV.dir.x,TV.dir.z); let dy=Math.abs(y-TV.yaw); if(dy>Math.PI) dy=TAU-dy;
   if(dy>0.3 || Math.hypot(camera.position.x-TV.x,camera.position.z-TV.z)>(state==='play'?2.5:12)) packTrees(); }
 function cullTrees(){ packTrees(); }
-function lowSnow(on){ if(!window.__snowLow){ window.__snowLow=new THREE.MeshLambertMaterial({color:snowMat.color.clone(), vertexColors:true}); window.__farStd=farT.material; window.__farLow=new THREE.MeshLambertMaterial({color:farT.material.color.clone()}); }
+function snowDetail(){ const im=snowNormal.image, N=im.width, sd=im.getContext('2d').getImageData(0,0,N,N).data, c=document.createElement('canvas'); c.width=c.height=N;
+  const x=c.getContext('2d'), o=x.createImageData(N,N), lx=-0.42, ly=0.5, lz=0.76, d=new Float32Array(N*N); let m=0;
+  for(let i=0;i<N*N;i++){ const nx=sd[i*4]/127.5-1, ny=sd[i*4+1]/127.5-1, nz=sd[i*4+2]/127.5-1; d[i]=nx*lx+ny*ly+nz*lz; m+=d[i]; } m/=N*N;
+  for(let i=0;i<N*N;i++){ const v=Math.max(0.7,Math.min(1,0.9+(d[i]-m)*1.15))*255; o.data[i*4]=v; o.data[i*4+1]=v; o.data[i*4+2]=Math.min(255,v*1.02); o.data[i*4+3]=255; }
+  x.putImageData(o,0,0); const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=snowNormal.anisotropy; return t; }
+function lowSnow(on){ if(!window.__snowLow){ window.__snowLow=new THREE.MeshLambertMaterial({color:snowMat.color.clone().multiplyScalar(1/0.9), vertexColors:true, map:snowDetail()}); window.__farStd=farT.material; window.__farLow=new THREE.MeshLambertMaterial({color:farT.material.color.clone()}); }
   const u=on && window.__cheapSnow!==false; terrain.material=u?window.__snowLow:snowMat; farT.material=u?window.__farLow:window.__farStd; }
 function treeThin(x,z,ad){ if(!ART.tree || window.__thinTrees===false) return false; const low=GFX.level==='low', back=LEVEL==='back'; if(!low && !back) return false;   /* Dec 8 (user): fewer trees in Backcountry for everyone, fewest on low */ let h=Math.sin(x*12.9898+z*78.233)*43758.5453; h-=Math.floor(h); return low && ad>25 && h<0.15;   /* Dec 8 (user, now 55-60 fps): more trees back, was low 0.65/0.4, back 0.5/0.25 */ }
 function setTree(slot,x,y,z,s){
@@ -2525,6 +2530,7 @@ function animateRig(dt,now){
       R.skiParts.L.rotation.z=SI.eL; R.skiParts.R.rotation.z=SI.eR;
       R.skiParts.L.position.z+=SI.zL; R.skiParts.R.position.z+=SI.zR;
     } }
+  if(typeof asPose==='function') try{ asPose(mode,dt,now); }catch(e){}
   R.skis.updateMatrix(); R.skiParts.L.updateMatrix(); R.skiParts.R.updateMatrix();
   const ankle=(s,out)=>out.copy(R.ankles[s].position).applyMatrix4(R.skiParts[s].matrix).applyMatrix4(R.skis.matrix);
   // hips
@@ -2735,11 +2741,11 @@ function updateFlakes(dt){
    stencil buffer, then the groove interior (walls and floor, below the surface) is drawn only there
    and writes its real depth, so the skis show inside the slot while the rest of the ski stays buried. */
 // cross-section: a smooth rounded trough (soft lip, curved walls, rounded floor), sampled at 11 points
-const TROUGH_W=0.075, TROUGH_D=0.17, PROF=[], PH=[], SH=[], NT=[], NU=[];
+const TROUGH_W=0.056, TROUGH_D=0.17, tPF=a=>a<0.55?1:0.5+0.5*Math.cos(Math.PI*Math.min(1,(a-0.55)/0.45)), PROF=[], PH=[], SH=[], NT=[], NU=[];
 for(let j=0;j<11;j++){ const t=-1+2*j/10, a=Math.abs(t);
-  const h=-TROUGH_D*Math.sqrt(Math.max(0,1-a*a));            // depth: flat-ish rounded floor easing up to the lip
+  const h=-TROUGH_D*tPF(a);            // depth: flat-ish rounded floor easing up to the lip
   PROF.push(t*TROUGH_W); PH.push(h);
-  const e=0.01, a2=Math.min(1,a+e), h2=-TROUGH_D*Math.sqrt(Math.max(0.0004,1-a2*a2)), sl=(h2-h)/(e*TROUGH_W)*Math.sign(t||1);
+  const e=0.01, a2=Math.min(1,a+e), h2=-TROUGH_D*tPF(a2), sl=(h2-h)/(e*TROUGH_W)*Math.sign(t||1);
   NT.push(-sl*0.9); NU.push(1);                                    // normal from the slope across the groove
   const f=-h/TROUGH_D; SH.push([0.95-0.5*f,0.95-0.5*f,1-0.32*f]); } // lit lip, cool shadow toward the floor
 const TN=440, NPV=PROF.length*2;
@@ -2776,6 +2782,9 @@ let _trI=null,_trM=null,_trR=null; const trQ=new THREE.Quaternion(), trF=new THR
 // Dec 8 (user): how sideways the skis are to the way you're travelling (0 carving, 1 fully sideways in a skid / hockey stop)
 let _trSk=0; function trSkE(fx,fz){ const s=trSkid(fx,fz); P.trSk=(P.trSk||0)+(s-(P.trSk||0))*0.25; return P.trSk; }
 function trSkid(fx,fz){ if(BOARD||!R.body) return 0; R.body.getWorldQuaternion(trQ); trF.set(0,0,-1).applyQuaternion(trQ); trF.y=0; const l=trF.length()||1, s=Math.abs((trF.x*fz-trF.z*fx)/l); return s<0.22?0:Math.min(1,(s-0.22)/0.6); }
+function trMH(x,z){ const gx=(x-(tOX-TW/2))/cellX, gz=(z-(tOZ-TL/2))/cellZ, ix=Math.floor(gx), iz=Math.floor(gz);
+  if(!(ix>=0&&iz>=0&&ix<TNX-1&&iz<TNZ-1)) return groundH(x,z); const u=gx-ix, v=gz-iz, g=iz*TNX+ix, h00=tH[g], h10=tH[g+1], h01=tH[g+TNX], h11=tH[g+TNX+1];
+  return u+v<=1 ? h00+u*(h10-h00)+v*(h01-h00) : h11+(1-u)*(h01-h11)+(1-v)*(h10-h11); }
 function trailCentres(off){
   const fb=[P.x-off.fz*off.o,P.z+off.fx*off.o,P.x+off.fz*off.o,P.z-off.fx*off.o];
   if(!R.skiParts||!R.skiParts.L) return fb;
@@ -2805,11 +2814,11 @@ function trailPush(on,live){
   const nl=Math.hypot(gx,1,gz);
   const off=BOARD?0:SKI_OFF*(1-0.5*(RS.narrow||0)), pw=(BOARD?2.2:1)*(BOARD?1+(P.skD||0)*0.4:trPW())*(1+(_trSk=trSkE(fx,fz))*5), dk=trDK()*(1-0.8*_trSk);   // Dec 8: a skid scrapes a wide shallow track   // board: one groove ~30 cm wide (board 27 cm + about an inch)
   const cc0=trailCentres({fx,fz,o:off});
-  const hs=new Float32Array(NPV); for(let s2=0;s2<2;s2++) for(let j=0;j<PROF.length;j++){ const o=PROF[j]*pw; hs[s2*PROF.length+j]=groundH(cc0[s2*2]-fz*o,cc0[s2*2+1]+fx*o)+0.03; }
+  const hs=new Float32Array(NPV); for(let s2=0;s2<2;s2++) for(let j=0;j<PROF.length;j++){ const o=PROF[j]*pw; hs[s2*PROF.length+j]=trMH(cc0[s2*2]-fz*o,cc0[s2*2+1]+fx*o)+0.006; }
   const gy=groundH(P.x,P.z), brk=!!(trLast && (Math.hypot(P.x-trLast.x,P.z-trLast.z)>2.5 || Math.abs(gy-(trLast.y==null?gy:trLast.y))>1.6));
   trPts.push({x:P.x,z:P.z,c:cc0,hs,pw,dk,tc:trTint(),sx:-fz,sz:fx,nx:-gx/nl,ny:1/nl,nz:-gz/nl,on,live:!!live,brk});
-  { const ax=Math.sin(P.heading)*0.78, az=-Math.cos(P.heading)*0.78, c2=[cc0[0]+ax,cc0[1]+az,cc0[2]+ax,cc0[3]+az], hs2=new Float32Array(NPV);
-    for(let s2=0;s2<2;s2++) for(let j=0;j<PROF.length;j++){ const o=PROF[j]*pw; hs2[s2*PROF.length+j]=groundH(c2[s2*2]-fz*o,c2[s2*2+1]+fx*o)+0.03; }
+  { const ax=Math.sin(P.heading)*0.3, az=-Math.cos(P.heading)*0.3, c2=[cc0[0]+ax,cc0[1]+az,cc0[2]+ax,cc0[3]+az], hs2=new Float32Array(NPV);
+    for(let s2=0;s2<2;s2++) for(let j=0;j<PROF.length;j++){ const o=PROF[j]*pw; hs2[s2*PROF.length+j]=trMH(c2[s2*2]-fz*o,c2[s2*2+1]+fx*o)+0.006; }
     trPts.push(Object.assign({},trPts[trPts.length-1],{x:P.x+ax,z:P.z+az,c:c2,hs:hs2,live:true,brk:false})); }
   const n=trPts.length, last=PROF.length-1, from=full ? 0 : Math.max(0,wasN-3);
   for(let i=from;i<n;i++){ const p=trPts[i];
@@ -3113,7 +3122,9 @@ function scoreTrick(half,flips,flipSign,grabT,airT,sw,perfect){
   if(half){ if(!cork && !(flips&&half===1)) parts.push(String(half*180)); pts+=half*120+Math.max(0,half-2)*60; }
   if(!half && !flips && P.spinMax>0.6){ parts.push('Shifty'); pts+=120+Math.round(Math.min(1.5,P.spinMax)*60); }
   let name=parts.join(' ');
+  const sx=typeof asScore==='function'?asScore():null; if(sx&&sx.g) grabT=0;   // Dec 8: a trick chain took the grabs
   if(grabT>0.12){ const tw=grabT>0.75, gx=pxGrabName(), g=(tw?'Tweaked ':'')+gx.n+' grab'; name=name?name+' · '+g:g; pts+=Math.round(grabT*450*(tw?1.25:1))+gx.b; }
+  if(sx){ name=name?name+' · '+sx.n:sx.n; pts+=sx.p; }
   if(!pts){ if(airT<0.75) return null; name=airT>1.6?'Big air':'Straight air'; pts=airT*90; }
   if(airT>1.6) pts+=(airT-1.6)*250;
   if(sw&&(half||flips)) pts*=1.2;
@@ -3443,9 +3454,10 @@ function airStep(dt){
   }
   { const a=Math.min(1,dt*6); P.spinRateV=(P.spinRateV||0)+(P.spinRate-(P.spinRateV||0))*a; P.flipRateV=(P.flipRateV||0)+(P.flipRate-(P.flipRateV||0))*Math.min(1,dt*12); }
   P.spin+=P.spinRate*dt; P.flip+=P.flipRate*dt; P.spinMax=Math.max(P.spinMax||0,Math.abs(P.spin));
+  try{ asRand(); }catch(e){}
   if(IN.grab){ if(!P.grabName||(IN.grabWant&&IN.grabWant!==P.grabName&&P.grab<0.2)) P.grabName=IN.grabWant||'Crossed Japan'; P.grab=Math.min(1,P.grab+dt*4.2*(1.15-P.grab)); if(P.grab>0.7) P.grabT+=dt; }
   else P.grab=Math.max(0,P.grab-dt*4.5*(0.25+P.grab));
-  pxGrabTrack(dt);
+  pxGrabTrack(dt); try{ asStep(dt); }catch(e){}
   { const hs=Math.hypot(P.vx,P.vz); if(hs>2 && hs<42){ const a=1+3.2*dt/hs; P.vx*=a; P.vz*=a; } } P.vy-=G*dt; try{ railGuide(dt,true); }catch(e){}
   P.x+=P.vx*dt; P.z+=P.vz*dt; P.y+=P.vy*dt; bounds();
   const h=Math.floor(Math.abs(P.spin)/Math.PI+0.2), f=Math.floor(Math.abs(P.flip)/TAU+0.25), key=h*10+f;
@@ -3631,7 +3643,8 @@ function updateCamera(dt,now){
   pxCam(dt,now);
   const pk=P.pushT>0 ? Math.sin(Math.PI*clamp((1-P.pushT/PUSH_T-0.22)/0.5,0,1))*4 : 0;
   const spf=state==='play' && !reduceMotion ? clamp((Math.hypot(P.vx,P.vz)-6)/28,0,1) : 0;
-  const fov=70+FOVX+pk+spf*(0.6+0.4*spf)*20+pxFov();
+  let fov=70+FOVX+pk+spf*(0.6+0.4*spf)*20+pxFov();
+  if(camera.aspect<1) fov=Math.min(100,2*Math.atan(Math.tan(fov*Math.PI/360)/Math.sqrt(camera.aspect))*180/Math.PI);
   if(Math.abs(camera.fov-fov)>0.05){ camera.fov+=(fov-camera.fov)*Math.min(1,4*dt); camera.updateProjectionMatrix(); }
 }
 const STRK=(()=>{ const N=36, pos=new Float32Array(N*6), seed=[];
@@ -5631,7 +5644,7 @@ function powSink() {
   if (state === 'title' || pillowH(P.x, P.z) > 0.05 || kickerH(P.x, P.z) > 0.01 || (LEVEL === 'cattrack' && lvNoTree(P.x, P.z) && Math.abs(ctQ(P.x, P.z) - 24) < 4)) d = 0;
   P.sinkS = (P.sinkS || 0) + (d - (P.sinkS || 0)) * 0.12; return P.sinkS;
 }
-const trDK = () => (0.12 + (P.skD || 0)) / TROUGH_D, trPW = () => 1 + (P.skD || 0) * 0.9;
+const trDK = () => (0.045 + (P.skD || 0)) / TROUGH_D, trPW = () => 1 + (P.skD || 0) * 0.9;
 // ===== floodlights down every slope: towers every 70 m, alternating sides, warm cones + pools on the snow =====
 const FLOOD = { list: [], gap: 70, n: 8, lights: [] };
 function floodMerge(poleG, barG, boxG, lensG, lens) {
@@ -7105,7 +7118,7 @@ function pxGrabName() {
   const l = out.slice(0, 3); return { n: l.join(' to '), b: 220 * (l.length - 1) };
 }
 function pxTakeoff() {
-  P.gl = null; if (PX.clock - PX.popAt > 0.05) P.perfPop = 0;
+  P.gl = null; P.stl = null; P.st = 0; P.stName = null; if (typeof AS !== 'undefined') { AS.prevJ = true; AS.cur = null; } if (PX.clock - PX.popAt > 0.05) P.perfPop = 0;
   const sp = Math.hypot(P.vx, P.vz) || 1; PX.offK = kickerH(P.x - P.vx / sp * 0.7, P.z - P.vz / sp * 0.7) > 0.25 ? 1 : 0;
   pxButterEnd(); pxLinkEnd();
 }
@@ -7204,14 +7217,17 @@ function pxCam(dt, now) {
     // Dec 8 (user): only on the steep maps, and it reads the hill (not kickers or bumps), so ramps and rollers don't throw it around
     { let want = 0; if (LEVEL === 'steep' || LEVEL === 'everest') { const gy = baseH(P.x, P.z), ga = baseH(P.x + f.x * 24, P.z + f.z * 24), grade = (gy - ga) / 24; want = clamp((grade - 0.32) / 0.45, 0, 1); }
       PX.stK = (PX.stK || 0) + (want - (PX.stK || 0)) * Math.min(1, 0.6 * dt); }
-    camera.position.addScaledVector(r, -1.5);
+    // Dec 8 (user: mobile scaled right): on a phone held upright the 1.5 m shoulder offset put the rider at the edge of
+    // the narrow frame, so it shrinks with the screen shape below square (0.5 aspect -> ~0.4 m)
+    const shX = 1.5 * (camera.aspect < 1 ? Math.max(0.25, camera.aspect * camera.aspect) : 1);
+    camera.position.addScaledVector(r, -shX);
     camera.position.y -= 0.55 - 2.4 * PX.stK;
     camera.position.addScaledVector(f, -1.3 * PX.stK);
     camera.position.addScaledVector(f, -0.15 - 1.4 * PX.airK);   // Dec 7: zoomed in closer (user)
     camera.position.y += 0.25 * PX.airK;
     const fl0 = physH(camera.position.x, camera.position.z) + 0.3; if (camera.position.y < fl0) camera.position.y = fl0;
     // look straight down the line (parallel to the normal view), not at the rider: they sit off to the right of frame
-    lk.copy(camLook).addScaledVector(r, -1.5); lk.y -= 0.55 - 0.25 * PX.airK + 3.6 * PX.stK; camera.lookAt(lk);
+    lk.copy(camLook).addScaledVector(r, -shX); lk.y -= 0.55 - 0.25 * PX.airK + 3.6 * PX.stK; camera.lookAt(lk);
   }
   if (window.__pxCam === false || reduceMotion || CAM.fp || state !== 'play') { PX.bank = 0; PX.dip = 0; PX.dipV = 0; PX.fov = 0; return; }
   const sp = Math.hypot(P.vx, P.vz);
@@ -8192,6 +8208,9 @@ function armAir(t, sgn, i, now) {
   // spotting the landing
   const tl = P.tLand != null ? P.tLand : 9; if (tl < 0.3 && (P.airT || 0) > 0.25) { const w = (1 - tl / 0.3) * 0.7 * (1 - (P.grab || 0));
     x += (sgn * 0.34 - x) * w; y += (0.12 - y) * w; z += (-0.3 - z) * w; }
+  // Dec 8: air styles (airstyle.js) move the hands to the style's pose
+  { const se = (P.st || 0) * (1 - (P.grab || 0)); if (se > 0.01 && P.stName && typeof AS_ARM !== 'undefined' && AS_ARM[P.stName]) { const A = AS_ARM[P.stName], ee = se * se * (3 - 2 * se);
+    x += (sgn * A[0] - x) * ee; y += (A[1] - y) * ee; z += (A[2] - z) * ee; } }
   // takeoff: ease out of the riding pose
   const a = sm(0, 0.32, P.airT || 0), rx = sgn * 0.27, ry = 0.03, rz = -0.2;
   t.set(rx + (x - rx) * a, ry + (y - ry) * a, rz + (z - rz) * a);
@@ -8344,6 +8363,130 @@ function kbTick() {
   for (const [c, w] of want) if (!KB.chunks.has(c)) kbBuild(c, w);
 }
 (function kbLoop() { requestAnimationFrame(kbLoop); try { kbTick(); } catch (e) { if (!KB.err) { KB.err = 1; console.warn('kbatch', e); } window.__kbatch = false; } })();
+
+/* ===== Dec 8 (user): air styles. Non-grab pose tricks, held on 1-7 while you're in the air.
+   Shifty: lower body twists ~70 deg against the chest, snaps back when you let go.
+   Spread Eagle: arms and legs out wide in an X.
+   Daffy: one leg kicked forward, the other back (a split along the skis).
+   Backscratcher: knees bent hard so the ski tails come up behind you, tips point down.
+   Cossack: legs split out wide to the sides, sitting low, hands reaching forward.
+   Lazy Boy: reclined back like a chair, hands behind your head.
+   Twister: hips swivel side to side fast.
+   A style blends in like a grab (P.st 0..1) and scores like one: held styles are listed in order on landing,
+   two or three linked styles get a bonus. Grabs win if both are held. */
+const AS_LIST = [['Digit1', 'Shifty'], ['Digit2', 'Spread Eagle'], ['Digit3', 'Daffy'], ['Digit4', 'Backscratcher'], ['Digit5', 'Cossack'], ['Digit6', 'Lazy Boy'], ['Digit7', 'Twister']];
+const AS_PTS = { 'Shifty': 140, 'Spread Eagle': 180, 'Daffy': 200, 'Backscratcher': 220, 'Cossack': 220, 'Lazy Boy': 200, 'Twister': 160 };
+// hand targets in torso space (x side, y up with the shoulder at 0.44, -z forward), for the right hand; the left mirrors x
+const AS_ARM = { 'Spread Eagle': [0.62, 0.82, 0.02], 'Daffy': [0.6, 0.5, -0.04], 'Backscratcher': [0.46, 0.56, -0.26], 'Cossack': [0.3, 0.16, -0.5],
+  'Lazy Boy': [0.17, 0.74, 0.15], 'Shifty': [0.5, 0.36, -0.12], 'Twister': [0.54, 0.44, 0.0] };
+// Dec 8 (user): Space mid-air = a random air style, held while Space is held; every fresh press
+// picks a different one, so you can spam it. Space is the jump input, so the controller A button and the touch jump
+// button do it too. A fresh press is needed after takeoff (holding the jump through the lip doesn't fire one).
+const AS = { prevJ: true, cur: null };
+function asRand() {   // airStep, before the grab code
+  const j = !!IN.jump, fresh = j && !AS.prevJ; AS.prevJ = j;
+  if (!j || !P.air || P.grind || (P.airT || 0) < 0.18) { AS.cur = null; return; }
+  if (fresh) { const pool = BOARD ? [...new Set(GRABS)].map((n) => ['g', n]) : AS_LIST.map((a) => ['s', a[1]]);   // Dec 8 (user): styles only (no style poses on a board, so grabs there)
+    let pick, tries = 0; do { pick = pool[(Math.random() * pool.length) | 0]; } while (AS.cur && pick[1] === AS.cur[1] && ++tries < 8); AS.cur = pick; }
+  if (AS.cur && AS.cur[0] === 'g') { IN.grab = true; IN.grabWant = AS.cur[1]; }
+}
+function asWant() { if (AS.cur && AS.cur[0] === 's') return AS.cur[1]; for (const [k, n] of AS_LIST) if (keys.has(k) || keys.has('Numpad' + k.slice(5))) return n; return null; }
+function asStep(dt) {   // airStep, after the grab
+  const want = (P.grab || 0) > 0.15 ? null : asWant();
+  if (want && want !== P.stName && (P.st || 0) >= 0.25) P.st = Math.max(0, P.st - dt * 9);   // switching: let go of the old one fast
+  if (want && (!P.stName || (want !== P.stName && (P.st || 0) < 0.25))) { if (P.stName !== want) { P.stName = want; P.stSd = Math.random() < 0.5 ? 1 : -1; } }
+  if (want && want === P.stName) P.st = Math.min(1, (P.st || 0) + dt * 5.5 * (1.15 - (P.st || 0)));
+  else P.st = Math.max(0, (P.st || 0) - dt * 5 * (0.3 + (P.st || 0)));
+  if (P.st > 0.55 && P.stName) { const l = P.stl || (P.stl = []); let e = l[l.length - 1];
+    if (!e || e[0] !== P.stName) { e = [P.stName, 0]; l.push(e);
+      if ((P.spinMax || 0) < 0.6 && Math.abs(P.flip || 0) < 0.8) { hudEls.liveDeg.textContent = ''; hudEls.liveSub.textContent = P.stName.toUpperCase(); hudEls.live.classList.add('on'); } }
+    e[1] += dt; }
+  // grabs go in the same list, so a Space-spammed chain (Indy, Daffy, Blunt...) all counts on landing
+  const gn = (P.grab || 0) > 0.55 && P.grabName;
+  if (gn) { const l = P.stl || (P.stl = []); let e = l[l.length - 1]; if (!e || e[0] !== gn) { e = [gn, 0, 1]; l.push(e); } e[1] += dt; }
+}
+// Landing: held styles and grabs, in order, each once ("Indy to Daffy to Blunt"), + 150 per link. A lone grab is left
+// to the normal grab scoring (tweaks, grab bonus); g tells scoreTrick to drop that when the chain has taken the grabs.
+function asScore() {
+  const out = []; let p = 0, g = false;
+  for (const e of (P.stl || [])) if (e[1] > 0.06 && !out.includes(e[0])) { out.push(e[0]); if (e[2]) g = true;
+    p += (e[2] ? 150 + Math.round(Math.min(1.5, e[1]) * 300) : AS_PTS[e[0]] + Math.round(Math.min(1.5, e[1]) * 160)); }
+  if (!out.length || (g && out.length === 1)) return null;
+  if (out.length > 1) p += 150 * Math.min(5, out.length - 1);
+  const l = out.length > 5 ? out.slice(0, 4).concat('+' + (out.length - 4) + ' more') : out;
+  return { n: l.join(' to '), p, g };
+}
+// Dec 8 (user: skis floating, make them flatter on the floor). On a slope that tilts sideways both skis stayed level
+// with each other, so the rider stood on the lower one and the downhill ski hung in the air (up to ~17 cm in turns).
+// On the ground each ski now tilts to lie flat on the snow under it and drops onto it. Measured from last frame's
+// ski positions (smooth enough); off in the air, on rails, crashing, on the lift. window.__skiGround = false turns it off.
+const SG = { oyL: 0, oyR: 0, w: 0, q: new THREE.Quaternion(), qi: new THREE.Quaternion(), c: new THREE.Quaternion(), t: new THREE.Quaternion(), v: new THREE.Vector3(), n: new THREE.Vector3(), u: new THREE.Vector3() };
+function skiGround(dt) {
+  const on = window.__skiGround !== false && !P.air && !P.grind && !(P.crash > 0) && !P.lift && !BOARD;
+  const D = Math.min(0.05, Math.max(0, dt || 0)); SG.w += ((on ? 1 : 0) - SG.w) * Math.min(1, D * 10);
+  if (SG.w < 0.01 || !R.skis.parent) { SG.oyL = SG.oyR = 0; return; }
+  R.skis.parent.getWorldQuaternion(SG.q); SG.q.multiply(R.skis.quaternion); SG.qi.copy(SG.q).invert();
+  const g = {};
+  for (const s of ['L', 'R']) { const sp = R.skiParts[s]; sp.getWorldPosition(SG.v); const x = SG.v.x, z = SG.v.z, e = 0.3;
+    SG.n.set(-(physH(x + e, z) - physH(x - e, z)) / (2 * e), 1, -(physH(x, z + e) - physH(x, z - e)) / (2 * e)).normalize().applyQuaternion(SG.qi);
+    SG.u.set(0, 1, 0).applyQuaternion(sp.quaternion);
+    SG.c.setFromUnitVectors(SG.u, SG.n); SG.t.identity().slerp(SG.c, 0.92 * SG.w); sp.quaternion.premultiply(SG.t);
+    g[s] = SG.v.y - physH(x, z) + SG['oy' + s]; }
+  const m = Math.min(g.L, g.R);
+  for (const s of ['L', 'R']) { const tg = Math.max(0, Math.min(0.35, g[s] - m)) * SG.w; SG['oy' + s] += (tg - SG['oy' + s]) * Math.min(1, D * 14); R.skiParts[s].position.y -= SG['oy' + s]; }
+}
+// The fit that counts is on the visible rider (hkUpdate, after the feet are placed): its body banks into turns on its
+// own, which lifted the outside ski ~10 cm off the snow and dug the other one in. Each foot target is put at the
+// snow under it (+ ankle height, - powder sink) and its ski is turned to lie flat on the snow. (skiGround above, on
+// the hidden rig, is kept but not called: measured, it lifted both skis.)
+const HG = { w: 0, m: new THREE.Matrix4(), mi: new THREE.Matrix4(), q: new THREE.Quaternion(), qi: new THREE.Quaternion(), c: new THREE.Quaternion(), t: new THREE.Quaternion(), v: new THREE.Vector3(), n: new THREE.Vector3(), u: new THREE.Vector3() };
+function hgH(x, z) { return Math.max(trMH(x, z), physH(x, z)); }
+function hkGroundFeet(air, dt) {
+  const on = window.__skiGround !== false && !air && !P.air && !P.grind && !(P.crash > 0) && !P.lift && !BOARD && state === 'play';
+  const D = Math.min(0.05, Math.max(0, dt || 0.016)); HG.w += ((on ? 1 : 0) - HG.w) * Math.min(1, D * 12); if (HG.w < 0.01 || !HK.root) return;
+  HK.root.updateWorldMatrix(true, false); HG.m.copy(HK.root.matrixWorld); HG.mi.copy(HG.m).invert(); HK.root.getWorldQuaternion(HG.q); HG.qi.copy(HG.q).invert();
+  for (const s of ['L', 'R']) { const f = HKP.feet[s]; HG.v.set(f.x, f.y, f.z).applyMatrix4(HG.m); const x = HG.v.x, z = HG.v.z, e = 0.3;
+    const want = hgH(x, z) + 0.135 - (P.skD || 0); HG.v.y += Math.max(-0.3, Math.min(0.3, want - HG.v.y)) * HG.w; HG.v.applyMatrix4(HG.mi); f.x = HG.v.x; f.y = HG.v.y; f.z = HG.v.z;
+    HG.n.set(-(hgH(x + e, z) - hgH(x - e, z)) / (2 * e), 1, -(hgH(x, z + e) - hgH(x, z - e)) / (2 * e)).normalize().applyQuaternion(HG.qi);
+    HG.u.set(0, 1, 0).applyQuaternion(f.q); HG.c.setFromUnitVectors(HG.u, HG.n); HG.t.identity().slerp(HG.c, 0.9 * HG.w); f.q.premultiply(HG.t); }
+}
+// skis (old rig, which the visible rider's feet follow): runs in updateRider just before the ski matrices are built
+function asPose(mode, dt, now) {
+  // the rig never sets the skis' height itself, so put it back to the built value every frame before offsetting it
+  if (SG.byL === undefined) { SG.byL = R.skiParts.L.position.y; SG.byR = R.skiParts.R.position.y; }
+  R.skiParts.L.position.y = SG.byL; R.skiParts.R.position.y = SG.byR;
+  if (!P.air) P.st = Math.max(0, (P.st || 0) - Math.min(0.05, dt || 0) * 10);
+  const e0 = P.st || 0; if (e0 < 0.002 || BOARD || !P.stName || P.grind) return;
+  const e = e0 * e0 * (3 - 2 * e0), L = R.skiParts.L, Rr = R.skiParts.R, sd = P.stSd || 1, t = now * 0.001;
+  switch (P.stName) {
+    case 'Shifty': R.skis.rotation.y += sd * 1.2 * e; break;
+    case 'Twister': R.skis.rotation.y += 0.8 * e * Math.sin(t * 16); break;
+    case 'Spread Eagle': L.position.x -= 0.3 * e; Rr.position.x += 0.3 * e; L.position.y += 0.08 * e; Rr.position.y += 0.08 * e; L.rotation.z += AS_S.roll * 0.55 * e; Rr.rotation.z -= AS_S.roll * 0.55 * e; break;
+    case 'Daffy': L.position.z -= 0.55 * e; Rr.position.z += 0.55 * e; L.position.y += 0.12 * e; Rr.position.y += 0.12 * e; L.rotation.x += AS_S.tip * 0.28 * e; Rr.rotation.x -= AS_S.tip * 0.28 * e; break;
+    case 'Backscratcher': for (const s of [L, Rr]) { s.position.z += 0.45 * e; s.position.y += 0.35 * e; s.rotation.x -= AS_S.tip * 0.85 * e; } break;
+    case 'Cossack': L.position.x -= 0.4 * e; Rr.position.x += 0.4 * e; for (const s of [L, Rr]) { s.position.y += 0.3 * e; s.position.z -= 0.15 * e; s.rotation.x += AS_S.tip * 0.35 * e; }
+      L.rotation.z += AS_S.roll * 0.75 * e; Rr.rotation.z -= AS_S.roll * 0.75 * e; break;
+    case 'Lazy Boy': for (const s of [L, Rr]) { s.position.z -= 0.35 * e; s.position.y += 0.25 * e; s.rotation.x += AS_S.tip * 0.5 * e; } break;
+  }
+}
+const AS_S = { tip: 1, roll: 1 };   // sign conventions of the ski rig (tip: +1 = tips up; roll: +1 = left ski rolls onto its outside edge)
+// body of the visible rider: runs in hkUpdate after the grab curl
+function asBody(H) {
+  const e0 = P.st || 0; if (e0 < 0.002 || !P.stName) return; const e = e0 * e0 * (3 - 2 * e0), n = P.stName;
+  if (n === 'Lazy Boy') { H.spine -= 0.95 * e; H.hipPitch -= 0.6 * e; H.look.y += 0.3 * e; }
+  else if (n === 'Backscratcher') { H.spine -= 0.2 * e; H.hipPitch += 0.25 * e; H.look.y += 0.2 * e; }
+  else if (n === 'Cossack') { H.spine += 0.3 * e; H.hipPitch += 0.2 * e; }
+  else if (n === 'Spread Eagle') { H.spine -= 0.12 * e; H.look.y += 0.1 * e; }
+}
+// How to play: list the styles under the grabs
+setTimeout(function () {
+  const g = document.querySelector('#sheetHelp .grabKeys'); if (!g) return;
+  const h = document.createElement('h3'); h.textContent = 'Air styles (hold in the air)';
+  const box = document.createElement('div'); box.className = 'grabKeys';
+  for (const [k, n] of AS_LIST) { const r = document.createElement('div'), kb = document.createElement('kbd'), sp = document.createElement('span'); kb.textContent = k.slice(5); sp.textContent = n; r.append(kb, sp); box.appendChild(r); }
+  { const r = document.createElement('div'), kb = document.createElement('kbd'), sp = document.createElement('span'); kb.textContent = 'Space'; sp.textContent = 'Random style (tap again for another)'; r.append(kb, sp); box.appendChild(r); }
+  g.after(h, box);
+}, 0);
 
 /* ===== Motion layer (Dec 8): UI animations on everything =====
    - panels/screens/sheets/modals animate OUT as well as in (the `hidden` setter is wrapped: the element
@@ -9243,6 +9386,49 @@ function rdTick(dt, now) {
     else if (!playing) bench.at = 0; }, 500);
 })();
 
+// ===== Dec 8 (user: make sure the mobile UI is scaled right). Checked on a 740x360 phone held sideways and a 390x780
+// phone upright. Sideways: the Party panel ran down into the mode picker, the "playing now" pill sat on the Friends
+// button, the 7th tab scrolled off, and in a run the speedometer climbed into the camera/pause buttons. Upright: the
+// tab bar only had room for two and a half tabs and the pill sat on Drop in.
+(function () {
+  const css = document.createElement('style');
+  css.textContent = [
+    // phone sideways (any short landscape screen): party top-left, friends + pill bottom-left, mode + drop in bottom-right
+    '@media (max-height:520px) and (orientation:landscape){',
+    ' .lbBar{height:48px;gap:10px;padding:0 12px}.lbLogo,.lbKey{display:none}',
+    ' .lbTab{font-size:16px;padding:7px 7px 9px}.lbCoins{font-size:15px;padding:5px 8px}',
+    ' .lbParty{left:14px;right:auto;top:56px;bottom:auto;width:250px;max-height:calc(100% - 128px);overflow-y:auto;scrollbar-width:none;padding:9px 10px;gap:5px}',
+    ' .lbParty .lbpName,.lbpHint,.lbpNone{display:none}',
+    ' .lbSide{left:14px;right:auto;top:auto;bottom:14px;width:190px;gap:5px;grid-template-columns:none}',
+    ' #title .lbSide .mi[data-sheet=sheetHelp],#title .lbSide .best{display:none}',
+    ' .lbPlay{left:auto;right:14px;bottom:14px;width:250px;gap:6px}',
+    ' #title .lbPlay .go{height:56px;font-size:32px}',
+    ' .onNow{left:216px;bottom:22px}',
+    ' body.lobby .sheet{top:52px}',
+    '}',
+    // short screens in a run: smaller speedometer that stays under the icon buttons
+    '@media (max-height:440px){ body.touch .speedo{width:92px;height:92px;bottom:calc(138px + env(safe-area-inset-bottom,0px))} body.touch .speedo b{font-size:20px;bottom:13px} body.touch .speedo span{bottom:4px;font-size:7px} }',
+    // phone upright: tabs get their own full-width row under the account + coins row
+    '@media (max-width:700px) and (orientation:portrait){',
+    ' .lbBar{height:auto;flex-wrap:wrap;row-gap:0;padding:6px 10px 0;justify-content:flex-end}',
+    ' .lbTabs{order:5;flex:1 0 100%;gap:0;margin:0 -4px;justify-content:space-between}',
+    ' .lbTab{font-size:15px;padding:6px 4px 8px}',
+    ' .lbSide{top:96px}',
+    ' .lbpNone{display:none}',
+    ' body.lobby .sheet{top:92px}',
+    ' .onNow{left:auto;right:12px;bottom:auto;top:104px}',
+    '}'].join('\n');
+  document.head.appendChild(css);
+})();
+// Turning the phone: the game only resized on the 'resize' event, which some phones (iOS Safari especially) fire
+// before the new size is in, so the view stayed stretched to the old shape. Catch it on rotation and with a cheap check.
+(function () {
+  const fix = () => { try { if (Math.abs(camera.aspect - innerWidth / innerHeight) > 0.01) resize(); } catch (e) {} };
+  addEventListener('orientationchange', () => { setTimeout(fix, 120); setTimeout(fix, 500); });
+  if (window.visualViewport) visualViewport.addEventListener('resize', fix);
+  setInterval(fix, 400);
+})();
+
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
   '#3b5bdb', '#2f9bd6', '#5fd3c6', '#2f7a5a', '#5d7a3e', '#a7c957', '#e9d758', '#c8a27a', '#8a5a3c', '#5b3a2e'];
@@ -9748,6 +9934,7 @@ function hkUpdate() {
     const back = gd.pt[2] > 0.3; HKP.spine += ge * (back ? 0.12 : 0.38); HKP.hipPitch += ge * (back ? -0.05 : 0.12);
     HKP.look.y += ge * 0.32; }
   if (!gd) HK.cr = (HK.cr || 0) * Math.exp(-dt * 4);
+  if (typeof asBody === 'function') try { asBody(HKP); } catch (e) {}   // Dec 8: air styles
   HKP.spine += (HK.cr || 0); HKP.hipPitch += (HK.cr || 0) * 0.3;   // still short of the ski? fold the chest down to it
   // feet ride the ski groups (ankle above the ski base, skis pointing where the old skis point)
   for (const [i, s] of [[0, 'L'], [1, 'R']]) {
@@ -9757,7 +9944,7 @@ function hkUpdate() {
     // the grabbed ski is pulled toward the hand; the other knee follows a bit
     const o = s, oth = s === 'L' ? 'R' : 'L'; HK.fd = HK.fd || { L: hv(), R: hv() }; const rx = f.x, ry = f.y, rz = f.z;
     f.x += HK.fo[o].x + HK.fo[oth].x * 0.3; f.y += HK.fo[o].y + HK.fo[oth].y * 0.35; f.z += HK.fo[o].z + HK.fo[oth].z * 0.3;
-    f.y = Math.min(f.y, HKP.hip.y - (gd ? 0.15 : 0.3));
+    f.y = Math.min(f.y, HKP.hip.y - (gd ? 0.15 : 0.3 - 0.18 * (P.st || 0)));
     HK.fd[s].set(f.x - rx, f.y - ry, f.z - rz);   // where the ski really ended up vs where the old rig had it
     f.y += chat * 0.004 * Math.sin(now * (33 + i * 4.7) + i) * Math.sin(now * 11.3 + i * 2);
     _hm2.decompose(_hs, _hqq, _hp);
@@ -9769,6 +9956,7 @@ function hkUpdate() {
   // legs never cross: the feet always stay at least a stance-width apart (a grab pulls the ski up, it can't drag it across your other leg)
   { const fl = HKP.feet.L, fr = HKP.feet.R, gap = fl.x - fr.x, min = 0.21 - 0.09 * (RS.gn || 0);   // Dec 8 v3: feet together on a rail
     if (gap < min) { const d = (min - gap) / 2; fl.x += d; fr.x -= d; if (HK.fd) { HK.fd.L.x += d; HK.fd.R.x -= d; } } }
+  if (typeof hkGroundFeet === 'function') try { hkGroundFeet(air, dt); } catch (e) {}   // Dec 8: skis sit flat on the snow (airstyle.js; after the stance spread, which moves feet up/down when the body banks)
   // hands and poles
   HK.pd = HK.pd || { L: hv(0, -0.7, -0.7), R: hv(0, -0.7, -0.7) }; HK.pv = HK.pv || { L: hv(), R: hv() };
   // Dec 8: arms ride with the shoulders. The hand targets live in root space, so when the chest twists (spin wind-up,
