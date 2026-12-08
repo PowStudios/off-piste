@@ -3474,8 +3474,8 @@ function airStep(dt){
   { const a=Math.min(1,dt*6); P.spinRateV=(P.spinRateV||0)+(P.spinRate-(P.spinRateV||0))*a; P.flipRateV=(P.flipRateV||0)+(P.flipRate-(P.flipRateV||0))*Math.min(1,dt*12); }
   P.spin+=P.spinRate*dt; P.flip+=P.flipRate*dt; P.spinMax=Math.max(P.spinMax||0,Math.abs(P.spin));
   try{ asRand(); }catch(e){}
-  if(IN.grab){ if(!P.grabName||(IN.grabWant&&IN.grabWant!==P.grabName&&P.grab<0.2)) P.grabName=IN.grabWant||'Crossed Japan'; P.grab=Math.min(1,P.grab+dt*4.2*(1.15-P.grab)); if(P.grab>0.7) P.grabT+=dt; }
-  else P.grab=Math.max(0,P.grab-dt*4.5*(0.25+P.grab));
+  if(IN.grab){ if(!P.grabName||(IN.grabWant&&IN.grabWant!==P.grabName&&P.grab<0.2)) P.grabName=IN.grabWant||'Crossed Japan'; P.grab=Math.min(1,P.grab+dt*apK()*4.2*(1.15-P.grab)); if(P.grab>0.7) P.grabT+=dt; }
+  else P.grab=Math.max(0,P.grab-dt*apK()*4.5*(0.25+P.grab));
   pxGrabTrack(dt); try{ asStep(dt); }catch(e){}
   { const hs=Math.hypot(P.vx,P.vz); if(hs>2 && hs<42){ const a=1+(window.__oldAir?3.2:(hs<32?0.8:0))*dt/hs; P.vx*=a; P.vz*=a; } } P.vy-=G*dt; try{ railGuide(dt,true); }catch(e){}
   P.x+=P.vx*dt; P.z+=P.vz*dt; P.y+=P.vy*dt; bounds();
@@ -8624,8 +8624,8 @@ function asStep(dt) {   // airStep, after the grab
   const want = (P.grab || 0) > 0.15 ? null : asWant();
   if (want && want !== P.stName && (P.st || 0) >= 0.25) P.st = Math.max(0, P.st - dt * 9);   // switching: let go of the old one fast
   if (want && (!P.stName || (want !== P.stName && (P.st || 0) < 0.25))) { if (P.stName !== want) { P.stName = want; P.stSd = Math.random() < 0.5 ? 1 : -1; } }
-  if (want && want === P.stName) P.st = Math.min(1, (P.st || 0) + dt * 5.5 * (1.15 - (P.st || 0)));
-  else P.st = Math.max(0, (P.st || 0) - dt * 5 * (0.3 + (P.st || 0)));
+  if (want && want === P.stName) P.st = Math.min(1, (P.st || 0) + dt * apK() * 5.5 * (1.15 - (P.st || 0)));   // apK: slower riders, slower moves (airpace.js)
+  else P.st = Math.max(0, (P.st || 0) - dt * apK() * 5 * (0.3 + (P.st || 0)));
   if (P.st > 0.55 && P.stName) { const l = P.stl || (P.stl = []); let e = l[l.length - 1];
     if (!e || e[0] !== P.stName) { e = [P.stName, 0]; l.push(e);
       if ((P.spinMax || 0) < 0.6 && Math.abs(P.flip || 0) < 0.8) { hudEls.liveDeg.textContent = ''; hudEls.liveSub.textContent = P.stName.toUpperCase(); hudEls.live.classList.add('on'); } }
@@ -8704,7 +8704,7 @@ function asPose0(mode, dt, now) {
   const e = e0 * e0 * (3 - 2 * e0), L = R.skiParts.L, Rr = R.skiParts.R, sd = P.stSd || 1, t = now * 0.001;
   switch (P.stName) {
     case 'Shifty': R.skis.rotation.y += sd * 1.2 * e; break;
-    case 'Twister': R.skis.rotation.y += 0.8 * e * Math.sin(t * 16); break;
+    case 'Twister': R.skis.rotation.y += 0.8 * e * Math.sin((P.airT || t) * 16 * apK()); break;
     case 'Spread Eagle': L.position.x -= 0.3 * e; Rr.position.x += 0.3 * e; L.position.y += 0.08 * e; Rr.position.y += 0.08 * e; L.rotation.z += AS_S.roll * 0.55 * e; Rr.rotation.z -= AS_S.roll * 0.55 * e; break;
     case 'Daffy': L.position.z -= 0.55 * e; Rr.position.z += 0.55 * e; L.position.y += 0.12 * e; Rr.position.y += 0.12 * e; L.rotation.x += AS_S.tip * 0.28 * e; Rr.rotation.x -= AS_S.tip * 0.28 * e; break;
     case 'Backscratcher': for (const s of [L, Rr]) { s.position.z += 0.45 * e; s.position.y += 0.35 * e; s.rotation.x -= AS_S.tip * 0.85 * e; } break;
@@ -10081,7 +10081,7 @@ function alPh() {   // phases of this air: pop, mid (tucked/floating), le (exten
   return { at, tl, T, big, pop, le, mid };
 }
 // smooth wobble: a few sines at odd rates per jump
-function alN(k, at) { const s = AL.seed + k * 13.7; return Math.sin(at * (2.1 + k * 0.37) + s) * 0.6 + Math.sin(at * (3.7 + k * 0.53) + s * 1.9) * 0.4; }
+function alN(k, at) { at *= apK(); /* apK: slow airs wobble slower (airpace.js) */ const s = AL.seed + k * 13.7; return Math.sin(at * (2.1 + k * 0.37) + s) * 0.6 + Math.sin(at * (3.7 + k * 0.53) + s * 1.9) * 0.4; }
 // body: called from animateRig's air branch; returns offsets for the rig targets
 function alAir() {
   if (!P.air) AL.was = false; const wp = alWP(); if (wp < 0.01) return null; const w = alW();
@@ -10115,7 +10115,7 @@ function alArm(sgn, i, now) {
   const n1 = alN(1, at), n6 = alN(6, at + i * 0.4);
   y += fl * (-sgn * n1 * 0.14 + n6 * 0.05); x += fl * sgn * (0.06 + 0.05 * alN(7, at + i)); z += fl * 0.07 * alN(8, at + i * 0.7);
   // long airs: a little windmill on the slow arm
-  if (h.big > 0.5) { const wm = (h.big - 0.5) * 2 * fl, ph = at * 5.5 + AL.seed + i * Math.PI; y += wm * Math.sin(ph) * 0.07; z += wm * Math.cos(ph) * 0.06; }
+  if (h.big > 0.5) { const wm = (h.big - 0.5) * 2 * fl, ph = at * 5.5 * apK() + AL.seed + i * Math.PI; y += wm * Math.sin(ph) * 0.07; z += wm * Math.cos(ph) * 0.06; }
   // drop: hands forward and a touch lower, ready to absorb
   z -= h.le * 0.12; y -= h.le * 0.06;
   return [x * w, y * w + py, z * w + pz];
@@ -10161,6 +10161,18 @@ function grSkis() {
 // asBody: chest fold and head
 function grBody(H) { const e = grE(); if (!e) return; const g = GS[P.grabName];
   H.spine += (g.sp || 0) * e; H.twist += (g.tw || 0) * 0.5 * e; H.look.x += (g.lk || 0) * e; }
+
+/* ===== Dec 8 (user): "the slower the player is skiing the slower the in air movement should be, grabs and stuff make it
+   look like the player is going faster than they are". Air moves (grab and style blend in/out, the balance wobble, arm
+   work, the Twister wiggle) ran at one fixed speed, tuned for big fast jumps, so a slow little hop snapped into a grab
+   like a full-send. apK() is a pace: 1 from ~50 km/h up (unchanged), easing down to 0.42 when you're barely moving.
+   Spins and flips are left alone (they have to get round in the time you're up there).
+   window.__noAirPace = true puts everything back. */
+function apK() {
+  if (window.__noAirPace) return 1;
+  const sp = Math.hypot(P.vx || 0, P.vz || 0), t = Math.min(1, Math.max(0, (sp - 3) / 11));
+  return 0.42 + 0.58 * t * t * (3 - 2 * t);
+}
 
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
