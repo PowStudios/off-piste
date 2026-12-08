@@ -1103,7 +1103,7 @@ button:active:not(:disabled){scale:.95;transition-duration:.06s}
   var ti=Math.floor(Math.random()*TIPS.length);function nt(){tip.textContent='Tip: '+TIPS[ti++%TIPS.length];}nt();var tipT=setInterval(nt,4200);
   var MS=['Waxing skis…','Grooming the park…','Dropping fresh powder…','Building kickers…','Almost there…'];
   var shown=0,done=false;
-  function ready(){ return !!window.__opReady; }
+  function ready(){ return !!window.__opReady && !!window.__mbReady; }   // Dec 8: also wait for the motion blur warm-up
   function tick(){
     if(done) return;
     var age=(Date.now()-t0)/1000, real=window.__ldP||0, ok=ready();
@@ -2430,7 +2430,7 @@ function animateRig(dt,now){
     if(P.pressT>0){ const pr=Math.min(1,P.pressT*5); if(BOARD) roll=0.3*pr; else pitch=0.3*pr; lift+=0.22*pr; lean-=0.22*pr; c+=0.12*pr; }
   } else if(mode==='air'){
     const sR=P.spinRateV||0, fR=P.flipRateV||0, fr=Math.min(1,Math.abs(fR)/6);
-    const bk=clamp(fR/3.5,0,1)*(1-0.5*Math.min(1,Math.abs(sR)/5))*(1-P.grab)*Math.min(1,Math.sin(P.flip*0.5)**2*1.6)*clamp(((P.tLand||9)-0.18)/0.35,0,1); RS.bk=bk;
+    const bk=clamp(fR/3.5,0,1)*(1-0.5*Math.min(1,Math.abs(sR)/5))*(1-P.grab)*Math.min(1,Math.sin(P.flip*0.5)**2*1.6+0.55*clamp(1-Math.abs(P.flip)/1.4,0,1))*clamp(((P.tLand||9)-0.18)/0.35,0,1); RS.bk=bk;
     c=0.2+fr*0.26+bk*0.55+P.grab*0.5; lift=fr*0.14+bk*0.12+P.grab*0.44; lean=0.18+fr*0.3*(1-bk)-bk*0.85+P.grab*0.72;
     { const k=Math.min(1,Math.abs(sR)/5);                      // committed spin: shoulders lead; slow tweak: shifty (upper body stays put)
       twist=k*clamp(sR*0.1,-0.7,0.7)+(1-k)*clamp(-P.spin*0.85,-0.95,0.95);
@@ -3324,7 +3324,7 @@ function airStep(dt){
       const capR=clamp(3.8+4.4*tl,5.4,11); if(P.flipN==null || P.flipDir!==dir || P.flipHold){ let n=Math.min(k+3,Math.floor((cur+0.5+5.2*Math.min(tl,3))/TAU)); if(n<=k) n=k+1; P.flipN=Math.max(n,mid?k+1:k); }
       while(P.flipN>k+1 && (P.flipN*TAU-cur-0.5)/tf>capR) P.flipN--;
       const go=P.flipN*TAU>cur+0.2, goal = go ? P.flipN*TAU : k*TAU+(k===0 && cur<1.5 ? 0.3 : 0);
-      P.flipHold=!go; P.flipGoal=goal; P.flipDir=dir; P.flipFinD=0; if(go && dir*P.flipRate<5) P.flipRate=dir*5;
+      P.flipHold=!go; P.flipGoal=goal; P.flipDir=dir; P.flipFinD=0; if(go && dir*P.flipRate<6.5) P.flipRate=dir*6.5;
       fT=dir*(go ? clamp((goal-cur)/tf, 5, capR+1.5) : clamp((goal-cur)/tf, -3, 6));
     } else { P.flipGoal=null; P.flipN=null; if(iy) fT=-yIn*(P.airT<0.2?6.5:2.5);
       if(!iy && P.airT>0.12 && P.tLand<5 && (P.flipFinD || Math.abs(P.flipRate)>1.5)){ const d=P.flipFinD||Math.sign(P.flipRate), cur=d*P.flip, goal=Math.ceil((cur-0.6)/TAU)*TAU;
@@ -3336,8 +3336,8 @@ function airStep(dt){
       P.flipGoal=(next-cur)/tl<=10.5 ? next : Math.round(cur/TAU)*TAU; P.flipDir=dir; }
     fT = dir*clamp((P.flipGoal-cur)/tl, P.flipGoal>cur+0.2?5:-3, 10.5);
   } else P.flipGoal=null; }
-  if(iy && P.airT<=0.04 && -Math.sign(yIn)*P.flipRate<4) P.flipRate=-Math.sign(yIn)*4;
-  P.flipRate+=(fT-P.flipRate)*Math.min(1,(iy||fin?14:2.5)*dt);
+  if(iy && P.airT<=0.04 && -Math.sign(yIn)*P.flipRate<5.5) P.flipRate=-Math.sign(yIn)*5.5;
+  P.flipRate+=(fT-P.flipRate)*Math.min(1,(iy||fin?20:2.5)*dt);
   if(P.airT>0.04){
     let tL;
     if(window.__flipFix!==false){ const ds=0.05; let prev=P.y-physH(P.x,P.z); tL=prev<=0?0:4;
@@ -7743,7 +7743,61 @@ setTimeout(function () {
 
 // ===== Dec 8 (user): lag on the first jump, and on every jump on a Chromebook. The spin motion blur built a render target
 // and recompiled every rider shader the first time you spun, then drew the rider 8 more times a frame while spinning. Off.
-setTimeout(function () { try { MB.ok = false; } catch (e) {} }, 0);
+// Dec 8 later (user): motion blur back, with a loading screen so there's no first-spin lag spike. The hitch was building the
+// half-res blur buffer and compiling the rider's shaders for it mid-air. Now that happens behind the loading screen: once at
+// boot (the boot loader waits for it), and again behind a short "Loading" card when you drop in with a different outfit.
+// Cheaper too: 5 extra rider draws a frame instead of 8, and if spinning with blur ever runs slow it switches itself off.
+setTimeout(function () { try { MB.ok = true; MB.K = 5; } catch (e) {} }, 0);
+function mbKey() { const ids = []; try { for (const o of mbObjs()) o.traverse((n) => { if (n.isMesh && n.visible) { for (const m of (Array.isArray(n.material) ? n.material : [n.material])) if (m) ids.push(m.uuid); } }); } catch (e) {} return ids.join(','); }
+function mbWarmNow() {
+  if (!MB.ok || GFX.level === 'low' || reduceMotion) return;
+  const objs = mbObjs(), cull = [], mask = camera.layers.mask, bg = scene.background, ac = renderer.autoClear, cc = new THREE.Color(), ca = renderer.getClearAlpha(); renderer.getClearColor(cc);
+  try {
+    if (!MB.lights) { MB.lights = []; scene.traverse((o) => { if (o.isLight) { o.layers.enable(MB.L); MB.lights.push(o); } }); }
+    for (const o of objs) o.traverse((n) => { n.layers.enable(MB.L); if (n.isMesh) { cull.push([n, n.frustumCulled]); n.frustumCulled = false; } });
+    renderer.getDrawingBufferSize(MB.sz); const w = Math.max(2, MB.sz.x >> 1), h = Math.max(2, MB.sz.y >> 1);
+    if (!MB.rt) MB.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }); else if (MB.rt.width !== w || MB.rt.height !== h) MB.rt.setSize(w, h);
+    scene.background = null; camera.layers.set(MB.L);
+    renderer.setRenderTarget(MB.rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, camera);
+    renderer.setRenderTarget(null); MB.quad.material.map = MB.rt.texture; MB.quad.material.opacity = 0; renderer.autoClear = false; renderer.render(MB.qs, MB.qc);
+  } catch (e) { console.warn('blur warm-up', e); }
+  finally { camera.layers.mask = mask; scene.background = bg; renderer.autoClear = ac; renderer.setClearColor(cc, ca); renderer.setRenderTarget(null); for (const [n, c] of cull) n.frustumCulled = c; }
+  MB.warmKey = mbKey();
+}
+const MBL = { el: null };
+function mbLoadCard(on) {
+  if (!MBL.el) { const d = document.createElement('div'); d.id = 'mbLoad'; d.innerHTML = '<b>Loading</b><i></i>'; document.body.append(d);
+    const st = document.createElement('style'); st.textContent = '#mbLoad{position:fixed;inset:0;z-index:99990;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(120% 90% at 50% 110%,#2a3b78 0%,#141a3a 45%,#070a18 100%);color:#fff;opacity:0;pointer-events:none;transition:opacity .18s}#mbLoad.on{opacity:1;pointer-events:auto}#mbLoad b{font:800 italic 34px "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;letter-spacing:.04em}#mbLoad i{width:min(220px,50vw);height:8px;background:linear-gradient(90deg,#ffd21f 0 40%,rgba(255,255,255,.12) 40%);background-size:250% 100%;transform:skewX(-14deg);animation:mbLd 0.8s linear infinite}@keyframes mbLd{from{background-position:100% 0}to{background-position:-150% 0}}';
+    document.head.append(st); MBL.el = d; }
+  MBL.el.classList.toggle('on', !!on);
+}
+(function () {
+  const raf = () => new Promise((r) => requestAnimationFrame(r));
+  // boot: warm as soon as the rider is in, while the boot loader is still up (it waits for __mbReady; 25 s safety cap there)
+  (async function boot() {
+    for (let i = 0; i < 600 && !window.__opReady; i++) await new Promise((r) => setTimeout(r, 50));
+    await raf(); await raf();
+    try { mbWarmNow(); } catch (e) {}
+    window.__mbReady = 1;
+  })();
+  // drop-in: outfit changed since the last warm-up -> short loading card while it re-warms
+  let was = null, busy = false, slow = 0, last = 0;
+  (async function watch() {
+    for (;;) {
+      await raf();
+      let st; try { st = state; } catch (e) { continue; }
+      if (st === 'play' && was !== 'play' && !busy && MB.ok && GFX.level !== 'low' && !reduceMotion && mbKey() !== MB.warmKey) {
+        busy = true; mbLoadCard(true); await raf(); await raf();
+        try { mbWarmNow(); } catch (e) {}
+        await raf(); mbLoadCard(false); busy = false;
+      }
+      was = st;
+      // safety: if frames with blur on run slow (old laptops/Chromebooks), turn it off for this session
+      const now = performance.now(), dt = now - last; last = now;
+      if (MB.ok && MB.a > 0.3 && dt < 500) { slow = dt > 34 ? slow + 1 : Math.max(0, slow - 1); if (slow > 24) { MB.ok = false; console.info('motion blur off: too slow here'); } }
+    }
+  })();
+})();
 
 // ===== Dec 8 (user): the bindings were wider than the snowboard (42 cm on a 26 cm board). Squeeze them to fit inside its edges =====
 setInterval(function () {
@@ -8369,7 +8423,7 @@ function hkUpdate() {
   if (BOARD && !(P.crash > 0) && state !== 'title') { const nose = (window.__bLS != null ? window.__bLS : 1) * (Math.cos(P.stance || 0) >= 0 ? 1 : -1), k = P.air ? 0.6 : 1;
     HKP.look.x += nose * 1.05 * k; HKP.twist += nose * 0.32 * k; HKP.hipYaw += nose * 0.1 * k; HKP.look.y += 0.22 * k; }
   // backflip arch (user's ref clip): chest and head thrown way back toward the ski tails, hips opening, knees bent
-  { const tgt = P.air && !P.crash ? Math.max(0, Math.min(1, RS.bk || 0)) : 0; HK.ar = (HK.ar || 0) + (tgt - (HK.ar || 0)) * (tgt > (HK.ar || 0) ? 0.12 : 0.3); const ar = HK.ar;
+  { const tgt = P.air && !P.crash ? Math.max(0, Math.min(1, RS.bk || 0)) : 0; HK.ar = (HK.ar || 0) + (tgt - (HK.ar || 0)) * (tgt > (HK.ar || 0) ? 0.25 : 0.3); const ar = HK.ar;
     HKP.spine -= ar * 1.15; HKP.hipPitch -= ar * 0.4; HKP.look.y -= ar * 0.75; }
   // ======================= detail layer: every small thing moves =======================
   const now = performance.now() * 0.001, dt = Math.min(0.05, Math.max(0.001, now - (HK.t || now))); HK.t = now;
