@@ -3516,10 +3516,11 @@ function updateCamera(dt,now){
   camLook.copy(camFocus); camLook.y+=0.22;
   { if(!CAM.aim) CAM.aim=new THREE.Vector3().copy(camLook);
     const air=P.air&&P.airT>0.12; if(air) CAM.loose=1; else CAM.loose=Math.max(0,(CAM.loose||0)-dt*1.4);
-    if(window.__looseCam!==true) CAM.loose=0;
     const rp=HQ.rp||(HQ.rp=new THREE.Vector3()), rc=HQ.rc||(HQ.rc=new THREE.Vector3()); rc.set(P.x,P.y+0.85,P.z);
-    if(air && !CAM.wasAir){ CAM.side=Math.random()<0.5?-1:1; CAM.off=(CAM.off||new THREE.Vector3()).copy(CAM.aim).sub(rc); } CAM.wasAir=air;
-    if(air && CAM.loose){ camera.updateMatrixWorld(); const rt=rp.setFromMatrixColumn(camera.matrixWorld,0), s=0;
+    if(air && !CAM.wasAir){ CAM.side=Math.random()<0.5?-1:1; CAM.off=(CAM.off||new THREE.Vector3()).copy(CAM.aim).sub(rc); (CAM.ahead||(CAM.ahead=new THREE.Vector3())).copy(CAM.aim); } CAM.wasAir=air;
+    if(air && CAM.loose){ const hv=Math.hypot(P.vx,P.vz)||1; tmpV.set(camFocus.x+P.vx/hv*14, camFocus.y-0.9+clamp(P.vy*0.12,-2.5,1), camFocus.z+P.vz/hv*14);
+      CAM.ahead.lerp(tmpV,1-Math.exp(-3*dt)); CAM.aim.copy(CAM.ahead); CAM.off.copy(CAM.aim).sub(rc); }
+    else if(false){ camera.updateMatrixWorld(); const rt=rp.setFromMatrixColumn(camera.matrixWorld,0), s=0;
       tmpV.set(rt.x*s, clamp(-P.vy*0.07,-0.6,0.6), rt.z*s); CAM.off.lerp(tmpV,1-Math.exp(-1.6*dt)); CAM.aim.copy(rc).add(CAM.off); }
     else { if(!CAM.off) CAM.off=new THREE.Vector3().copy(camLook).sub(rc); const k=2.4+(1-CAM.loose)*(1-CAM.loose)*45;
       CAM.off.lerp(tmpV.copy(camLook).sub(rc),1-Math.exp(-k*dt)); CAM.aim.copy(rc).add(CAM.off); }
