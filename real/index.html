@@ -875,7 +875,8 @@ body:not(.lobby) .sheet::before,body:not(.lobby) .sheet::after{display:none}
 .acctChip{display:flex;align-items:center;gap:6px;padding:7px 12px;margin-right:8px;border:0;border-radius:3px;background:rgba(0,0,0,.35);color:#fff;font:italic 800 16px/1 var(--lbFont,inherit);cursor:pointer;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis;transition:background .15s,transform .12s}
 .acctChip::before{content:'';width:14px;height:14px;flex:none;border-radius:50% 50% 40% 40%;background:radial-gradient(circle at 50% 32%,#fff 0 28%,transparent 30%),radial-gradient(ellipse at 50% 100%,#fff 0 46%,transparent 48%);opacity:.85}
 .acctChip:hover{background:rgba(0,0,0,.55);transform:translateY(-1px)}
-.acctChip:not(.in){background:#ffd21f;color:#111}.acctChip:not(.in)::before{filter:invert(1)}
+.acctChip:not(.in){background:#ffd21f;color:#111;animation:acctPulse 2.4s ease-in-out infinite}@keyframes acctPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,210,31,.75)}50%{box-shadow:0 0 0 7px rgba(255,210,31,0)}}
+.acctTabs{display:flex;gap:6px;margin:0 0 16px}.acctTabs button{flex:1;padding:11px 8px;border:0;border-radius:3px;background:rgba(255,255,255,.12);color:inherit;font:italic 800 16px/1 var(--lbFont,inherit);cursor:pointer}.acctTabs button.on{background:#ffd21f;color:#111}.acctChip:not(.in)::before{filter:invert(1)}
 .acct{display:grid;gap:12px;max-width:420px}
 .acctCard{border-left:4px solid #ffd21f;background:rgba(255,255,255,.06);padding:10px 14px;border-radius:0 6px 6px 0}
 .acctCard small{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#ffd21f}
@@ -1942,6 +1943,7 @@ function treeViewCheck(){ if(!ART.tree || state==='title') return; camera.getWor
   const y=Math.atan2(TV.dir.x,TV.dir.z); let dy=Math.abs(y-TV.yaw); if(dy>Math.PI) dy=TAU-dy;
   if(dy>0.3 || Math.hypot(camera.position.x-TV.x,camera.position.z-TV.z)>(state==='play'?2.5:12)) packTrees(); }
 function cullTrees(){ packTrees(); }
+function treeThin(x,z,ad){ if(GFX.level!=='low' || !ART.tree || window.__thinTrees===false) return false; let h=Math.sin(x*12.9898+z*78.233)*43758.5453; h-=Math.floor(h); return h<(ad>25?0.65:0.4); }
 function setTree(slot,x,y,z,s){
   const ry = wrand(0,TAU);
   if(ART.tree){
@@ -2142,7 +2144,7 @@ function genChunk(z0,z1){
     const fr=0.55*s, gA=groundH(x+fr,z), gB=groundH(x-fr,z), gC=groundH(x,z+fr), gD=groundH(x,z-fr);
     if(Math.max(Math.abs(gA-gB),Math.abs(gC-gD))/(2*fr)>2.1) continue;
     const slot=freeT.pop(), y=Math.min(gA,gB,gC,gD,groundH(x,z));
-    setTree(slot,x,y,z,s); objs.push({type:'tree',x,z,y,r:0.45*s,h:7*s,slot});
+    setTree(slot,x,y,z,s); if(treeThin(x,z,Math.abs(dx))){ treeM[slot*16+15]=0; freeT.push(slot); continue; } objs.push({type:'tree',x,z,y,r:0.45*s,h:7*s,slot});
   }
   for(let i=0;i<Math.round(0*GENMOD.rocks);i++){
     const z=wrand(z1,z0), x=center(z)+wrand(-28,28)*(LEVEL==='everest'?1.5:1);
@@ -2666,7 +2668,7 @@ const NF = isTouch?900:1800;
 /* Graphics levels. Auto picks by device (Chromebooks and 4-core machines start on Low/Medium) and steps down
    by itself if the frame rate stays under ~40 fps. */
 const GFX_LEVELS={
-  low:   {name:'Low',    ratio:0.85,  shadows:false, map:512,  soft:false, parts:0.4,  flakes:0.25, treeD:150},
+  low:   {name:'Low',    ratio:0.75,  shadows:false, map:512,  soft:false, parts:0.35, flakes:0.2,  treeD:130},
   medium:{name:'Medium', ratio:1,    shadows:true,  map:1024, soft:false, parts:0.75, flakes:0.6,  treeD:230},
   high:  {name:'High',   ratio:2,    shadows:true,  map:2048, soft:true,  parts:1,    flakes:1,    treeD:1e9}
 };
@@ -2680,7 +2682,7 @@ function autoLevel(){
 function applyGfx(level){
   const L2=GFX_LEVELS[level]; if(level!==GFX.level) GFX.scale=1; GFX.level=level; GFX.parts=L2.parts; GFX.flakes=L2.flakes; GFX.treeD=L2.treeD;
   const dpr=window.devicePixelRatio||1;
-  renderer.setPixelRatio(Math.max(Math.min(1,dpr)*(level==='low'?0.62:0.9), GFX.scale*(level==='low' ? Math.min(1,dpr)*L2.ratio : Math.min(dpr, isTouch?Math.min(1.5,L2.ratio):L2.ratio))));
+  renderer.setPixelRatio(Math.max(Math.min(1,dpr)*(level==='low'?0.5:0.9), GFX.scale*(level==='low' ? Math.min(1,dpr)*L2.ratio : Math.min(dpr, isTouch?Math.min(1.5,L2.ratio):L2.ratio))));
   cullTrees();
   resize();
   sunLight.castShadow=L2.shadows;
@@ -2696,10 +2698,10 @@ function setGfxMode(mode){
 }
 // Auto mode watches the real frame rate while you ride and steps down a level if it stays low
 function gfxWatch(rdt){
-  if(GFX.mode!=='auto' || state!=='play' || (GFX.level==='low' && GFX.scale<=0.75)) return;
+  if(GFX.mode!=='auto' || state!=='play' || (GFX.level==='low' && GFX.scale<=0.62)) return;
   GFX.fpsAcc+=rdt; GFX.fpsN++; GFX.fpsT+=rdt;
   if(GFX.fpsT>=2.5){ const fps=GFX.fpsN/GFX.fpsAcc; GFX.fpsT=GFX.fpsN=GFX.fpsAcc=0;
-    if(fps<42){ if(GFX.level!=='low') applyGfx(GFX.level==='high'?'medium':'low'); else { GFX.scale=Math.max(0.75,GFX.scale-0.1); applyGfx('low'); GFX.parts=0.25; GFX.flakes=0.12; GFX.treeD=110; cullTrees(); } } }
+    if(fps<42){ if(GFX.level!=='low') applyGfx(GFX.level==='high'?'medium':'low'); else { GFX.scale=Math.max(0.62,GFX.scale-0.1); applyGfx('low'); GFX.parts=0.25; GFX.flakes=0.12; GFX.treeD=110; cullTrees(); } } }
 }
 const fPos=new Float32Array(NF*3), fSize=new Float32Array(NF), fAlpha=new Float32Array(NF);
 for(let i=0;i<NF;i++){ fPos[i*3]=rand(-35,35); fPos[i*3+1]=rand(-12,22); fPos[i*3+2]=rand(-35,35); fSize[i]=rand(0.05,0.13); fAlpha[i]=rand(0.4,0.9); }
@@ -3388,8 +3390,14 @@ function airStep(dt){
     if(ix && P.airT>0.05 && P.tLand<5){ const cur=dI*(P.takeStance+P.spin), tl=Math.max(P.tLand,0.2);
       if(P.spinGoal==null || P.spinDir!==dI || (cur>P.spinGoal+0.25 && ((Math.floor(cur/Math.PI+0.05)+1)*Math.PI-cur)/tl<=7.5)){ let k=Math.floor(cur/Math.PI+0.05)+1, n=0; while(n++<12 && ((k+1)*Math.PI-cur)/tl<=7.0) k++; P.spinGoal=k*Math.PI; P.spinDir=dI; }
       sT=dI*clamp((P.spinGoal-cur)/Math.max(0.1,tl*0.8-0.04),cur<P.spinGoal-0.05?5.2:-2.5,11)*Math.min(1,Math.abs(IN.x)/0.6); }
-    else P.spinGoal=null;
-    P.spinRate+=(sT-P.spinRate)*Math.min(1,(ix?(P.spinGoal!=null?8:6):2.2)*dt); }
+    else { P.spinGoal=null;
+      if(window.__airDrift!==false && P.airT>0.05 && Math.abs(P.spinRate)>1){ const d=Math.sign(P.spinRate), r0=Math.abs(P.spinRate), cur=d*(P.takeStance+P.spin);
+        if(!P.spinDrift) P.spinDG=null;
+        if(P.tLand<5){ const tl=Math.max(P.tLand,0.2), tf=Math.max(0.1,tl-0.12), lo=Math.ceil(cur/Math.PI-0.1)*Math.PI;
+          if(P.spinDG==null){ const pr=(cur+r0*tf)/Math.PI; let best=null; for(const c of [Math.floor(pr)*Math.PI,Math.ceil(pr)*Math.PI]){ if(c<lo || (c-cur)/tf>11) continue; if(best==null || Math.abs((c-cur)/tf-r0)<Math.abs((best-cur)/tf-r0)) best=c; } P.spinDG=best!=null?best:lo; }
+          const g=Math.max(lo,P.spinDG); sT=d*clamp((g-cur)/tf,-2.5,11); }
+        else sT=d*r0; P.spinDrift=1; } else P.spinDrift=0; }
+    if(ix) P.spinDG=null; P.spinRate+=(sT-P.spinRate)*Math.min(1,(ix?(P.spinGoal!=null?8:6):P.spinDrift?5:2.2)*dt); }
   // flip pacing: holding forward/back aims for the next whole flip that fits in the air you have;
   // if there isn't room for one, it holds you level instead of over/under-rotating you into the snow
   let fT=-yIn*6.0;
@@ -3402,10 +3410,11 @@ function airStep(dt){
       const capR=clamp(3.8+4.4*tl,5.4,11); if(P.flipN==null || P.flipDir!==dir || P.flipHold){ let n=Math.min(k+3,Math.floor((cur+0.5+5.2*Math.min(tl,3))/TAU)); if(n<=k) n=k+1; P.flipN=Math.max(n,mid?k+1:k); }
       while(P.flipN>k+1 && (P.flipN*TAU-cur-0.5)/tf>capR) P.flipN--;
       const go=P.flipN*TAU>cur+0.2, goal = go ? P.flipN*TAU : k*TAU+(k===0 && cur<1.5 ? 0.3 : 0);
-      P.flipHold=!go; P.flipGoal=goal; P.flipDir=dir; P.flipFinD=0; if(go && dir*P.flipRate<6.5) P.flipRate=dir*6.5;
+      P.flipHold=!go; P.flipGoal=goal; P.flipDir=dir; P.flipFinD=0; P.flipDG=null; if(go && dir*P.flipRate<6.5) P.flipRate=dir*6.5;
       fT=dir*(go ? clamp((goal-cur)/tf, 5, capR+1.5) : clamp((goal-cur)/tf, -3, 6));
     } else { P.flipGoal=null; P.flipN=null; if(iy) fT=-yIn*(P.airT<0.2?6.5:2.5);
-      if(!iy && P.airT>0.12 && P.tLand<5 && (P.flipFinD || Math.abs(P.flipRate)>1.5)){ const d=P.flipFinD||Math.sign(P.flipRate), cur=d*P.flip, goal=Math.ceil((cur-0.6)/TAU)*TAU;
+      if(!iy && P.airT>0.12 && P.tLand<5 && (P.flipFinD || Math.abs(P.flipRate)>1.5)){ const d=P.flipFinD||Math.sign(P.flipRate), cur=d*P.flip; let goal=Math.ceil((cur-0.6)/TAU)*TAU;
+        if(window.__airDrift!==false){ if(!P.flipFinD){ const lo=goal; goal=Math.max(lo,Math.round((cur+Math.abs(P.flipRate)*tl)/TAU)*TAU); while(goal>lo && (goal-cur)/tf>11) goal-=TAU; P.flipDG=goal; } else if(P.flipDG!=null) goal=Math.max(goal,P.flipDG); }
         if(goal-cur>0.05){ fT=d*clamp((goal-cur)/tf,5,11); P.flipFinD=d; fin=true; } else { fT=d*clamp((goal-cur)/0.15,-4,4); P.flipFinD=d; fin=true; } } }
   } else {
   if(iy && P.airT>0.12 && P.tLand<5){
@@ -5742,7 +5751,7 @@ function pvSpray(x, it) {
   document.querySelectorAll('.coinSum,#shop .coins b,#shopCoins').forEach((el) => bump.observe(el, { childList: true, characterData: true, subtree: true }));
 })();
 // ===== accounts: username + password + email; your progress is saved to the server and follows you to any device =====
-const ACCT = { url: 'https://off-piste-accounts.rhlol.workers.dev', tok: null, user: null, ver: 0, last: '', mode: 'login', busy: false, err: '', msg: '' };
+const ACCT = { url: 'https://off-piste-accounts.rhlol.workers.dev', tok: null, user: null, ver: 0, last: '', mode: 'signup', busy: false, err: '', msg: '' };
 const ACCT_KEYS = /^(op-gear|op-owned|op-look|op-coins|op-ch|op-ch-paid|op-career|op-back-refund|op-claim|op-everest|op-tut|op-resort|op-daily-[\w-]{1,40}|violet-hour-best|violet-hour-name|off-piste-outfit)$/;
 try { const a = JSON.parse(localStorage.getItem('op-acct') || 'null'); if (a && a.tok) { ACCT.tok = a.tok; ACCT.user = a.user; ACCT.ver = a.ver | 0; } } catch (e) {}
 function acctStore() { try { if (ACCT.tok) localStorage.setItem('op-acct', JSON.stringify({ tok: ACCT.tok, user: ACCT.user, ver: ACCT.ver })); else localStorage.removeItem('op-acct'); } catch (e) {} }
@@ -5787,7 +5796,7 @@ function acctChip() {
   if (!ACCT.up && !ACCT.tok) { if (c) c.hidden = true; return; }
   if (c) c.hidden = false;
   if (!c) { c = document.createElement('button'); c.type = 'button'; c.id = 'acctChip'; c.className = 'acctChip'; c.addEventListener('click', () => acctOpen()); bar.before(c); }
-  c.textContent = ACCT.user ? ACCT.user : 'Sign in'; c.classList.toggle('in', !!ACCT.user); c.setAttribute('aria-label', ACCT.user ? 'Account: ' + ACCT.user : 'Sign in or make an account');
+  c.textContent = ACCT.user ? ACCT.user : (innerWidth < 700 ? 'Sign up' : 'Create account'); c.classList.toggle('in', !!ACCT.user); c.setAttribute('aria-label', ACCT.user ? 'Account: ' + ACCT.user : 'Sign in or make an account');
 }
 setInterval(acctChip, 1500); setTimeout(acctChip, 300);
 function acctSheet() {
@@ -5806,6 +5815,7 @@ function acctRender() {
   const field = (label, type, id, ac, max) => { const l = el('label', 'mpfield'); l.append(el('span', null, label)); const i = document.createElement('input'); i.type = type; i.id = id; i.autocomplete = ac; i.maxLength = max || 128; i.spellcheck = false; if (kept[id] != null) i.value = kept[id]; l.append(i); box.append(l); return i; };
   const btn = (txt, fn, cls) => { const b = el('button', cls || 'go'); b.type = 'button'; b.innerHTML = txt + '<span aria-hidden="true">›</span>'; b.disabled = ACCT.busy; b.addEventListener('click', fn); box.append(b); return b; };
   const link = (txt, mode) => { const a = el('button', 'acctLink', txt); a.type = 'button'; a.addEventListener('click', () => { ACCT.mode = mode; ACCT.err = ''; ACCT.msg = ''; acctRender(); }); box.append(a); };
+  if (ACCT.mode === 'signup' || ACCT.mode === 'login') { const tb = el('div', 'acctTabs'); for (const [m, t] of [['signup', 'Create account'], ['login', 'Log in']]) { const b = el('button', m === ACCT.mode ? 'on' : '', t); b.type = 'button'; b.addEventListener('click', () => { ACCT.mode = m; ACCT.err = ''; ACCT.msg = ''; acctRender(); }); tb.append(b); } box.append(tb); }   // Dec 8 (user: friend was lost making an account)
   const run = async (fn) => { if (ACCT.busy) return; ACCT.busy = true; ACCT.err = ''; acctRender(); try { await fn(); } catch (e) { ACCT.err = e.message; } ACCT.busy = false; acctRender(); };
   if (ACCT.mode === 'in') {
     const card = el('div', 'acctCard'); card.append(el('small', null, 'Signed in as'), el('b', null, ACCT.user), el('p', null, 'Your coins, items, locker and challenges save to your account and load on any device you sign in on.')); box.append(card);
@@ -7580,7 +7590,7 @@ function frSheet() {
   const s = document.createElement('section'); s.className = 'sheet'; s.id = 'sheetFriends'; s.hidden = true; s.setAttribute('aria-label', 'Friends');
   s.innerHTML = '<header><button class="back">‹ Back</button><h2>Friends</h2></header>' +
     '<div class="frMe"><small>Your username</small><b id="frMyId"></b></div>' +
-    '<button type="button" class="frSign" hidden>Sign in to add friends</button>' +
+    '<button type="button" class="frSign" hidden>Make a free account to add friends</button>' +
     '<form class="frAdd"><input id="frIn" maxlength="17" placeholder="Their username" autocomplete="off" spellcheck="false"><button type="submit">Add</button></form>' +
     '<p class="note" id="frNote">Type a friend\'s username to send a request. Once they accept, you\'ll see when they\'re online and can join their game.</p>' +
     '<button type="button" class="frLink">Copy invite link</button><div class="frList" id="frList"></div>';
@@ -7631,7 +7641,7 @@ function frRender() {
 // the Friends button on the play screen (where Multiplayer used to be)
 function frSide() { const em = document.getElementById('frSum'); if (!em) return; const now = Date.now();
   const n = frList().filter((f) => frLive(f.id)).length, q = frIn().length;
-  em.textContent = !frMe() ? 'Sign in to add' : q ? q + (q > 1 ? ' requests' : ' request') : n ? n + ' online' : frList().length ? 'None online' : 'Add friends'; }
+  em.textContent = !frMe() ? 'Sign up to add' : q ? q + (q > 1 ? ' requests' : ' request') : n ? n + ' online' : frList().length ? 'None online' : 'Add friends'; }
 function frOpen() { frSheet(); openSheet('sheetFriends'); frRender(); frSync(true); }
 setTimeout(function () {
   const side = document.querySelector('.lbSide');
