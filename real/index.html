@@ -1711,7 +1711,7 @@ function baseH(x,z){
   h += lvShape(x,z);
   if(LEVEL==='alpine'){ const dx=x-center(z);   // big soft rollers across the fall line, side hits, and a broad dish toward the middle
     const rl=Math.max(0,Math.sin(z*0.06+0.8*Math.sin(x*0.03))); h += 1.9*rl*rl*(0.6+0.4*Math.sin(x*0.05+z*0.01)) + 1.2*Math.sin(x*0.035-z*0.02+0.4)*Math.sin(z*0.025+1.1) + 0.006*dx*dx*Math.exp(-dx*dx/2400); }
-  { const e = Math.abs(x-center(z)) - (LEVEL==='park' ? 36 : LEVEL==='mega' ? 26 : LEVEL==='basin' ? 58 : LEVEL==='back' ? 32 : 20);   // no walls: the sides roll up gently into shoulders, then far ridges
+  { const e = Math.abs(x-center(z)) - (LEVEL==='park' ? 58 : LEVEL==='mega' ? 26 : LEVEL==='basin' ? 58 : LEVEL==='back' ? 32 : 20);   // no walls: the sides roll up gently into shoulders, then far ridges
     if(e>0){ const s=Math.min(1,e/35), r=e*e/(e+14);
       h += r*0.13 + s*s*(5.5*Math.sin(x*0.021+z*0.013+1.1)*Math.sin(z*0.017-x*0.009) + 3*Math.sin(x*0.047-z*0.031+2.3) + 1.4*Math.sin(x*0.09+z*0.07+0.5)) + (e>90 ? Math.min(55,(e-90)*0.2)*(0.75+0.25*Math.sin(z*0.004+x*0.003)) : 0); } }
   return h;
@@ -2128,7 +2128,7 @@ function genChunk(z0,z1){
     const R=wrand(3.5,6.5), p={type:'pillow',x,z,R,R2:R*R,H:wrand(0.8,1.9),key:Math.floor(z/16)};
     if(!buckets.has(p.key)) buckets.set(p.key,[]); buckets.get(p.key).push(p); objs.push(p);
   }
-  const nT = LEVEL==='everest' ? 0 : Math.round((LEVEL==='glades' ? 46 : LEVEL==='alpine' ? 34 : LEVEL==='basin' ? 90 : LEVEL==='creek' ? 44 : LEVEL==='spines' ? 6 : 26)*GENMOD.trees*0.6), open = LEVEL==='park' ? 44 : LEVEL==='mega' ? 27 : LEVEL==='alpine' ? 24 : LEVEL==='creek' ? 12 : LEVEL==='cattrack' ? 18 : LEVEL==='pipe' ? 19 : LEVEL==='back' ? 22 : 13, keep = LEVEL==='glades' ? 0.62 : 0.16;
+  const nT = LEVEL==='everest' ? 0 : Math.round((LEVEL==='glades' ? 46 : LEVEL==='alpine' ? 34 : LEVEL==='basin' ? 90 : LEVEL==='creek' ? 44 : LEVEL==='spines' ? 6 : 26)*GENMOD.trees*0.6), open = LEVEL==='park' ? 60 : LEVEL==='mega' ? 27 : LEVEL==='alpine' ? 24 : LEVEL==='creek' ? 12 : LEVEL==='cattrack' ? 18 : LEVEL==='pipe' ? 19 : LEVEL==='back' ? 22 : 13, keep = LEVEL==='glades' ? 0.62 : 0.16;
   for(let i=0;i<nT;i++){
     const z=wrand(z1,z0), dx=wrand(-58,58)*(LEVEL==='basin'?1.9:LEVEL==='alpine'?1.3:LEVEL==='back'?1.6:1);
     if(Math.abs(dx)<open && (LEVEL==='park'||LEVEL==='mega'||LEVEL==='pipe'||WR()>keep)) continue;
@@ -7460,11 +7460,12 @@ function pkLay() {
   const shuf = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(q() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   // Dec 8 (user): a longer run, laid out like a real park: three lanes (big tables left, mediums down the middle, jibs on pads right)
   const kinds = ['tables', 'stagger', 'jib', 'big', 'roll', 'mix', 'step', 'lanes'];
-  let mid = shuf([...kinds, ...kinds, 'lanes']).filter((k, i, a) => (i === 0 ? k !== 'lanes' : k !== a[i - 1])).slice(0, 13);
-  const last = pick(['jib', 'mix', 'lanes'].filter((k) => k !== mid[mid.length - 1]));
-  const steps = ['warm', 'lanes', ...mid.slice(0, 6), 'booter', ...mid.slice(6), last];
+  // Dec 8b (user: "still looks the same"): every other section is the photo's three-lane layout, starting with one
+  const oth = shuf(kinds.filter((k) => k !== 'lanes' && k !== 'roll')), mid = [];
+  for (let i = 0; i < 18; i++) mid.push(i % 2 ? oth[(i >> 1) % oth.length] : 'lanes');
+  const steps = ['lanes', ...mid.slice(1, 6), 'booter', ...mid.slice(6), 'lanes'];
   // between jump sections: sometimes a long straight groomer, sometimes a jib line on the slope, sometimes straight on
-  const seq = []; steps.forEach((k, i) => { seq.push(k); if (i < steps.length - 1 && q() < 0.45) seq.push(q() < 0.5 ? 'cruise' : 'flow'); });
+  const seq = []; steps.forEach((k, i) => { seq.push(k); if (i < steps.length - 1 && q() < 0.3) seq.push(q() < 0.4 ? 'cruise' : 'flow'); });
   const BIG = { lanes: 'l', warm: 's', tables: 'l', stagger: 'l', jib: 's', big: 'xl', roll: 'm', mix: 'l', step: 'm', booter: 'xxl' };
   const LND = { s: [22, 0.40], m: [25, 0.42], l: [29, 0.44], xl: [32, 0.46], xxl: [38, 0.48] };
   const D = { lanes: 56, warm: 44, tables: 50, stagger: 54, jib: 60, big: 52, roll: 56, mix: 52, step: 58, booter: 58 };
@@ -7503,7 +7504,7 @@ function pkTier(z) {
   const q = mulberry(t.sd), m = t.m, pick = (a) => a[Math.floor(q() * a.length)];
   const zD = -t.u0, zK = -t.uK, zE = -t.uE;
   const K = (x, n) => { const s = pkSz(n), zl = zK + s[2], cx = pkC(zl) + x * m; makeKicker(cx, zl + s[1], { H: s[0], L: s[1], W: s[3] }, false);
-    const Lb = s[2] + 8; makeKicker(cx, zl - 0.02, { H: s[0] * 0.5, L: Lb, W: s[3] + 1.2, prof: 'deck', td: s[2] / Lb }, true); };
+    const Lb = s[2] + 10; makeKicker(cx, zl - 0.02, { H: s[0] * 0.58, L: Lb, W: s[3] + 2, prof: 'deck', td: s[2] / Lb }, true); };
   const J = (zs, x, len, kind, pad) => pkRail(zs, pkC(zs - len / 2) + x * m, len, kind, pad);
   const RL = (zf, H, W, prof, x) => makeKicker(pkC(zf) + (x || 0) * m, zf, { H, L: 9, W, prof }, false);
   const jibs = ['rail', 'box', 'tube', 'arc', 'ufd'];
@@ -7515,8 +7516,8 @@ function pkTier(z) {
     let z0 = zD - 8; for (let i = 0; i < 3; i++) { const len = 12 + Math.round(q() * 8); J(z0, [-10, 6, -4][i] + (q() - 0.5) * 6, len, pick(jibs)); z0 -= len + 10 + q() * 6; }
     if (z0 > zE + 14) RL(z0 - 2, 0.9, 40, 'roll'); }
   else if (t.k === 'lanes') {
-    K(-17, 'l'); K(-1, 'm');
-    const pz = [zD - 6, zD - 28]; pz.forEach((z0, r) => { J(z0, 12, 10 + Math.round(q() * 4), pick(['box', 'rail', 'tube']), 0.4); J(z0 - 6, 22, 10 + Math.round(q() * 4), pick(['box', 'rail', 'box']), 0.4); });
+    K(-18, pick(['l', 'xl', 'l'])); K(-2, pick(['m', 'm', 's']));
+    const pz = [zD - 6, zD - 28]; pz.forEach((z0, r) => { J(z0, 12, 10 + Math.round(q() * 4), pick(['box', 'rail', 'tube']), 0.5); J(z0 - 6, 22, 10 + Math.round(q() * 4), pick(['box', 'rail', 'box']), 0.5); });
     J(zK + 14, 15, 24, pick(['kink', 'ufd', 'box'])); }
   else if (t.k === 'warm') { const a = pick(['box', 'tube']); J(zD - 6, -12, 14, a); J(zD - 6, 0, 12, 'rail'); J(zD - 6, 12, 14, pick(['box', 'arc'])); K(-15, 'xs'); K(0, 's'); K(15, 'xs'); }
   else if (t.k === 'tables') {   // three lanes side by side: small, medium, large, in a random order
@@ -7572,7 +7573,7 @@ setInterval(function () {
 function pkRail(zs, x, len, kind, pad) {
   const N = 24, ys = new Array(N + 1), z1 = zs - len, H = (kind === 'tube' ? 0.75 : kind === 'box' || kind === 'ufd' ? 0.6 : 0.95) + (pad || 0);
   for (let i = 0; i <= N; i++) ys[i] = groundH(x, zs - len * i / N) + H;
-  if (pad) makeKicker(x, zs - 0.05, { H: pad, L: len + 1.5, W: 3.4, prof: 'pad' }, true);
+  if (pad) makeKicker(x, zs - 0.05, { H: pad, L: len + 2.5, W: 5.5, prof: 'pad' }, true);
   if (kind === 'kink') { for (let p = 0; p < 3; p++) { const o = ys.slice(); for (let i = 1; i < N; i++) ys[i] = (o[i - 1] + o[i] + o[i + 1]) / 3; } }
   else { const a = ys[0], b = ys[N]; for (let i = 0; i <= N; i++) ys[i] = a + (b - a) * i / N; }   // straight
   if (kind === 'arc') for (let i = 0; i <= N; i++) { const t = i / N; ys[i] += 1.1 * 4 * t * (1 - t); }
@@ -7769,6 +7770,24 @@ setTimeout(function () {
   setInterval(function () { try { const on = LR.on || lrNear(); el.hidden = !on; if (on) el.innerHTML = LR.on ? '<kbd>E</kbd> Hop off' : '<kbd>E</kbd> Ride the lift'; } catch (e) {} }, 200);
 }, 0);
 
+// ===== Dec 8 (user): S + A or S + D together = a quick 180 on the snow (regular to switch, or switch back), like T does riding switch
+(function () {
+  let last = 0;
+  window.addEventListener('keydown', function (e) {
+    try {
+      if (e.repeat || state !== 'play' || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) return;
+      if (P.air || P.grind || P.crash > 0 || P.lift) return;
+      const k = new Set(keys); k.add(e.code);
+      const back = k.has('KeyS') || k.has('ArrowDown'), side = k.has('KeyA') || k.has('KeyD') || k.has('ArrowLeft') || k.has('ArrowRight');
+      if (!back || !side || performance.now() - last < 450) return;
+      last = performance.now();
+      const w = wrap(P.stance), to = Math.abs(w) > Math.PI / 2 ? 0 : Math.PI;   // riding switch: face forward again; else go switch
+      P.visYaw = (P.visYaw || 0) + (P.stance - to); P.stance = to;
+      try { showTrick(to ? '180 to switch' : '180', '', false); } catch (e2) {}
+    } catch (err) {}
+  });
+})();
+
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
   '#3b5bdb', '#2f9bd6', '#5fd3c6', '#2f7a5a', '#5d7a3e', '#a7c957', '#e9d758', '#c8a27a', '#8a5a3c', '#5b3a2e'];
@@ -7919,7 +7938,7 @@ function patternMaterial(src) {
   return m;
 }
 
-const GARMENTS = ['Body', 'Eyes', 'Eyebrows', 'Puffer', 'PufferCollar', 'PufferZip', 'Shell', 'ShellCollar', 'Hoodie', 'HoodiePocket', 'HoodieCords', 'HoodUp', 'HoodDown',
+const GARMENTS = ['Body', 'Eyes', 'Eyebrows', 'Puffer', 'PufferCollar', 'PufferZip', 'Shell', 'ShellHood', 'Hoodie', 'HoodiePocket', 'HoodieCords', 'HoodUp', 'HoodDown',
   'Pants', 'PantsBaggy', 'GaiterUp', 'GaiterDown', 'Helmet', 'StrapHelmet', 'Beanie', 'StrapLow', 'Goggles', 'Gloves', 'GloveCuffs', 'Boots', 'SkiL', 'SkiR'];
 const PATTERNED = new Set(['Puffer', 'Shell', 'Hoodie', 'Pants', 'Beanie', 'Gaiter', 'Boot']);
 // height (bind space, metres) where the Two-tone pattern switches colour
@@ -8016,9 +8035,9 @@ HKRider.prototype.setOutfit = function (fit) {
   const puffer = fit.top === 'puffer', shell = fit.top === 'shell';
   const hoodUp = fit.hood === 'up' && fit.top !== 'puffer';
   const vis = {
-    Puffer: puffer, PufferCollar: puffer, PufferZip: puffer, Shell: shell, ShellCollar: shell && hoodUp,
+    Puffer: puffer, PufferCollar: puffer, PufferZip: puffer, Shell: shell, ShellHood: shell && hoodUp,
     Hoodie: !puffer, HoodiePocket: !puffer, HoodieCords: !puffer,
-    HoodUp: hoodUp, HoodDown: !puffer && !hoodUp,
+    HoodUp: hoodUp && !shell, HoodDown: !puffer && !hoodUp,
     Pants: fit.pants === 'regular', PantsBaggy: fit.pants !== 'regular',
     GaiterUp: gaiter === 'up', GaiterDown: false, Eyes: false, Eyebrows: false,
     // hood up, or helmet + goggles + gaiter up: the head is fully covered, so drop it (no ears or cheeks poking out)
@@ -8447,7 +8466,7 @@ function hkInit(g) {
     if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
   });
   let tries = 0;
-  const load = () => new THREE.GLTFLoader().load('rider.glb?v=314ededb', (g) => { try { hkInit(g); } catch (e) { console.warn('[rider] init failed', e); HK.failed = true; tag.textContent = 'Pow rider failed: ' + e.message; } },
+  const load = () => new THREE.GLTFLoader().load('rider.glb?v=24274cae', (g) => { try { hkInit(g); } catch (e) { console.warn('[rider] init failed', e); HK.failed = true; tag.textContent = 'Pow rider failed: ' + e.message; } },
     (p) => { if (p && p.total) window.__ldP = p.loaded / p.total; }, (e) => { console.warn('[rider] load failed', e); if (++tries < 6) setTimeout(load, 2000 * tries); else { HK.failed = true; window.__opReady = 1; tag.textContent = 'Pow rider failed to load'; } });
   load();
 })();
