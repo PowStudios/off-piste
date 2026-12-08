@@ -3159,6 +3159,7 @@ function crash(msg){
   if(combo.mult>0) showTrick('Combo lost', fmt(combo.pts*combo.mult)+' pts gone', true); else showTrick(msg,'',true);
   combo.mult=0; combo.pts=0; combo.t=0; combo.rails=0; trailPush(false);
   try{ bearRoll(); }catch(e){}
+  try{ sxScream(); }catch(e){}
 }
 function respawn(){
   if(P.lift){ lrOff(false); return; }
@@ -7107,8 +7108,24 @@ function admBtn() {
   if (!ADM.on || !chip) { if (b) b.hidden = true; return; }
   if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'admBtn2'; b.className = 'acctChip admChip'; b.textContent = '★ Admin'; b.addEventListener('click', admOpen); chip.before(b); }
   b.hidden = false;
+  admPauseBtn();
 }
 setInterval(admBtn, 2000);
+// Dec 8 (user: "make it so i can have admin panel while in a game"): a ★ Admin row in the pause menu, and the ` key
+// (backtick, next to 1) pauses and opens it straight from a run.
+function admPauseBtn() {
+  const nav = document.querySelector('#pause .mlist'); if (!nav) return; let b = document.getElementById('admPauseBtn');
+  if (!ADM.on) { if (b) b.hidden = true; return; }
+  if (!b) { b = document.createElement('button'); b.className = 'mi'; b.id = 'admPauseBtn'; b.innerHTML = '<span>★ Admin</span><em>press ` in a run</em>'; b.addEventListener('click', admOpen); nav.prepend(b); }
+  b.hidden = false;
+}
+addEventListener('keydown', (e) => {
+  if (e.code !== 'Backquote' || !ADM.on || e.repeat) return; const tg = e.target; if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA')) return;
+  e.preventDefault(); e.stopPropagation();
+  if (sheetOpen && sheetOpen.id === 'sheetAdm') { closeSheet(); return; }
+  if (state === 'play') pause();
+  admOpen();
+}, true);
 function admSheet() {
   let s = document.getElementById('sheetAdm'); if (s) return s;
   s = document.createElement('section'); s.className = 'sheet'; s.id = 'sheetAdm'; s.hidden = true; s.setAttribute('aria-label', 'Admin');
@@ -7170,6 +7187,9 @@ function admRender() {
   btn(r, ADM.noCrash ? 'No crash: on' : 'No crash: off', () => { ADM.noCrash = !ADM.noCrash; admRender(); }, ADM.noCrash);
   btn(r, ADM.slow ? 'Slow-mo: on' : 'Slow-mo: off', () => { ADM.slow = !ADM.slow; admRender(); }, ADM.slow);
   btn(r, 'Moon jump', () => { closeSheet(); setTimeout(admMoon, 50); });
+  if (typeof BEAR !== 'undefined') { r = row();
+    btn(r, BEAR.next ? 'Polar bear: next bail ✓' : 'Polar bear on next bail', () => { BEAR.next = !BEAR.next; if (BEAR.next) admToast('🐻‍❄️ Next bail, the bear gets you'); admRender(); }, BEAR.next);
+    btn(r, window.__bearOdds == 1 ? 'Bear every bail: on' : 'Bear every bail: off', () => { window.__bearOdds = window.__bearOdds == 1 ? null : 1; admRender(); }, window.__bearOdds == 1); }
   if (typeof santaDrop === 'function') { r = row(); btn(r, 'Test Santa drop', () => { closeSheet(); setTimeout(() => { try { localStorage.removeItem('op-daily-santa'); } catch (e) {} santaDrop(); }, 80); });
     btn(r, santaGot() ? 'Re-lock Santa' : 'Santa: locked', () => { try { if (santaWearing()) santaOff(); localStorage.removeItem('op-daily-santa'); localStorage.removeItem('op-daily-santaSeen'); } catch (e) {} admRender(); }, false, true); }
   r = row(); for (const v of [1, 1.5, 2, 3]) btn(r, v === 1 ? 'Speed x1' : 'Speed x' + v, () => { ADM.boost = v; admRender(); }, ADM.boost === v);
@@ -9664,8 +9684,8 @@ const SFXR = { ok: false, busy: false, fail: 0, b: {}, cv: null, cv2: null, gr: 
 function SXk(w) { return SFXR.ok && !window.__synthSfx ? (w === 'c' ? 0.35 : 0.3) : 1; }
 function sxLoad() {
   if (SFXR.busy || !AC || SFXR.fail > 2) return; SFXR.busy = true;
-  const L = ['carve1', 'carve2', 'grind', 'railhit', 'land2', 'crunch'];
-  Promise.all(L.map(n => fetch('sfx/sfx_' + n + '.mp3?v=2').then(r => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); })
+  const L = ['carve1', 'carve2', 'grind', 'railhit', 'land2', 'land3', 'scream'];
+  Promise.all(L.map(n => fetch('sfx/sfx_' + n + '.mp3?v=3').then(r => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); })
     .then(a => new Promise((res, rej) => AC.decodeAudioData(a, res, rej))).then(b => { SFXR.b[n] = b; })))
     .then(() => { sxLoops(); SFXR.ok = true; })
     .catch(() => { SFXR.fail++; setTimeout(() => { SFXR.busy = false; }, 4000); });
@@ -9704,11 +9724,28 @@ function sxOne(buf, slot, n, gain, rate) {
   const g = AC.createGain(); g.gain.value = gain; s.connect(g); g.connect(master);
   s.start(AC.currentTime, Math.floor(Math.random() * n) * slot + 0.005, slot - 0.01);
 }
-function sxLand(v) {   // a real board landing + a light crunchy step on top; v 0..1 from airtime
-  if (!SFXR.ok || window.__synthSfx) return false;
-  sxOne(SFXR.b.land2, 1.0, 4, 0.5 + v * 0.8, 0.95 + Math.random() * 0.1);   // real snowboard landings (user disliked the body-fall thud)
-  sxOne(SFXR.b.crunch, 0.8, 4, 0.1 + v * 0.2, 1.0 + Math.random() * 0.15);
+function sxLand(v) {   // v 0..1 from airtime. User: the old one "sounds more like a footstep than a landing" (the crunch layer was
+  if (!SFXR.ok || window.__synthSfx) return false;   // literally footsteps): now a heavy whump into packed snow, the board slap, and a spray hiss
+  sxOne(SFXR.b.land3, 1.0, 4, 0.45 + v * 0.75, 0.86 + Math.random() * 0.1);   // Elements-Library "Hard Impact on Snow", pitched down for weight
+  sxOne(SFXR.b.land2, 1.0, 4, 0.2 + v * 0.3, 0.95 + Math.random() * 0.1);     // skis/board slapping down
+  sxSpray(0.18 + v * 0.32, 0.35 + v * 0.35);
   return true;
+}
+// the snow spraying out from under the skis as they bite after a landing: a short burst of the carve-edge recording
+function sxSpray(gain, dur) {
+  const b = SFXR.b.carve2, t = AC.currentTime, s = AC.createBufferSource(); s.buffer = b; s.playbackRate.value = 1.05 + Math.random() * 0.15;
+  const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(5200, t); f.frequency.exponentialRampToValueAtTime(1800, t + dur); f.Q.value = 0.6;
+  const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random() * (b.duration - dur - 0.1)); s.stop(t + dur + 0.05);
+}
+// Dec 8 (user: "add a hilarious high pitch scream for bailin"): 4 CC0 cartoon screams, 2.5 s slots, pitched up a bit more.
+// window.__noScream=true turns it off.
+function sxScream(big) {
+  if (!SFXR.ok || window.__noScream || !AC) return;
+  const t = AC.currentTime; if (t - (SFXR.scrT || -9) < 1.2) return; SFXR.scrT = t;
+  let i = Math.floor(Math.random() * 4); if (i === SFXR.scrI) i = (i + 1) % 4; SFXR.scrI = i;
+  const s = AC.createBufferSource(); s.buffer = SFXR.b.scream; s.playbackRate.value = (big ? 1.0 : 1.08) + Math.random() * 0.14;
+  const g = AC.createGain(); g.gain.value = big ? 0.75 : 0.6; s.connect(g); g.connect(master); s.start(t, i * 2.5, 2.45);
 }
 function sxRail(v) {   // skis smacking onto the rail
   if (!SFXR.ok || window.__synthSfx) return false;
@@ -9853,10 +9890,10 @@ function bearBuild() {
 }
 // roll the dice on a bail
 function bearRoll() {
-  const odds = window.__bearOdds != null ? +window.__bearOdds : 0.05;
+  const odds = BEAR.next ? 1 : window.__bearOdds != null ? +window.__bearOdds : 0.05;   // BEAR.next: admin "Polar bear on next bail"
   if (!BEAR.grp || BEAR.on || state !== 'play' || LEVEL === 'resort' || P.lift || window.__specOn) return;
   if (Math.random() >= odds) return;
-  BEAR.on = true; BEAR.ph = 'wait'; BEAR.t = 0; P.crash = Math.max(P.crash, 1.2);
+  BEAR.next = false; BEAR.on = true; BEAR.ph = 'wait'; BEAR.t = 0; P.crash = Math.max(P.crash, 1.2);
 }
 function bearGround(x, z) { return physH(x, z); }
 function bearPlace(dt) {
@@ -9889,7 +9926,7 @@ function bearStep(dt) {
     BEAR.sp = Math.min(12.5, BEAR.sp + 22 * dt); bearTurnTo(P.x, P.z, dt, 7);
     BEAR.x += Math.sin(BEAR.h) * BEAR.sp * dt; BEAR.z += Math.cos(BEAR.h) * BEAR.sp * dt; bearPlace(dt);
     const d = Math.hypot(P.x - BEAR.x, P.z - BEAR.z);
-    if (d < 1.9 || BEAR.t > 5) { BEAR.ph = 'grab'; BEAR.t = 0; P.vx = P.vz = P.vy = 0; }
+    if (d < 1.9 || BEAR.t > 5) { BEAR.ph = 'grab'; BEAR.t = 0; P.vx = P.vz = P.vy = 0; try { sxScream(true); } catch (e) {} }
     return false;
   }
   if (BEAR.ph === 'grab') {   // skids to a stop, bites, lifts you
