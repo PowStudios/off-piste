@@ -1240,7 +1240,7 @@ button:active:not(:disabled){scale:.95;transition-duration:.06s}
   <div class="set"><span>Sound</span><button class="soundBtn">On</button></div>
   <div class="set"><span>Lighting</span><button class="lightBtn">Midnight</button></div>
   <div class="set"><span>Weather</span><button class="weatherBtn">Light snow</button></div>
-  <div class="set"><span>Graphics</span><button class="gfxBtn">Auto</button></div> <div class="set"><span>HUD (score, speed, timer)</span><button class="hudBtn" aria-pressed="true">On</button></div> <div class="set"><span>FPS counter</span><button class="fpsBtn" aria-pressed="true">On</button></div> <div class="set"><span>Speed test (runs next time you ride)</span><button class="benchBtn">Start</button></div>
+  <div class="set"><span>Graphics</span><button class="gfxBtn">Auto</button></div> <div class="set"><span>HUD (score, speed, timer)</span><button class="hudBtn" aria-pressed="true">On</button></div> <div class="set"><span>Snow texture (off = faster)</span><button class="snowTexBtn" aria-pressed="true">On</button></div> <div class="set"><span>Clip recording (0 key, off = faster)</span><button class="clipRecBtn" aria-pressed="true">On</button></div> <div class="set"><span>FPS counter</span><button class="fpsBtn" aria-pressed="true">On</button></div> <div class="set"><span>Speed test (runs next time you ride)</span><button class="benchBtn">Start</button></div>
 </section>
 <section class="sheet" id="sheetRider" hidden aria-label="Rider">
   <header><button class="back">‹ Back</button><h2>Rider</h2></header>
@@ -2070,7 +2070,7 @@ function disposeMesh(o){ if(!o.mesh) return; scene.remove(o.mesh); o.mesh.traver
 /* ---------- Course generation ---------- */
 let objs=[], clears=[], genZ=20, nextFeatureZ=-90, nextGateZ=-170;
 const CP={x:0,z:0};
-const inClear=(x,z)=>clears.some(c=>z<c.top && z>c.bot && Math.abs(x-c.x)<c.w);
+const inClear=(x,z)=>clears.some(c=>{ if(!(z<c.top+6 && z>c.bot-c.w*3)) return false; const d=z<c.bot?c.bot-z:0; return Math.abs(x-c.x)<c.w+4+d*0.25; });
 function makeKicker(x,zTop,sz,feeder){
   const k=Object.assign({type:'kicker',x,z:zTop,feeder:!!feeder},sz);
   kickers.push(k); objs.push(k); buildKicker(k); return k;
@@ -3086,7 +3086,7 @@ const SPD_ARC=226;
 const hudEls={speedo:$('speedo'),spdArc:$('spdArc'),ndl:$('spdNdl'),score:$('score'),spd:$('spd'),time:$('time'),timeStat:$('timeStat'),comboBox:$('comboBox'),comboTxt:$('comboTxt'),comboBar:$('comboBar'),
   bank:$('bank'),live:$('live'),liveDeg:$('liveDeg'),liveSub:$('liveSub'),trick:$('trick'),trickName:$('trickName'),trickPts:$('trickPts'),
   toast:$('toast'),charge:$('charge'),chargeBar:$('chargeBar'),fade:$('fade')};
-const restart=(el,cls)=>{ el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+const restart=(el,cls)=>reflowFree(el,cls);
 function showTrick(name,ptsHtml,bad){
   hudEls.trickName.textContent=name; hudEls.trickPts.innerHTML=ptsHtml||'';
   hudEls.trick.classList.toggle('bad',!!bad); restart(hudEls.trick,'show');
@@ -5189,7 +5189,8 @@ function partyBeams() {
   $p('.lbpInvite').addEventListener('click', (e) => partyShare(e.currentTarget));
   $p('.lbpCode').addEventListener('click', (e) => partyShare($p('.lbpInvite')));
   $p('.lbpLeave').addEventListener('click', () => leaveRoom());
-  $p('.lbpQuick').addEventListener('click', () => { if (typeof playOnline === 'function') playOnline(); });
+  $p('.lbpQuick').addEventListener('click', () => { if (typeof playOnline !== 'function') return;   // Dec 9 (user): pick the map first
+    if (window.__mapPick) window.__mapPick({ title: 'Pick a map for your public lobby', go: 'Play public', act: (id) => { if (LEVEL !== id || USER_LEVEL !== id) setLevel(id); playOnline(); } }); else playOnline(); });
   $p('.lbpPubList').addEventListener('click', (e) => { const b = e.target.closest('[data-code]'); if (!b || b.disabled) return; if (b.dataset.code === NET.code) { leaveRoom(); return; } const r = PUB.rooms.get(b.dataset.code); if (!r) return;
     if (NET.room) leaveRoom(); if (r.lv !== LEVEL) setLevel(r.lv); joinRoom(r.code); });
   function renderPubBox() {
@@ -5615,7 +5616,7 @@ function lkInfo(box, e) { const inf = document.createElement('div'); inf.classNa
 function lkCur(sl) { const l = sl.skins(); return l.find((e) => e.sel()) || { name: 'Custom', rar: 'common', slot: sl.name, ok: true, d: 'A colour from an old preset. Pick a skin to swap it.' }; }
 function renderCoats() { const box = $('lk'); if (!box) return;
   // previews need the rider's relaxed pose; until it's been seen once, try again shortly (no T-pose thumbnails)
-  if (!PV.pose && (LKV.retry = (LKV.retry || 0) + 1) < 12) setTimeout(() => { const sh = $('sheetFit'); if (sh && !sh.hidden) renderCoats(); }, 700); box.textContent = ''; box.classList.remove('lkIn'); void box.offsetWidth; box.classList.add('lkIn');
+  if (!PV.pose && (LKV.retry = (LKV.retry || 0) + 1) < 12) setTimeout(() => { const sh = $('sheetFit'); if (sh && !sh.hidden) renderCoats(); }, 700); box.textContent = ''; reflowFree(box, 'lkIn');
   const tags = (a, b2) => { const t = document.createElement('div'); t.className = 'lkTags'; const x = document.createElement('b'); x.textContent = a; const y = document.createElement('span'); y.textContent = b2; t.append(x, y); box.appendChild(t); };
   if (!LKV.slot) {   // ---- home: every slot as a card
     if (typeof santaTabs === 'function') { if (santaTabs(box)) return; } else tags('Locker', 'Your fit');
@@ -5764,7 +5765,7 @@ const SWP = { t: 0, n: 0, el: null, hide: 0 };
 function swTick(dt) {
   if (!SWP.el) { const sc = document.getElementById('score'); if (!sc) return; SWP.el = document.createElement('div'); SWP.el.className = 'swPts'; SWP.el.hidden = true; sc.after(SWP.el); }
   const sp = Math.hypot(P.vx, P.vz), on = state === 'play' && !P.air && !P.grind && P.crash <= 0 && sp > 5 && Math.abs(wrap(P.stance || 0)) > 2.3;
-  if (on) { SWP.t += dt; if (SWP.t >= 1) { SWP.t -= 1; SWP.n += 20; stats.score += 20; SWP.el.textContent = 'Switch +' + fmt(SWP.n); SWP.el.hidden = false; SWP.el.classList.remove('pop'); void SWP.el.offsetWidth; SWP.el.classList.add('pop'); } SWP.hide = 1.2; }
+  if (on) { SWP.t += dt; if (SWP.t >= 1) { SWP.t -= 1; SWP.n += 20; stats.score += 20; SWP.el.textContent = 'Switch +' + fmt(SWP.n); SWP.el.hidden = false; reflowFree(SWP.el, 'pop'); } SWP.hide = 1.2; }
   else { SWP.t = 0; if (SWP.hide > 0) { SWP.hide -= dt; if (SWP.hide <= 0) { SWP.el.hidden = true; SWP.n = 0; } } }
 }
 // ===== shop trail previews: a giant spray fanning off the skis instead of a thin line =====
@@ -5789,10 +5790,10 @@ function pvSpray(x, it) {
 // ===== UI animations: mark a screen/panel when it appears so its CSS entrance plays once; bump the coin count when it changes =====
 (function uiAnim() {
   if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const mark = (el) => { el.classList.remove('uiIn'); void el.offsetWidth; el.classList.add('uiIn'); clearTimeout(el._uiT); el._uiT = setTimeout(() => el.classList.remove('uiIn'), 1500); };
+  const mark = (el) => { reflowFree(el, 'uiIn'); clearTimeout(el._uiT); el._uiT = setTimeout(() => el.classList.remove('uiIn'), 1500); };
   const mo = new MutationObserver((ms) => { for (const m of ms) if (!m.target.hidden) mark(m.target); });
   document.querySelectorAll('.screen,.sheet,#hud,#shopModal,#raceInvite,#photoBar,#tut').forEach((el) => { mo.observe(el, { attributes: true, attributeFilter: ['hidden'] }); if (!el.hidden) mark(el); });
-  const bump = new MutationObserver((ms) => { const seen = new Set(); for (const m of ms) { const el = m.target.nodeType === 1 ? m.target : m.target.parentElement; if (el && !seen.has(el)) { seen.add(el); el.classList.remove('uiBump'); void el.offsetWidth; el.classList.add('uiBump'); } } });
+  const bump = new MutationObserver((ms) => { const seen = new Set(); for (const m of ms) { const el = m.target.nodeType === 1 ? m.target : m.target.parentElement; if (el && !seen.has(el)) { seen.add(el); reflowFree(el, 'uiBump'); } } });
   document.querySelectorAll('.coinSum,#shop .coins b,#shopCoins').forEach((el) => bump.observe(el, { childList: true, characterData: true, subtree: true }));
 })();
 // ===== accounts: username + password + email; your progress is saved to the server and follows you to any device =====
@@ -7520,7 +7521,7 @@ function pxVis() {
   // ---------- Map picker on Drop in: full screen, real screenshots (violet-hour-web/maps/<id>.jpg) ----------
   const MAPS_DIR = /\/real\//.test(location.pathname) ? '../maps/' : 'maps/';
   function signSvg2(sign) { return typeof signSvg === 'function' ? signSvg(sign) : ''; }
-  let ov = null, mpSel = null, mpF = 'all';
+  let ov = null, mpSel = null, mpF = 'all', mpAct = null;   // mpAct: Dec 9, picker reused for 'Play public' (pick the lobby's map)
   // Dec 8 (user: the map picker "looks bad"): a grid of map cards over the blurred lobby instead of one full-screen
   // screenshot with a thin strip. Difficulty filter chips up top, a Drop in bar along the bottom. Click a card to pick
   // it, click it again (or double-click, or Enter) to drop in. Arrow keys move round the grid.
@@ -7541,7 +7542,7 @@ function pxVis() {
   function mpFilter(f) { mpF = f; if (!ov) return;
     ov.querySelectorAll('.mpChip').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.f === f)));
     ov.querySelectorAll('.mpCard').forEach((c) => { c.hidden = f !== 'all' && LEVELS[c.dataset.id].sign !== f; }); }
-  function mpGo(id) { id = id || mpSel; if (!LEVELS[id]) return; if (typeof roomBlock === 'function' && roomBlock(id)) return; closePick(); if (LEVEL !== id || USER_LEVEL !== id) setLevel(id); startRun(); }
+  function mpGo(id) { id = id || mpSel; if (!LEVELS[id]) return; if (mpAct) { const a = mpAct; closePick(); a(id); return; } if (typeof roomBlock === 'function' && roomBlock(id)) return; closePick(); if (LEVEL !== id || USER_LEVEL !== id) setLevel(id); startRun(); }
   function picker() {
     if (ov) return ov;
     ov = mk('div', 'mapPick'); ov.hidden = true; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Choose a map');
@@ -7572,8 +7573,10 @@ function pxVis() {
     (document.getElementById('title') || document.body).append(ov);
     return ov;
   }
-  function openPick() { const o = picker(); o.hidden = false; mpFilter('all'); mpShow(LEVELS[USER_LEVEL] ? USER_LEVEL : LEVEL); const g = o.querySelector('.mpGo'); if (g) g.focus(); }
-  function closePick() { if (ov) ov.hidden = true; }
+  function openPick(opt) { const o = picker(); o.hidden = false; opt = opt && opt.act ? opt : null; mpAct = opt && opt.act;
+    o.querySelector('.mpTop h2').textContent = (opt && opt.title) || 'Pick a map'; o.querySelector('.mpGo').firstChild.textContent = (opt && opt.go) || 'Drop in'; mpFilter('all'); mpShow(LEVELS[USER_LEVEL] ? USER_LEVEL : LEVEL); const g = o.querySelector('.mpGo'); if (g) g.focus(); }
+  function closePick() { if (ov) ov.hidden = true; mpAct = null; }
+  window.__mapPick = (opt) => openPick(opt);
   window.addEventListener('keydown', (e) => { if (!ov || ov.hidden) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closePick(); }
     else if (/^Arrow/.test(e.key)) { const cards = [...ov.querySelectorAll('.mpCard:not([hidden])')], ids = cards.map((c) => c.dataset.id); if (!ids.length) return;
@@ -8018,7 +8021,7 @@ function pkTier(z) {
   else if (t.k === 'mega') {   // Dec 8 (user sketch "recreate this huge"): a huge rounded mound, flat on top, a rainbow rail along the top
     const zt = zD - 22, Lm = 74, x = pkC(zt - Lm / 2);
     makeKicker(x, zt, { H: 6.5, L: Lm, W: 12, prof: 'mesa', ra: 0.3, NL: 56, NW: 6 }, false);   // user: ramps not so thick and chunky
-    pkRainbow(zt - Lm * 0.3 - 7.4, x, 20, 1.2); }   // Dec 9: run-in starts at the front edge of the flat top (see pkRainbow)
+    /* Dec 9 (user): arched rail on top removed, the mound stays */ }
   else if (t.k === 'lanes') {
     K(-18, pick(['l', 'xl', 'l'])); K(-2, pick(['m', 'm', 's']));
     J(zD - 6, 16, 10 + Math.round(q() * 4), pick(['box', 'rail', 'tube']), 0.5);   // Dec 8: was 4 small jibs crammed in two rows
@@ -8857,7 +8860,7 @@ setTimeout(function () {
           if (v) return;
           clearTimeout(this.__mxT); this.__mxOut = false; this.classList.remove('mxOut');
           D.set.call(this, false);
-          if (performance.now() - this.__mxS > 60) { this.classList.remove('mxIn'); void this.offsetWidth; this.classList.add('mxIn'); }   // a same-frame hide/show toggle just stays put
+          if (performance.now() - this.__mxS > 60) { reflowFree(this, 'mxIn'); }   // a same-frame hide/show toggle just stays put
           return;
         }
         if (v && !off() && !D.get.call(this) && this.matches && this.matches(PANEL) && visible(this) && document.visibilityState === 'visible') {
@@ -8868,7 +8871,7 @@ setTimeout(function () {
         }
         const was = D.get.call(this); D.set.call(this, v);
         if (!v && was && !off() && this.matches && this.matches(PANEL) && !this.matches('.screen,.sheet,#shopModal,#raceInvite,#photoBar,#tut')) {   // the game's own observer animates those; everything else gets a generic entrance
-          this.classList.remove('mxIn'); void this.offsetWidth; this.classList.add('mxIn'); clearTimeout(this.__mxIT); this.__mxIT = setTimeout(() => this.classList.remove('mxIn'), 700);
+          reflowFree(this, 'mxIn'); clearTimeout(this.__mxIT); this.__mxIT = setTimeout(() => this.classList.remove('mxIn'), 700);
         }
       } });
     HTMLElement.prototype.__mxHid = true;
@@ -8912,7 +8915,7 @@ setTimeout(function () {
     let i = 0; for (const n of added) { if (n.nodeType !== 1 || !n.isConnected || n.id === 'sdrop' || prev.has(keyOf(n))) continue;
       if (t - last < 250 && i > 3) break;
       if (n.getAnimations && n.getAnimations().length) continue;
-      n.style.setProperty('--mxi', i++); n.classList.remove('mxRow'); void n.offsetWidth; n.classList.add('mxRow');
+      n.style.setProperty('--mxi', i++); reflowFree(n, 'mxRow');
       setTimeout(() => n.classList.remove('mxRow'), 900); }
   }
   const numT = new WeakMap();
@@ -8922,13 +8925,13 @@ setTimeout(function () {
     for (const m of ms) {
       if (m.type === 'attributes') { const el = m.target, o = (m.oldValue || '').split(/\s+/);
         if (SELC.some((c) => el.classList.contains(c) && !o.includes(c)) && !el.closest(LIVE) && el.getClientRects().length && clickable(el) === el) {
-          el.classList.remove('mxSel'); void el.offsetWidth; el.classList.add('mxSel'); setTimeout(() => el.classList.remove('mxSel'), 400); }
+          reflowFree(el, 'mxSel'); setTimeout(() => el.classList.remove('mxSel'), 400); }
         continue; }
       if (m.type === 'childList') {
         if (m.addedNodes.length) { const a = byParent.get(m.target) || []; for (const n of m.addedNodes) a.push(n); byParent.set(m.target, a); }
         const el = m.target;   // a number that changed in place (outside the live HUD)
         if (el.nodeType === 1 && el.children.length === 0 && /^\s*[\d,.:+\-%]+\s*$/.test(el.textContent || '') && !el.closest(LIVE) && el.getClientRects().length) {
-          const t = performance.now(); if (t - (numT.get(el) || 0) > 350) { numT.set(el, t); el.classList.remove('mxNum'); void el.offsetWidth; el.classList.add('mxNum'); setTimeout(() => el.classList.remove('mxNum'), 420); } }
+          const t = performance.now(); if (t - (numT.get(el) || 0) > 350) { numT.set(el, t); reflowFree(el, 'mxNum'); setTimeout(() => el.classList.remove('mxNum'), 420); } }
       }
     }
     for (const [p, a] of byParent) rows(p, a);
@@ -8942,7 +8945,7 @@ setTimeout(function () {
       .observe(tn, { childList: true, characterData: true, subtree: true }); }
     // the spin counter's subtitle (SPIN -> 2x BACKFLIP) fades in fresh whenever it changes
     const ls = document.getElementById('liveSub');
-    if (ls) { let last = ''; new MutationObserver(() => { const t = ls.textContent; if (t === last || off()) return; last = t; ls.classList.remove('mxSub'); void ls.offsetWidth; ls.classList.add('mxSub'); })
+    if (ls) { let last = ''; new MutationObserver(() => { const t = ls.textContent; if (t === last || off()) return; last = t; reflowFree(ls, 'mxSub'); })
       .observe(ls, { childList: true, characterData: true, subtree: true }); }
     mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
     // stagger index for results / career rows
@@ -9383,32 +9386,34 @@ function rdTick(dt, now) {
 }
 (function rdLoop() { let lt = performance.now(); const f = (now) => { const dt = Math.min(0.05, (now - lt) / 1000); lt = now; try { rdTick(state === 'paused' ? 0 : dt, now); } catch (e) { if (!RD.err) { RD.err = 1; console.warn('[reindeer]', e); } } requestAnimationFrame(f); }; requestAnimationFrame(f); })();
 
-// ===== Dec 8: clip button. Always keeps the last ~10-20 s of riding; Q or the HUD button saves it as a video with the funski.uk watermark =====
+// ===== Dec 8: clip button. Always keeps the last ~10-20 s of riding; 0 or the HUD button saves it as a video =====
+// Dec 9 (user: "clips are like 30fps 720p", "without any ui", change the bind): the recorder now captures the game's own
+// WebGL canvas: native resolution (whatever the game renders at), every rendered frame (up to 60 fps), no text, no
+// watermark, no HUD (the HUD is HTML, never in the canvas). Bitrate scales with the picture (~12 Mbps at 1080p60).
+// Key moved from Q (Q/E switch lobby tabs) to 0, next to the 1-7 air style keys. Settings > Clip recording turns the
+// always-on background recorder off (op-clips '0') for slow machines.
 (function () {
-  const CL = window.CLIP = { on: false, recs: [], cv: null, cx: null, stream: null, mime: '', ext: 'webm', seg: 18000, last: 0, trick: null, blob: null, url: null };
+  const CL = window.CLIP = { on: false, recs: [], stream: null, mime: '', ext: 'webm', seg: 18000, last: 0, blob: null, url: null, w: 0, h: 0, want: true };
+  try { CL.want = localStorage.getItem('op-clips') !== '0'; } catch (e) {}
   const okRec = () => typeof MediaRecorder === 'function' && typeof HTMLCanvasElement.prototype.captureStream === 'function';
   function pickMime() {
-    const list = ['video/mp4;codecs=avc3.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    const list = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.4D4028,mp4a.40.2', 'video/mp4;codecs=avc3.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
     for (const m of list) { try { if (MediaRecorder.isTypeSupported(m)) return m; } catch (e) {} }
     return '';
   }
   const playing = () => typeof state !== 'undefined' && state === 'play';
-  const small = () => (typeof LOWEND !== 'undefined' && LOWEND) || (typeof isTouch !== 'undefined' && isTouch);
 
   function setup() {
-    if (CL.cv || !okRec() || typeof renderer === 'undefined') return false;
+    if (CL.stream || !okRec() || typeof renderer === 'undefined') return false;
     CL.mime = pickMime(); CL.ext = /mp4/.test(CL.mime) ? 'mp4' : 'webm';
-    const cv = CL.cv = document.createElement('canvas'); CL.cx = cv.getContext('2d', { alpha: false });
-    sizeCv();
-    CL.fps = small() ? 24 : 30;
-    CL.stream = cv.captureStream(CL.fps);
+    const src = renderer.domElement; CL.w = src.width; CL.h = src.height;
+    try { CL.stream = src.captureStream(); } catch (e) { return false; }   // no fps given: a frame every time the game draws
     return true;
   }
-  function sizeCv() {
-    const src = renderer.domElement, a = (src.width || 16) / (src.height || 9), L = small() ? 960 : 1280;
-    let w, h; if (a >= 1) { w = L; h = Math.round(L / a); } else { h = L; w = Math.round(L * a); }
-    w -= w % 2; h -= h % 2;
-    if (CL.cv.width !== w || CL.cv.height !== h) { CL.cv.width = w; CL.cv.height = h; for (const r of CL.recs) drop(r); CL.recs.length = 0; }   // new size = fresh recorders (an mp4 track can't change size mid-way)
+  // the game changes its render size (window resize, auto graphics): an mp4 track can't change size, so start fresh
+  function sizeCheck() {
+    const src = renderer.domElement;
+    if (src.width !== CL.w || src.height !== CL.h) { CL.w = src.width; CL.h = src.height; for (const r of CL.recs) drop(r); CL.recs.length = 0; }
   }
   // game sound goes into the clip too (master is made on first input)
   function addAudio() {
@@ -9417,7 +9422,8 @@ function rdTick(dt, now) {
   }
   function mkRec() {
     addAudio();
-    let mr; try { mr = new MediaRecorder(CL.stream, { mimeType: CL.mime || undefined, videoBitsPerSecond: small() ? 2500000 : 4000000, audioBitsPerSecond: 128000 }); } catch (e) { return null; }
+    const bps = Math.round(Math.min(16e6, Math.max(5e6, CL.w * CL.h * 60 * 0.1)));
+    let mr; try { mr = new MediaRecorder(CL.stream, { mimeType: CL.mime || undefined, videoBitsPerSecond: bps, audioBitsPerSecond: 160000 }); } catch (e) { return null; }
     const r = { mr, chunks: [], act: 0, keep: null };
     mr.ondataavailable = (e) => { if (e.data && e.data.size) r.chunks.push(e.data); };
     mr.onstop = () => { if (r.keep) r.keep(new Blob(r.chunks, { type: (CL.mime || 'video/webm').split(';')[0] })); r.chunks = []; };
@@ -9429,6 +9435,7 @@ function rdTick(dt, now) {
   // two recorders half a segment apart, so one of them always holds 10-20 s
   function recTick(dt) {
     if (!CL.on) return;
+    if (!CL.want) { if (CL.recs.length) { for (const r of CL.recs) drop(r); CL.recs.length = 0; } return; }
     const go = playing();
     if (go && CL.recs.length < 2 && (CL.recs.length === 0 || CL.recs[0].act >= CL.seg / 2)) { const r = mkRec(); if (r) CL.recs.push(r); }
     for (let i = 0; i < CL.recs.length; i++) {
@@ -9444,54 +9451,11 @@ function rdTick(dt, now) {
     }
   }
 
-  // overlays drawn into the clip: trick name popups, the spin counter, the watermark
-  function font(w, px) { return w + ' ' + px + "px 'Barlow Condensed','Arial Narrow',sans-serif"; }
-  function txt(cx, s, x, y, px, col, al) {
-    cx.globalAlpha = al; cx.font = font(800, px); cx.lineWidth = Math.max(2, px * 0.12); cx.strokeStyle = 'rgba(0,0,0,.55)'; cx.lineJoin = 'round';
-    cx.strokeText(s, x, y); cx.fillStyle = col; cx.fillText(s, x, y); cx.globalAlpha = 1;
-  }
-  function overlay(cx, W, H, now) {
-    const u = Math.min(W, H) / 720;
-    cx.textAlign = 'center'; cx.textBaseline = 'middle';
-    const lv = typeof hudEls !== 'undefined' && hudEls.live;
-    if (lv && lv.classList.contains('on') && getComputedStyle(lv).opacity > 0.05) {
-      const d = hudEls.liveDeg.textContent, s = hudEls.liveSub.textContent;
-      if (d) txt(cx, d, W / 2, H * 0.17, 60 * u, '#ffffff', 0.95);
-      if (s) txt(cx, s, W / 2, H * 0.17 + 42 * u, 22 * u, '#ffd21f', 0.95);
-    }
-    const t = CL.trick;
-    if (t) {
-      const k = (now - t.t) / 1900;
-      if (k >= 1) CL.trick = null;
-      else {
-        const sc = k < 0.12 ? 0.7 + 0.3 * (k / 0.12) + 0.08 * Math.sin(k / 0.12 * Math.PI) : 1, al = k > 0.8 ? (1 - k) / 0.2 : 1;
-        cx.save(); cx.translate(W / 2, H * 0.3); cx.scale(sc, sc);
-        txt(cx, t.name.toUpperCase(), 0, 0, 46 * u, t.bad ? '#ff6b6b' : '#ffffff', al);
-        if (t.pts) txt(cx, t.pts, 0, 40 * u, 26 * u, '#ffd21f', al);
-        cx.restore();
-      }
-    }
-    // watermark, bottom right
-    cx.textAlign = 'right'; cx.textBaseline = 'alphabetic';
-    const x = W - 22 * u, y = H - 22 * u;
-    cx.font = font(800, 42 * u);
-    const wP = cx.measureText('PISTE').width;
-    txt(cx, 'PISTE', x, y - 26 * u, 42 * u, '#ffd21f', 0.95);
-    txt(cx, 'OFF ', x - wP, y - 26 * u, 42 * u, '#ffffff', 0.95);
-    txt(cx, 'play free · funski.uk', x, y, 21 * u, '#ffffff', 0.92);
-    cx.textAlign = 'left';
-  }
-
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = CL.last ? Math.min(100, now - CL.last) : 0; CL.last = now;
     if (!CL.on) return;
-    if (playing()) {
-      if (!CL.nextDraw || now >= CL.nextDraw - 2) {
-        CL.nextDraw = (CL.nextDraw && now - CL.nextDraw < 200 ? CL.nextDraw : now) + 1000 / CL.fps;
-        try { sizeCv(); const W = CL.cv.width, H = CL.cv.height; CL.cx.drawImage(renderer.domElement, 0, 0, W, H); overlay(CL.cx, W, H, now); } catch (e) {}
-      }
-    }
+    try { sizeCheck(); } catch (e) {}
     recTick(dt);
   }
 
@@ -9516,7 +9480,7 @@ function rdTick(dt, now) {
     if (document.getElementById('clipBtn')) return true;
     const bar = document.querySelector('.icon-btns'); if (!bar) return false;
     const st = document.createElement('style'); st.id = 'clipCss'; st.textContent = css; document.head.appendChild(st);
-    const b = document.createElement('button'); b.className = 'icon-btn'; b.id = 'clipBtn'; b.setAttribute('aria-label', 'Clip the last few seconds (Q)'); b.title = 'Clip it (Q)';
+    const b = document.createElement('button'); b.className = 'icon-btn'; b.id = 'clipBtn'; b.setAttribute('aria-label', 'Clip the last few seconds (0)'); b.title = 'Clip it (0)';
     b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/><circle class="dot" cx="9.5" cy="12" r="2.4"/></svg>';
     b.addEventListener('click', (e) => { e.preventDefault(); b.blur(); saveClip(); });
     bar.insertBefore(b, bar.firstChild);
@@ -9552,6 +9516,7 @@ function rdTick(dt, now) {
   function note(m) { if (typeof netToast === 'function') netToast(m); }
   function saveClip() {
     if (!CL.on) { note(okRec() ? 'Clips start once you are riding' : "Your browser can't record clips"); return; }
+    if (!CL.want) { note('Clip recording is off in Settings'); return; }
     let best = null; for (const r of CL.recs) if (!best || r.act > best.act) best = r;
     if (!best || best.act < 2500) { note('Ride for a few seconds first, then clip it'); return; }
     const i = CL.recs.indexOf(best);
@@ -9564,9 +9529,14 @@ function rdTick(dt, now) {
     note('Clipped! ✂');
   }
   CL.save = saveClip;
+  // Settings > Clip recording
+  const cLabel = () => document.querySelectorAll('.clipRecBtn').forEach((b) => { b.textContent = CL.want ? 'On' : 'Off'; b.setAttribute('aria-pressed', CL.want ? 'true' : 'false'); });
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('.clipRecBtn'); if (!b) return;
+    CL.want = !CL.want; try { localStorage.setItem('op-clips', CL.want ? '1' : '0'); } catch (e2) {} cLabel(); const cb = document.getElementById('clipBtn'); if (cb) cb.hidden = !CL.want; });
+  setTimeout(cLabel, 0);
 
   window.addEventListener('keydown', (e) => {
-    if (e.code !== 'KeyQ' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if ((e.code !== 'Digit0' && e.code !== 'Numpad0') || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) return;
     if (!playing()) return;
     saveClip();
@@ -9577,16 +9547,7 @@ function rdTick(dt, now) {
     if (typeof renderer === 'undefined' || typeof state === 'undefined') return;
     if (!addUi()) return;
     clearInterval(boot);
-    // copy the trick popup into the clip whenever the game pops it
-    const tk = document.getElementById('trick'), tn = document.getElementById('trickName'), tp = document.getElementById('trickPts');
-    if (tk && tn) new MutationObserver(() => {
-      if (!tk.classList.contains('show')) return;
-      const name = tn.textContent.trim(); if (!name) return;
-      const now = performance.now(), pts = tp ? tp.textContent.trim() : '';
-      if (CL.trick && CL.trick.name === name && CL.trick.pts === pts && now - CL.trick.t < 120) return;
-      CL.trick = { name, pts, bad: tk.classList.contains('bad'), t: now };
-    }).observe(tk, { attributes: true, attributeFilter: ['class'] });
-    if (setup()) { CL.on = true; requestAnimationFrame(frame); }
+    if (setup()) { CL.on = true; requestAnimationFrame(frame); const cb = document.getElementById('clipBtn'); if (cb) cb.hidden = !CL.want; }
     else { const b = document.getElementById('clipBtn'); if (b) b.hidden = true; }
   }, 400);
 })();
@@ -9878,111 +9839,8 @@ function sxRail(v) {   // skis smacking onto the rail
   return true;
 }
 
-// ===== Dec 8 (user: "spectate friends"). Watch a friend's run from their camera.
-// Start: Watch button next to a riding friend (lobby party box or the squad list in a run), or V in a run.
-// While watching: your rider is hidden (so friends don't see a ghost of you), the camera and the hill follow them,
-// ←/→ switch between friends, Space / Esc = "Ride from here" (drop in where they are). Free ride only, friends/party only.
-// Only touches NET/HK/state from timers, key handlers and the step() hook (they don't exist yet at load).
-const SPEC = { id: null, pend: null, pendAt: 0, lost: 0, px: 0, py: 0, pz: 0, vx: 0, vz: 0, bar: null, ui: false };
-function specOk(r) { return !!r && (partyIn() || typeof frPeerOk !== 'function' || frPeerOk(r)); }
-function specRiding(r) { return !!(r && r.st && r.sp); }
-function specList() { const a = []; try { for (const [id, r] of NET.peers) if (specRiding(r) && specOk(r)) a.push(id); } catch (e) {} return a; }
-function specStart(id) {
-  const r = NET.peers.get(id); if (!r) return;
-  if (!specOk(r)) { netToast('You can only watch friends. Add ' + nameFor(r) + ' in Friends first'); return; }
-  if (!specRiding(r)) { netToast(nameFor(r) + ' is in the lobby'); return; }
-  if (state === 'play' && RUNMODE === 'free' && (r.lv || 'back') === LEVEL) { specBegin(id); return; }
-  if (state === 'play' || state === 'paused') { if (RUNMODE !== 'free') { netToast('Watching only works in free ride'); return; } }
-  // from the lobby (or another mountain): drop in on their mountain in free ride, then start watching
-  if ((r.lv || 'back') !== LEVEL && LEVELS[r.lv]) setLevel(r.lv);
-  window.__modeOv = 'free'; try { closeSheet(true); } catch (e) {} startRun(); SPEC.pend = id; SPEC.pendAt = performance.now();
-}
-function specBegin(id) {
-  const r = NET.peers.get(id); if (!r || !r.sp) return;
-  const tz = r.sp.z;
-  // build the hill down to them in steps, like a warp (same seed and order as everyone else)
-  if (tz < P.z - 120) { let z = P.z, n = 0; while (z > tz && n++ < 5000) { z = Math.max(tz, z - 120); P.z = z; P.x = center(z); CP.z = z; CP.x = P.x; generateUntil(z - 340); recycle(); } }
-  SPEC.id = id; SPEC.lost = 0; SPEC.px = r.sp.x; SPEC.py = r.sp.y; SPEC.pz = r.sp.z; SPEC.vx = 0; SPEC.vz = -8;
-  window.__specOn = true; try { updateTerrain(true); } catch (e) {}
-  netToast('Watching ' + nameFor(r)); specBar();
-}
-function specStop(ride) {
-  if (!SPEC.id) return; const r = NET.peers.get(SPEC.id); SPEC.id = null; window.__specOn = false; specBar();
-  if (ride && r && r.sp) {
-    P.x = r.sp.x; P.z = r.sp.z + 3; P.y = physH(P.x, P.z) + 0.05; const h = clamp(Math.atan2(SPEC.vx, -SPEC.vz), -1.5, 1.5), s = Math.max(6, Math.hypot(SPEC.vx, SPEC.vz) * 0.8);
-    Object.assign(P, { vx: Math.sin(h) * s, vy: 0, vz: -Math.cos(h) * s, heading: h, turn: 0, air: false, airT: 0, crash: 0, spin: 0, flip: 0, spinRate: 0, flipRate: 0, grind: null, grab: 0, ghost: 1.6 });
-    CP.x = P.x; CP.z = P.z; try { updateTerrain(true); markPools(); } catch (e) {}
-    netToast('Riding with ' + nameFor(r));
-  } else { P.vx = 0; P.vz = -3; P.ghost = 1.6; }
-}
-function specCycle(d) { const L = specList(); if (!L.length) return; const i = L.indexOf(SPEC.id); specBegin(L[(i + d + L.length) % L.length]); }
-// called at the top of step(): while watching, you ride along with them instead of simulating yourself
-function specStep(dt) {
-  if (!SPEC.id) return false;
-  const r = NET.peers.get(SPEC.id);
-  if (state !== 'play' || RUNMODE !== 'free' || !r || !specRiding(r) || (r.lv || 'back') !== LEVEL || !r.g.visible) {
-    SPEC.lost += dt; if (SPEC.lost > 2.5 || !r) { const n = r ? nameFor(r) : 'Your friend'; specStop(true); netToast(n + ' stopped riding'); }
-    return true;
-  }
-  SPEC.lost = 0;
-  const x = r.sp.x, y = r.sp.y, z = r.sp.z, k = Math.min(1, dt * 6);
-  if (dt > 0) { const ivx = (x - SPEC.px) / dt, ivz = (z - SPEC.pz) / dt; if (Math.hypot(ivx, ivz) < 60) { SPEC.vx += (ivx - SPEC.vx) * k; SPEC.vz += (ivz - SPEC.vz) * k; } }
-  SPEC.px = x; SPEC.py = y; SPEC.pz = z;
-  const g = physH(x, z), py = Math.max(g, y - 0.62);
-  Object.assign(P, { x, z, y: py, vx: SPEC.vx, vz: SPEC.vz, vy: 0, air: py > g + 0.4, crash: 0, grind: null, ghost: 0.5, charge: 0, turn: 0, pushT: 0 });
-  if (P.air) P.airT = (P.airT || 0) + dt; else P.airT = 0;
-  return true;
-}
-function specBar() {
-  if (!SPEC.bar) {
-    const b = document.createElement('div'); b.className = 'specBar'; b.hidden = true;
-    b.innerHTML = '<button type="button" class="spPrev" aria-label="Previous friend">‹</button><div class="spMid"><small>Watching</small><b></b></div><button type="button" class="spNext" aria-label="Next friend">›</button><button type="button" class="spRide">Ride from here</button>';
-    b.querySelector('.spPrev').onclick = () => specCycle(-1); b.querySelector('.spNext').onclick = () => specCycle(1); b.querySelector('.spRide').onclick = () => specStop(true);
-    const st = document.createElement('style');
-    st.textContent = '.specBar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:8px;padding:8px 10px;background:rgba(8,8,10,.82);border:1px solid rgba(255,255,255,.18);border-radius:10px;color:#fff;font-family:inherit;font-weight:600;font-size:14px;line-height:1.2;backdrop-filter:blur(6px)}' +
-      '.specBar .spMid{display:flex;flex-direction:column;align-items:center;min-width:130px}.specBar small{font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.6}.specBar b{font-size:16px}' +
-      '.specBar button{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:7px;padding:7px 11px;font-family:inherit;font-weight:600;cursor:pointer}.specBar .spPrev,.specBar .spNext{font-size:18px;padding:4px 11px}' +
-      '.specBar .spRide{background:#fff;color:#000;border-color:#fff}.specHint{display:block;font-size:10px;opacity:.55;text-align:center;margin-top:2px}' +
-      '.lbpWatch,.sqWatch{margin-left:auto;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:3px 8px;font-family:inherit;font-weight:600;font-size:11px;line-height:1;cursor:pointer}' +
-      '.sqWatch{display:block;margin:-2px 0 6px 18px}html.specOn #hud .scoreBox,html.specOn .sqList,html.specOn #trickKeys,html.specOn .tkPanel,html.specOn #speedo{display:none!important}';
-    document.head.appendChild(st); document.body.appendChild(b); SPEC.bar = b;
-  }
-  const on = !!SPEC.id && state === 'play'; SPEC.bar.hidden = !on; document.documentElement.classList.toggle('specOn', on);
-  if (on) { const r = NET.peers.get(SPEC.id); SPEC.bar.querySelector('b').textContent = r ? nameFor(r) : ''; const n = specList().length;
-    SPEC.bar.querySelector('.spPrev').hidden = SPEC.bar.querySelector('.spNext').hidden = n < 2; }
-}
-// keys: V watch / next friend, ←/→ switch, Space or Esc = ride from here (capture phase, so Esc doesn't open the pause menu)
-window.addEventListener('keydown', (e) => {
-  try {
-    if (/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) return;
-    if (SPEC.id && state === 'play') {
-      if (e.code === 'Escape' || e.code === 'Space') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) specStop(true); return; }
-      if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) specCycle(e.code === 'ArrowLeft' ? -1 : 1); return; }
-      if (e.code === 'KeyV' && !e.repeat) { e.preventDefault(); specCycle(1); return; }
-      if (/^(Key[WASDRTQEJKLUHYNBFXZ]|Arrow|Shift|Digit)/.test(e.code)) { e.stopImmediatePropagation(); return; }   // no tricks/steering/clips while watching
-    }
-    if (e.code === 'KeyV' && !e.repeat && state === 'play' && NET.room) { const L = specList(); if (L.length) specStart(L[0]); else netToast('No friends riding right now'); }
-  } catch (err) {}
-}, true);
-// Watch buttons next to riding friends: lobby party box rows and the squad list in a run
-setTimeout(function specUiLoop() {
-  try {
-    if (SPEC.pend && state === 'play' && performance.now() - SPEC.pendAt > 600) { const id = SPEC.pend; SPEC.pend = null; specBegin(id); }
-    if (SPEC.pend && performance.now() - SPEC.pendAt > 8000) SPEC.pend = null;
-    if (SPEC.id && state !== 'play' && state !== 'paused') { SPEC.id = null; window.__specOn = false; }
-    specBar();
-    const ids = [...NET.peers.keys()];
-    const rows = document.querySelectorAll('.lbParty .lbpList .lbpRow');
-    rows.forEach((el, i) => { if (i === 0) return; const id = ids[i - 1], r = NET.peers.get(id); let b = el.querySelector('.lbpWatch'); const ok = specRiding(r) && specOk(r);
-      if (ok && !b) { b = document.createElement('button'); b.type = 'button'; b.className = 'lbpWatch'; b.textContent = 'Watch'; el.appendChild(b); el.style.display = 'flex'; el.style.alignItems = 'center'; }
-      if (b) { b.hidden = !ok; b.onclick = (ev) => { ev.stopPropagation(); specStart(id); }; } });
-    document.querySelectorAll('.sqList [data-peer]').forEach((el) => { const id = el.dataset.peer, r = NET.peers.get(id), ok = specRiding(r) && specOk(r) && (r.lv || 'back') === LEVEL && RUNMODE === 'free';
-      let b = el.nextElementSibling; if (!(b && b.classList.contains('sqWatch'))) b = null;
-      if (ok && !b) { b = document.createElement('button'); b.type = 'button'; b.className = 'sqWatch'; b.textContent = 'Watch' + (isTouch ? '' : ' · V'); el.after(b); }
-      if (b) { b.hidden = !ok; b.onclick = () => { specStart(id); b.blur(); }; } });
-  } catch (e) {}
-  setTimeout(specUiLoop, 250);
-}, 1500);
+// Dec 9 (user): spectating removed for now. spec.js is out of _RZ; this stub keeps the step() hook (dec8_patches) cheap.
+function specStep() { return false; }
 
 // ===== Dec 8 (user): "if u bail theres a 5% chance a polar bear runs and grabs u in its mouth".
 // Model: "Running Brown Bear" by Google Data Arts Team (CC-BY 3.0, via poly.pizza, credited in README), repainted polar white
@@ -10232,15 +10090,16 @@ genChunk = function (z0, z1) {
   try { mndGen(z1); } catch (e) {}
 };
 function mndGen(z1) {
+  // Dec 9 (user): Backcountry gets the table jumps but not the mound; the arched rail is gone everywhere (mound stays)
   if (window.__noMound || LEVEL === 'park' || LEVEL === 'resort' || LEVEL === 'pipe' || LEVEL === 'mega') return;
   if (nextFeatureZ < -1e11) return;   // the lift run's chunk is being built: no features
   while (MND.next > z1 - 260) {
     const zt = MND.next; MND.next -= 700 + WR() * 300;
     if (pastEnd(zt - 120)) { MND.next = -1e12; return; }
     const Lm = 74, x = center(zt - Lm / 2);
+    if (LEVEL === 'back') { mndTable(zt); const g = MND.next - zt, zk = zt + g * 0.5; if (!pastEnd(zk - 60)) mndTable(zk); continue; }
     clears.push({ x, w: 22, top: zt + 30, bot: zt - Lm - 30 });
     makeKicker(x, zt, { H: 6.5, L: Lm, W: 12, prof: 'mesa', ra: 0.3, NL: 56, NW: 6 }, false);
-    pkRainbow(zt - Lm * 0.3 - 7.4, x, 20, 1.2);   // Dec 9: easier entry, lower arch (see pkRainbow in park2.js)
     MND.zones.push([zt + 70, zt - Lm - 50]); if (MND.zones.length > 6) MND.zones.shift();
     // Dec 9 (user sketch "can u make a ramp kinda like this": kicker, flat deck level with the lip, rounded landing):
     // a big table jump halfway between this mound and the next one
@@ -10257,6 +10116,92 @@ function mndTable(zk) {
   const Lb = gap + Ld; makeKicker(x, zl - 0.02, { H, L: Lb, W: W + 2, prof: 'deck', td: gap / Lb }, true);
   MND.zones.push([zk + 50, zl - Lb - 40]); if (MND.zones.length > 8) MND.zones.shift();
 }
+
+// ===== Dec 9 (user: "placement for the ramps ... need to make sense so if they hit it they dont ski straight into a tree") =====
+// Every jump / rail keeps a tree-free zone (clears). It used to stop ~45 m past the kicker and only ±8-10 m wide,
+// so at speed you landed and carried straight into the trees. inClear is patched (feel_patches PATCHES) to:
+//   - reach 3x the zone's half-width further downhill (a big kicker now keeps ~75 m of run-out clear)
+//   - widen into a fan below the feature (+0.25 m each side per metre), so a landing that drifts sideways is still clear
+//   - add 4 m of margin either side and 6 m above (the run-in)
+// Features are placed up to ~80 m ahead of the chunk being built, so trees from chunks built earlier can sit in the
+// new zone's run-in. After each chunk, trees inside any zone added in that chunk are removed.
+function fcEvict(c) {
+  let gone = 0;
+  for (let i = objs.length - 1; i >= 0; i--) {
+    const o = objs[i]; if (o.type !== 'tree') continue;
+    if (o.z > c.top + 6 || o.z < c.bot - c.w * 3) continue;
+    if (!inClear(o.x, o.z)) continue;
+    clearTree(o.slot); freeT.push(o.slot); objs.splice(i, 1); gone++;
+  }
+  return gone;
+}
+{ const fcGen0 = genChunk;
+  genChunk = function (z0, z1) {
+    const n = clears.length; fcGen0(z0, z1);
+    try { let g = 0; for (let i = n; i < clears.length; i++) g += fcEvict(clears[i]); if (g) markPools(); } catch (e) {}
+  };
+}
+
+// ===== Dec 9 (user: Chromebook fps dropped 60 -> 45, thinks it's the snow texture coming back): Settings > Snow texture.
+// Off: Low drops the baked detail map from its Lambert snow (dec8_patches v13), higher settings drop the snow normal map.
+// Saved in op-snowtex ('0' = off). Default on (the user asked for the texture back on Dec 8; this just makes it optional).
+const SNTX = { on: true, map: undefined };
+try { SNTX.on = localStorage.getItem('op-snowtex') !== '0'; } catch (e) {}
+function snApply() {
+  try {
+    if (snowMat.normalMap !== (SNTX.on ? snowNormal : null)) { snowMat.normalMap = SNTX.on ? snowNormal : null; snowMat.needsUpdate = true; }
+    const lo = window.__snowLow;
+    if (lo) { if (SNTX.map === undefined) SNTX.map = lo.map; const want = SNTX.on ? SNTX.map : null; if (lo.map !== want) { lo.map = want; lo.needsUpdate = true; } }
+  } catch (e) {}
+}
+{ const snLow0 = lowSnow; lowSnow = function (on) { snLow0(on); snApply(); }; }   // Low's material is built lazily in lowSnow
+(function () {
+  const label = () => document.querySelectorAll('.snowTexBtn').forEach((b) => { b.textContent = SNTX.on ? 'On' : 'Off'; b.setAttribute('aria-pressed', SNTX.on ? 'true' : 'false'); });
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('.snowTexBtn'); if (!b) return;
+    SNTX.on = !SNTX.on; try { localStorage.setItem('op-snowtex', SNTX.on ? '1' : '0'); } catch (e2) {} label(); snApply(); });
+  setTimeout(() => { label(); snApply(); }, 0);
+})();
+
+// ===== Dec 9 (user: Chromebook lags "going up a kicker/ramp and landing"). Measured on a fast PC: land() took up to 13 ms
+// of a 16 ms frame (a Chromebook is several times slower), most of it in two places:
+//  1. the landing sound (sxLand in sfx.js) built ~120 Web Audio nodes on the spot (4 noise layers + up to 38 snow grains,
+//     each with its own source + filter + gain). Now it is rendered ahead of time into a few buffers (5 strengths x 2
+//     takes, in an OfflineAudioContext while you're in the menus) and a landing plays one buffer: 2 nodes.
+//  2. trick / spin popups restarted their CSS animation with remove + `void el.offsetWidth` + add, which forces the
+//     browser to lay out the whole page right there, mid-frame. reflowFree does the remove now and the add next frame.
+
+// restart a CSS animation class without a forced layout (the frame in between lets the browser see it go)
+function reflowFree(el, cls) {
+  if (!el) return; el.classList.remove(cls);
+  const tk = (el.__rfT = (el.__rfT || 0) + 1);
+  requestAnimationFrame(() => { if (el.__rfT === tk) el.classList.add(cls); });
+}
+
+// ---- landing sound, baked ----
+const SXB = { bufs: [], want: [], busy: false, orig: null };
+{ SXB.orig = sxLand;
+  sxLand = function (v) {
+    if (!AC || window.__oldLand) return false;
+    if (SXB.bufs.length < 10) return SXB.orig(v);                       // not baked yet (first seconds after sound starts)
+    let best = null, bd = 9; for (const b of SXB.bufs) { const d = Math.abs(b.v - v) + Math.random() * 0.06; if (d < bd) { bd = d; best = b; } }
+    try {
+      const s = AC.createBufferSource(); s.buffer = best.b; s.playbackRate.value = 0.94 + Math.random() * 0.12;
+      s.connect(master); s.start(AC.currentTime);
+    } catch (e) { return SXB.orig(v); }
+    return true;
+  };
+}
+function sxBakeOne() {
+  if (SXB.busy || !AC || !noiseBuf || typeof OfflineAudioContext !== 'function') return;
+  if (!SXB.want.length && SXB.bufs.length < 10 && !SXB.started) { SXB.started = true; for (const v of [0.08, 0.3, 0.52, 0.76, 1]) SXB.want.push(v, v); }
+  const v = SXB.want.shift(); if (v == null) return;
+  const sr = AC.sampleRate, oc = new OfflineAudioContext(1, Math.ceil(sr * 0.85), sr), sA = AC, sM = master;
+  SXB.busy = true;
+  try { AC = oc; master = oc.destination; SXB.orig(v); } catch (e) {} finally { AC = sA; master = sM; }   // build the same graph, offline
+  oc.startRendering().then((b) => { SXB.bufs.push({ v, b }); }).catch(() => {}).finally(() => { SXB.busy = false; });
+}
+// bake one take at a time: in the menus straight away, while riding only every few seconds (each take is a burst of node building)
+setInterval(() => { try { if (state !== 'play' || Math.random() < 0.15) sxBakeOne(); } catch (e) {} }, 400);
 
 // ===== Real-time rooms on Cloudflare Durable Objects (worker: off-piste-rooms, source 6.21/off-piste-rooms/worker.js) =====
 // dsRoom(code) is a drop-in for peerRoom(code) (the old MQTT relay room): same presence/onPeers/onChat/say/info/leave.
@@ -10381,6 +10326,126 @@ function dsDirPoll() {
   }).catch(() => {}).finally(() => { DSDIR.busy = false; });
 }
 setTimeout(function dsDirLoop() { try { dsDirPoll(); } catch (e) {} setTimeout(dsDirLoop, 1500); }, 1500);
+
+// ---- Cost saver (DS rooms only): 10 updates/s while riding, 2/s when standing still (lobby, paused, stopped).
+// Starting to move sends straight away so nobody sees you freeze then jump.
+const DSRATE = { moving: false };
+function dsMoving() {
+  try { return state === 'play' && (P.air || P.grind || P.crash > 0 || Math.hypot(P.vx, P.vz) > 0.6); } catch (e) { return true; }
+}
+function dsSendGap() {
+  let ds = false; try { ds = !!(NET.room && NET.room.ds); } catch (e) {}
+  if (!ds) return 0.066;                                     // old relays: unchanged
+  const m = dsMoving(), started = m && !DSRATE.moving; DSRATE.moving = m;
+  return started ? 0 : m ? 0.1 : 0.5;
+}
+
+// ---- AFK: no input and no movement for 5 min (or the tab hidden for 2 min) drops you out of the room.
+// Spectating a friend counts as active. window.__afkMs / __afkHidMs override for tests.
+const AFK = { last: Date.now(), hidAt: 0 };
+['keydown', 'pointerdown', 'pointermove', 'wheel', 'touchstart'].forEach((ev) => window.addEventListener(ev, () => { AFK.last = Date.now(); }, { passive: true, capture: true }));
+document.addEventListener('visibilitychange', () => { AFK.hidAt = document.hidden ? Date.now() : 0; if (!document.hidden) AFK.last = Date.now(); });
+function afkPads() {
+  try { for (const g of navigator.getGamepads ? navigator.getGamepads() : []) { if (!g) continue;
+    if (g.buttons.some((b) => b.pressed) || g.axes.some((a) => Math.abs(a) > 0.3)) return true; } } catch (e) {} return false;
+}
+setInterval(() => {
+  try {
+    if (afkPads() || window.__specOn || dsMoving()) AFK.last = Date.now();
+    if (!NET.room) return;
+    const now = Date.now(), idle = now - AFK.last, hid = AFK.hidAt ? now - AFK.hidAt : 0;
+    if (idle < (window.__afkMs || 300000) && hid < (window.__afkHidMs || 120000)) return;
+    const code = NET.code; leaveRoom(); AFK.last = Date.now();
+    NET.status = 'You were disconnected from room ' + code + ' for being AFK. Join again with code ' + code + '.';
+    renderNetList(); netToast('Disconnected for being AFK');
+  } catch (e) {}
+}, 1000);
+
+// ===== Dec 9 (user): updates log. "What's new" button in the lobby side menu, a dot until you've seen the latest.
+// ONLY big updates and new features go here (user: "not like a bunch of small things"). Newest first.
+// An entry with `on` is only shown once that returns true (e.g. features still behind a flag).
+const UPD_LOG = [
+  { d: '9 Dec 2026', t: 'Better clips', i: [
+    'Clips now record at full quality and up to 60 fps with nothing on screen but your riding. Press 0 to clip'] },
+  { d: '9 Dec 2026', t: 'Public lobbies', on: () => true, i: [
+    'Play public now asks which map you want, then finds a lobby on it or opens a new one',
+    'Riders who go AFK get moved out of the lobby so rooms stay full of people actually riding'] },
+  { d: '9 Dec 2026', t: 'Smoother multiplayer', on: () => { try { return dsOn(); } catch (e) { return false; } }, i: [
+    'Our own game servers: friends move smoother, with less lag, and it works on school wifi'] },
+  { d: '8 Dec 2026', t: 'The park, rebuilt', i: [
+    'Park is now a full 2 km course based on a real terrain park: big, medium and small table lines, jib lanes and a finish line',
+    'A giant mound with an arched rail and a big table jump on every map',
+    'A daily shop with new fits every day, plus full outfit sets'] },
+  { d: '8 Dec 2026', t: 'Friends', i: [
+    'Send friend requests by username, see who is online and invite them to your party',
+    'Save clips of your best tricks'] },
+  { d: '7 Dec 2026', t: 'New lobby', i: [
+    'A map picker on Drop in, a skis/snowboard toggle and a daily login reward',
+    'Ride, weather and lighting switches in the pause menu'] },
+  { d: '4 Dec 2026', t: 'Parties and accounts', i: [
+    'Invite friends into a party: the leader’s Drop in takes everyone',
+    'Accounts, so your coins and gear follow you, plus a global Top 10',
+    'New maps, including Powder Basin'] },
+];
+(function () {
+  const KEY = 'op-upd-seen';
+  const list = () => UPD_LOG.filter((u) => !u.on || u.on());
+  const latest = () => { const l = list()[0]; return l ? l.d + '|' + l.t : ''; };
+  const seen = () => { try { return localStorage.getItem(KEY) === latest(); } catch (e) { return true; } };
+  const st = document.createElement('style');
+  st.textContent = `
+.updBtn em{display:flex;align-items:center;gap:6px}
+.updDot{width:8px;height:8px;border-radius:50%;background:#ff4d4d;box-shadow:0 0 0 2px rgba(0,0,0,.35);flex:none}
+.updOv{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(0,0,0,.55);backdrop-filter:blur(6px)}
+.updOv[hidden]{display:none}
+.updBox{width:min(520px,calc(100vw - 28px));max-height:min(78vh,640px);overflow:auto;background:#0d0d0f;color:#fff;border:1px solid rgba(255,255,255,.16);
+  padding:18px 20px 20px;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);font:500 15px/1.4 var(--lbFont,Barlow),system-ui,sans-serif}
+.updTop{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.updTop h2{margin:0;font:italic 800 26px/1 var(--lbFont,Barlow),sans-serif;text-transform:uppercase;letter-spacing:.02em}
+.updX{border:0;background:transparent;color:#fff;font-size:20px;cursor:pointer;padding:4px 8px}
+.updE{padding:12px 0;border-top:1px solid rgba(255,255,255,.1)}
+.updE:first-of-type{border-top:0}
+.updE small{display:block;color:rgba(255,255,255,.55);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.updE b{display:block;font:italic 800 18px/1.2 var(--lbFont,Barlow),sans-serif;text-transform:uppercase;margin:2px 0 6px}
+.updE ul{margin:0;padding-left:18px}.updE li{margin:3px 0;color:rgba(255,255,255,.88)}
+.updE.new b::after{content:'NEW';margin-left:8px;padding:2px 6px;font:800 11px/1 system-ui,sans-serif;font-style:normal;background:#fff;color:#000;vertical-align:middle}`;
+  document.head.appendChild(st);
+  let ov = null, btn = null;
+  function paintBtn() {
+    if (!btn) return; const em = btn.querySelector('em'), l = list()[0]; em.textContent = l ? l.t : '';
+    if (!seen()) { const d = document.createElement('i'); d.className = 'updDot'; d.setAttribute('aria-label', 'new'); em.prepend(d); }
+  }
+  function open() {
+    const wasNew = !seen();
+    if (!ov) {
+      ov = document.createElement('div'); ov.className = 'updOv'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', "What's new");
+      ov.innerHTML = '<div class="updBox"><div class="updTop"><h2>What’s new</h2><button type="button" class="updX" aria-label="Close">✕</button></div><div class="updList"></div></div>';
+      ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
+      ov.querySelector('.updX').addEventListener('click', close);
+      window.addEventListener('keydown', (e) => { if (ov && !ov.hidden && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); } }, true);
+      document.body.appendChild(ov);
+    }
+    const L = ov.querySelector('.updList'); L.textContent = '';
+    list().forEach((u, k) => {
+      const e = document.createElement('div'); e.className = 'updE' + (k === 0 && wasNew ? ' new' : '');
+      const sm = document.createElement('small'); sm.textContent = u.d; const b = document.createElement('b'); b.textContent = u.t;
+      const ul = document.createElement('ul'); for (const x of u.i) { const li = document.createElement('li'); li.textContent = x; ul.appendChild(li); }
+      e.append(sm, b, ul); L.appendChild(e);
+    });
+    ov.hidden = false; try { localStorage.setItem(KEY, latest()); } catch (e) {} paintBtn();
+    const x = ov.querySelector('.updX'); if (x) x.focus();
+  }
+  function close() { if (ov) ov.hidden = true; }
+  // the lobby side menu is built after this file runs: add the button once it exists
+  (function place(n) {
+    const side = document.querySelector('.lbSide'); const help = side && side.querySelector('[data-sheet="sheetHelp"]');
+    if (!help) { if (n < 200) setTimeout(() => place(n + 1), 100); return; }
+    btn = document.createElement('button'); btn.type = 'button'; btn.className = 'mi updBtn';
+    btn.innerHTML = '<span>What’s new</span><em></em>'; btn.addEventListener('click', open);
+    help.after(btn); paintBtn();
+  })(0);
+  window.__updOpen = open;
+})();
 
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
@@ -11814,7 +11879,7 @@ function netTick(rdt,now){
   if(!NET.room) return;
   for(const r of NET.peers.values()) applyRemote(r,now);
   NET.sendT+=rdt;
-  if(NET.sendT>=0.066){ NET.sendT=0; NET.room.presence(Object.assign({k:packPose(),s:Math.round(stats.score),n:myName(),st:state==='title'?0:1,o:OUTFIT.i,b:BOARD?1:0,lv:LEVEL,jt:NET.jt||0,adm:ADM_BADGE&&NET.room&&ADM_BADGE.id===NET.room.info().id?ADM_BADGE.sig:undefined},netExtra())).catch(()=>{}); }
+  if(NET.sendT>=dsSendGap()){ NET.sendT=0; NET.room.presence(Object.assign({k:packPose(),s:Math.round(stats.score),n:myName(),st:state==='title'?0:1,o:OUTFIT.i,b:BOARD?1:0,lv:LEVEL,jt:NET.jt||0,adm:ADM_BADGE&&NET.room&&ADM_BADGE.id===NET.room.info().id?ADM_BADGE.sig:undefined},netExtra())).catch(()=>{}); }
   NET.listT+=rdt; if(NET.listT>0.5){ NET.listT=0; renderNetList(); }
 }
 
