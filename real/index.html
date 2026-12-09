@@ -3628,14 +3628,14 @@ function updateCamera(dt,now){
   { const sf=state==='play' && !reduceMotion ? clamp((sp-8)/26,0,1) : 0; CAM.dist+=(CAM.zoom*(1-0.18*sf)-CAM.dist)*Math.min(1,(sf>0?3:12)*dt); camLow+=(sf*0.07-camLow)*Math.min(1,3*dt); }
   const fy=camGy(dt)+0.62+1.05+(CAM.hOff||0);                          // focus: about the rider's neck
   // follow with a little lag, but never let the lag grow past ~1.5 m (scaled down smoothly, never snapped)
-  { if(CAM.fyP!=null && Math.abs(fy-CAM.fyP)<3) camFocus.y+=(fy-CAM.fyP)*(P.air?0:0.6); CAM.fyP=fy; let ex=camFocus.x-P.x, ey=camFocus.y-fy, ez=camFocus.z-P.z; CAM.lagCap=(CAM.lagCap||1.5)+((P.air&&P.airT>0.2?3.4:1.5)-(CAM.lagCap||1.5))*Math.min(1,dt*(P.air?1.6:2.2));
+  { if(CAM.fyP!=null && Math.abs(fy-CAM.fyP)<3) camFocus.y+=(fy-CAM.fyP)*(P.air?0:0.6); CAM.fyP=fy; let ex=camFocus.x-P.x, ey=camFocus.y-fy, ez=camFocus.z-P.z; CAM.lagCap=(CAM.lagCap||1.5)+((P.air&&P.airT>0.2?3.4:(window.__oldSteepCam?1.5:1.5*(1-0.65*clamp(camSlope/0.75,0,1))))-(CAM.lagCap||1.5))*Math.min(1,dt*(P.air?1.6:2.2));
     CAM.kxS=(CAM.kxS||25)+((P.air?5:25)-(CAM.kxS||25))*Math.min(1,dt*(P.air?6:2.5)); CAM.kyS=(CAM.kyS||7)+((P.air?3.5:16)-(CAM.kyS||7))*Math.min(1,dt*(P.air?6:2.5));
     const kx=Math.exp(-CAM.kxS*dt), ky=Math.exp(-CAM.kyS*dt); ex*=kx; ez*=kx; ey*=ky;
     if(P.air) ey=Math.min(ey,0.8); const m=Math.hypot(ex,ey,ez); if(m>CAM.lagCap){ const f=CAM.lagCap/m; ex*=f; ey*=f; ez*=f; } camFocus.set(P.x+ex,fy+ey,P.z+ez); }
   // pitch is measured from the slope, not the horizon: on a steep pitch the camera rides up with the hill behind you
   const hx=Math.sin(CAM.yaw), hz=Math.cos(CAM.yaw), g0=physH(P.x,P.z), up=((physH(P.x+hx*3,P.z+hz*3)+physH(P.x+hx*6,P.z+hz*6))*0.5-g0)/4.5;
   camSlope+=(Math.max(-0.08,Math.atan(up))-camSlope)*Math.min(1,2.2*dt);
-  const pe=clamp(CAM.pitch-camLow+camSlope*(LEVEL==='everest'?0.6:LEVEL==='steep'?0.32:0.75),-0.4,1.45), cp=Math.cos(pe), ox=hx*cp, oy=Math.sin(pe), oz=hz*cp;
+  const pe=clamp(Math.max(CAM.pitch-camLow+camSlope*(LEVEL==='everest'?0.6:LEVEL==='steep'?0.32:0.75), window.__oldSteepCam?-9:camSlope+0.22-camLow),-0.4,1.45), cp=Math.cos(pe), ox=hx*cp, oy=Math.sin(pe), oz=hz*cp;
   // pull in if the slope or a ramp is between the camera and the rider, so it never looks through the snow
   // (found exactly, then eased: pull in fast, ease back out slowly, so it doesn't step or flicker on steep faces)
   let dT=CAM.dist; const blk=t=>{ const x=camFocus.x+ox*t, y=camFocus.y+oy*t, z=camFocus.z+oz*t; return y<physH(x,z)+0.12; };
@@ -3734,16 +3734,16 @@ function openSheet(id){ const el=$(id); if(!el) return; sheetFrom=document.activ
   const b=el.querySelector('.back'); if(b) b.focus(); }
 function closeSheet(quiet){ if(!sheetOpen) return; sheetOpen.hidden=true; sheetOpen=null; if(!quiet && sheetFrom && sheetFrom.focus) sheetFrom.focus(); }
 function renderLevels(){ const box=$('lvlList'); if(!box) return; box.textContent='';
-  for(const [id,l] of Object.entries(LEVELS)){ const b=document.createElement('button'); b.className='lvl'; b.setAttribute('aria-pressed',String(id===LEVEL));
+  for(const [id,l] of Object.entries(LEVELS)){ if(id==='cattrack') continue; const b=document.createElement('button'); b.className='lvl'; b.setAttribute('aria-pressed',String(id===LEVEL));
     b.innerHTML='<svg class="sign '+l.sign+'" viewBox="0 0 24 24" aria-hidden="true">'+(l.sign==='green'?'<circle cx="12" cy="12" r="10"/>':l.sign==='blue'?'<rect x="3" y="3" width="18" height="18"/>':(l.sign==='double'?'<path d="M7 5 12 12 7 19 2 12Z"/><path d="M17 5 22 12 17 19 12 12Z"/>':'<path d="M12 1.5 22.5 12 12 22.5 1.5 12Z"/>'))+'</svg><b></b><small></small>';
     b.querySelector('b').textContent=l.name; b.querySelector('small').textContent=l.desc;
     b.addEventListener('click',()=>{ if(typeof roomBlock==='function' && roomBlock(id)) return; setLevel(id); closeSheet(); }); box.appendChild(b); }
   document.querySelectorAll('.lvlSum').forEach(e=>e.textContent=LEVELS[LEVEL].name); syncMtn(); }
-function syncMtn(){ const ids=Object.keys(LEVELS), i=ids.indexOf(USER_LEVEL||LEVEL), d=$('mtnDots'); if(!d) return;
+function syncMtn(){ const ids=Object.keys(LEVELS).filter(i=>i!=='cattrack'), i=ids.indexOf(USER_LEVEL||LEVEL), d=$('mtnDots'); if(!d) return;
   const car=MODE==='career'; $('mtnPick').hidden=car;
   $('mtnLbl').textContent='Mountain · '+(i+1)+' of '+ids.length+' · tap to pick';
   d.textContent=''; ids.forEach((_,k)=>{ const sp=document.createElement('span'); if(k===i) sp.className='on'; d.appendChild(sp); }); }
-function stepMtn(dir){ const ids=Object.keys(LEVELS), i=ids.indexOf(USER_LEVEL||LEVEL), id=ids[(i+dir+ids.length)%ids.length];
+function stepMtn(dir){ const ids=Object.keys(LEVELS).filter(i=>i!=='cattrack'), i=ids.indexOf(USER_LEVEL||LEVEL), id=ids[(i+dir+ids.length)%ids.length];
   if(typeof roomBlock==='function' && roomBlock(id)) return; setLevel(id); const m=$('mtnPick'); m.classList.remove('flash'); void m.offsetWidth; m.classList.add('flash'); }
 function setLevel(id){ if(!LEVELS[id]) return; LEVEL=id; USER_LEVEL=id; try{ localStorage.setItem('off-piste-level',id); }catch(e){}
   resetWorld(); renderLevels(); }
@@ -7531,7 +7531,8 @@ function pxVis() {
     cattrack: ['Road gaps', 'Banks'], glades: ['Tight trees', 'Pillows'], mega: ['Drop-in', 'Giant kicker'], steep: ['45° face', 'Kickers'],
     everest: ['3.2 km', 'Summit to base'], pipe: ['Halfpipe'] };
   const MP_DIFF = { green: 'Easy', blue: 'Intermediate', black: 'Advanced', double: 'Expert' };
-  const mpIds = () => Object.keys(LEVELS).filter((id) => id !== 'resort');
+  const mpIds = () => Object.keys(LEVELS).filter((id) => id !== 'resort' && id !== 'cattrack');   // Dec 8 (user): Cat Track removed, it was annoying
+  if (LEVEL === 'cattrack' || USER_LEVEL === 'cattrack') setTimeout(() => { try { if (state === 'title' && (LEVEL === 'cattrack' || USER_LEVEL === 'cattrack')) setLevel('back'); } catch (e) {} }, 0);
   function mpShow(id) {
     if (!ov || !LEVELS[id]) return; mpSel = id; const l = LEVELS[id];
     ov.querySelector('.mpName').textContent = l.name; ov.querySelector('.mpSign').innerHTML = signSvg2(l.sign);
