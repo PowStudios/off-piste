@@ -10269,7 +10269,15 @@ function dsUrls() {
   if (h === 'localhost' || h === '127.0.0.1') return ['ws://127.0.0.1:8787/mp'];
   return ['wss://funski.uk/mp', 'wss://off-piste-rooms.rhlol.workers.dev/mp'];
 }
-function dsOn() { try { if (localStorage.getItem('op-mp') === 'mqtt') return false; } catch (e) {} return typeof WebSocket === 'function'; }
+// DS_LIVE: flip to true only once the off-piste-rooms worker is deployed. Until then only localhost (wrangler dev)
+// or a tester with localStorage['op-mp']='ds' uses it; everyone else stays on the MQTT relays.
+const DS_LIVE = false;
+function dsOn() {
+  if (typeof WebSocket !== 'function') return false;
+  let o = ''; try { o = localStorage.getItem('op-mp') || ''; } catch (e) {}
+  if (o === 'mqtt') return false; if (o === 'ds') return true;
+  const h = location.hostname; return DS_LIVE || h === 'localhost' || h === '127.0.0.1';
+}
 function dsRoom(code) {
   const peers = new Map(), hs = [], chs = [];
   let mine = {}, ws = null, me = null, closed = false, full = false, urlI = 0, everUp = false, fails = 0, lastSay = 0, cseq = 0, fb = null, retryT = 0, lastRx = 0, url = '';
