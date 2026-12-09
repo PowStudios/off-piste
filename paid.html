@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Off Piste</title><link rel="icon" href="favicon.svg">
+<style>html,body{margin:0;height:100%;background:#0a0f26;color:#fff;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+main{min-height:100%;display:grid;place-items:center;text-align:center;padding:24px;box-sizing:border-box}
+h1{font:800 italic 40px 'Arial Narrow',sans-serif;margin:0 0 8px;text-transform:uppercase}h1 b{color:#ffd21f}
+p{margin:6px 0;color:#cfd6ea;font-size:17px}a{display:inline-block;margin-top:18px;padding:12px 22px;background:#ffd21f;color:#0a0f26;font-weight:800;text-decoration:none;border-radius:4px}</style></head>
+<body><main><div><h1>Off <b>Piste</b></h1><p id="t1">Payment done, thanks for supporting the game!</p><p id="t2">Your coins are already in your game tab. You can close this tab.</p><a id="go" href="./">Back to the game</a></div></main>
+<script>
+// Stripe sends the checkout tab here. Hand the session id to the game tab (it claims the coins) and close if we can.
+(function(){ var q=new URLSearchParams(location.search), id=q.get('paid');
+  if(id && /^cs_(test|live)_[A-Za-z0-9]+$/.test(id)){ try{ localStorage.setItem('op-claim',id); }catch(e){} history.replaceState(null,'',location.pathname); setTimeout(function(){ try{ window.close(); }catch(e){} },1500); }
+  else { document.getElementById('t1').textContent='Checkout cancelled, nothing was charged.'; document.getElementById('t2').textContent='You can close this tab.'; setTimeout(function(){ try{ window.close(); }catch(e){} },1500); }
+})();
+</script></body></html>

@@ -4200,7 +4200,7 @@ function modePost(){
 function modeExit(){
   EV.on=false; evHide();
   restoreSky(); ghostHide(); GH.rec=null; RUNMODE='free'; LEVEL=USER_LEVEL; COURSE_END=null; GENMOD.trees=1; GENMOD.feat=1; GENMOD.boss=null; GENMOD.rocks=1; SLOPE=SLOPE0;
-  RACE.on=false; RACE.pending=false; RACE.host=false; CD.t=0; BA.wait=BA.over=0; AV.on=false; avRumble(0);
+  RACE.on=false; RACE.pending=false; RACE.host=false; CD.t=0; BA.wait=BA.over=0; AV.on=false; AV.swallowed=false; avRumble(0);
   $('modeHud').hidden=true; $('count').classList.remove('show');
 }
 function countShow(txt){ const el=$('count'); el.textContent=txt; restart(el,'show'); }
@@ -4228,7 +4228,7 @@ function modeTick(rdt){
   if(CD.t>0){ CD.t = RUNMODE==='race' ? (RACE.at-Date.now())/1000 : CD.t-rdt; const n=Math.ceil(CD.t);
     if(CD.t<=0){ CD.t=0; countShow('GO'); } else if(n!==CD.last){ CD.last=n; countShow(String(n)); } }
   if(AV.on) avTick(rdt,hold);
-  if(AV.swallowed){ AV.swallowT-=rdt; facePowder(1); if(AV.swallowT<=0){ endRun(); return; } }
+  if(AV.swallowed && !AV.on) AV.swallowed=false; if(AV.swallowed){ AV.swallowT-=rdt; facePowder(1); if(AV.swallowT<=0){ endRun(); return; } }
   if(COURSE_END!=null && !FIN.done && !AV.swallowed && P.z<COURSE_END){
     FIN.done=true; FIN.time=elapsed; FIN.t=2.8; sfxBank();
     if(RUNMODE==='career') carFinish(); else if(EV.on) evFinish(); else { chDone('hut'); showTrick('Rescued',fmtTime(FIN.time)+' to the hut'); }
@@ -4943,7 +4943,7 @@ async function payClaim(){ let id=null; try{ const q=new URLSearchParams(locatio
     else if(r.status===402) payNote('Payment didn\'t go through, so no coins were added.',true); }
   catch(e){ payNote('Couldn\'t reach the coin shop. Your coins will be added next time you open the game.',true); } }
 function payRow(box){ if(!PAY_URL) return; const s=document.createElement('section'); s.className='shopSec';
-  const h=document.createElement('h2'); h.textContent='Get coins'; const sm=document.createElement('small'); sm.textContent='Coins save on this device'; h.appendChild(sm);
+  const h=document.createElement('h2'); h.textContent='Get coins'; const sm=document.createElement('small'); sm.textContent=(typeof ACCT!=='undefined'&&ACCT.tok)?'Coins save to your account':'Sign in to save coins to your account'; h.appendChild(sm);
   const g=document.createElement('div'); g.className='payGrid';
   for(const p of COIN_PACKS){ const b=document.createElement('button'); b.className='payTile'; b.type='button';
     const c=document.createElement('i'); c.className='coin'; c.setAttribute('aria-hidden','true');
@@ -5185,7 +5185,7 @@ function partyBeams() {
   setTimeout(() => { const mn = document.getElementById('mpName'); if (mn) nameIn.value = mn.value; }, 0);
   nameIn.addEventListener('input', () => { const mn = document.getElementById('mpName'); if (!mn) return; mn.value = nameIn.value; mn.dispatchEvent(new Event('input')); });
   codeIn.addEventListener('input', () => { codeIn.value = cleanCode(codeIn.value); });
-  $p('.lbpJoin').addEventListener('submit', (e) => { e.preventDefault(); if (cleanCode(codeIn.value).length >= 3) { joinRoom(codeIn.value); codeIn.value = ''; codeIn.blur(); } });
+  $p('.lbpJoin').addEventListener('submit', (e) => { e.preventDefault(); if (cleanCode(codeIn.value).length >= 3) { partyTry(codeIn.value); codeIn.value = ''; codeIn.blur(); } });
   $p('.lbpInvite').addEventListener('click', (e) => partyShare(e.currentTarget));
   $p('.lbpCode').addEventListener('click', (e) => partyShare($p('.lbpInvite')));
   $p('.lbpLeave').addEventListener('click', () => leaveRoom());
@@ -10464,6 +10464,37 @@ const UPD_LOG = [
   })(0);
   window.__updOpen = open;
 })();
+
+// ===== Dec 9 fixes from player feedback =====
+
+// 1. Coin checkout opens in its own tab, so the game never reloads (and never shows the loading screen again).
+//    Stripe sends that tab to paid.html, which drops the session id in localStorage; this tab hears it and claims the coins.
+//    If the new tab can't open (popup blocked), it falls back to the old same-tab redirect.
+payBuy = async function (pack, btn) {
+  if (!PAY_URL) return; btn.disabled = true; btn.classList.add('busy');
+  let w = null; try { w = window.open('', '_blank'); } catch (e) {}
+  if (w) { try { w.document.title = 'Off Piste checkout'; w.document.body.style.cssText = 'background:#0a0f26;color:#fff;font:600 18px system-ui;display:grid;place-items:center;height:100vh;margin:0'; w.document.body.textContent = 'Opening checkout…'; } catch (e) {} }
+  const home = location.origin + location.pathname.replace(/[^/]*$/, '');
+  try {
+    const r = await fetch(PAY_URL + '/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pack, back: w ? home + 'paid.html' : location.origin + location.pathname }) });
+    const j = await r.json(); if (!r.ok || !j.url) throw new Error(j.error || 'checkout failed');
+    if (w && !w.closed) { w.location.href = j.url; btn.disabled = false; btn.classList.remove('busy'); payNote('Checkout opened in a new tab. Your coins land here as soon as you pay.'); }
+    else location.href = j.url;
+  } catch (e) { try { if (w) w.close(); } catch (e2) {} btn.disabled = false; btn.classList.remove('busy'); payNote('Couldn\'t open checkout. Try again in a sec.', true); }
+};
+window.addEventListener('storage', (e) => { if (e.key === 'op-claim' && e.newValue) { try { payClaim(); } catch (er) {} } });
+
+// 2. Typing a party code nobody is in used to quietly make a new empty party. Now, if no one shows up
+//    within a few seconds, you're told and put back in the lobby. Public lobbies and your own new party are unaffected.
+function partyTry(raw) {
+  const code = cleanCode(raw); joinRoom(code); if (NET.code !== code || isPub(code)) return;
+  clearTimeout(partyTry.t);
+  partyTry.t = setTimeout(() => {
+    if (NET.code !== code || !NET.room || NET.peers.size) return;
+    leaveRoom(); NET.status = 'No party with code ' + code + '. Check the code with your friend.'; renderNetList();
+    netToast('No party with code ' + code);
+  }, 8000);
+}
 
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
