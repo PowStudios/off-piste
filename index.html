@@ -2144,7 +2144,7 @@ function genChunk(z0,z1){
     const R=wrand(3.5,6.5), p={type:'pillow',x,z,R,R2:R*R,H:wrand(0.8,1.9),key:Math.floor(z/16)};
     if(!buckets.has(p.key)) buckets.set(p.key,[]); buckets.get(p.key).push(p); objs.push(p);
   }
-  const nT = LEVEL==='everest' ? 0 : Math.round((LEVEL==='glades' ? 46 : LEVEL==='alpine' ? 34 : LEVEL==='basin' ? 90 : LEVEL==='creek' ? 44 : LEVEL==='spines' ? 6 : 26)*GENMOD.trees*0.6), open = LEVEL==='park' ? 60 : LEVEL==='mega' ? 27 : LEVEL==='alpine' ? 24 : LEVEL==='creek' ? 12 : LEVEL==='cattrack' ? 18 : LEVEL==='pipe' ? 19 : LEVEL==='back' ? 22 : 13, keep = LEVEL==='glades' ? 0.62 : 0.16;
+  const nT = LEVEL==='everest' ? 0 : Math.round((LEVEL==='glades' ? 34 : LEVEL==='alpine' ? 24 : LEVEL==='basin' ? 50 : LEVEL==='creek' ? 30 : LEVEL==='spines' ? 6 : 26)*GENMOD.trees*0.6), open = LEVEL==='park' ? 60 : LEVEL==='mega' ? 27 : LEVEL==='alpine' ? 24 : LEVEL==='creek' ? 12 : LEVEL==='cattrack' ? 18 : LEVEL==='pipe' ? 19 : LEVEL==='back' ? 22 : 13, keep = LEVEL==='glades' ? 0.62 : 0.16;
   for(let i=0;i<nT;i++){
     const z=wrand(z1,z0), dx=wrand(-58,58)*(LEVEL==='basin'?1.9:LEVEL==='alpine'?1.3:LEVEL==='back'?1.6:1);
     if(Math.abs(dx)<open && (LEVEL==='park'||LEVEL==='mega'||LEVEL==='pipe'||WR()>keep)) continue;
@@ -5352,7 +5352,7 @@ function mbRender(rdt) {
     MB.dq.copy(MB.q0).multiply(MB.qi.copy(MB.q1).invert()); rate = 2 * Math.acos(Math.min(1, Math.abs(MB.dq.w))) / rdt; }
   MB.pm.copy(MB.cm); MB.has = true;
   if (state === 'play' && !P.air && rdt > 0) { MB.ft = MB.ft == null ? rdt : MB.ft * 0.96 + Math.min(0.1, rdt) * 0.04; MB.slowT = MB.ft > 1 / 56 ? (MB.slowT || 0) + rdt : 0; if (MB.slowT > 2 && window.__mbForce !== true) MB.slow = true; }
-  const on = !MB.slow && MB.ok && state === 'play' && P.air && !(P.crash > 0) && !reduceMotion && !(CAM.fp) && R.rider.visible && GFX.level !== 'low' && rate > 3;
+  const on = !MB.slow && MB.ok && state === 'play' && P.air && !(P.crash > 0) && !reduceMotion && !(CAM.fp) && R.rider.visible && GFX.level === 'high' && !/CrOS/.test(navigator.userAgent) && rate > 3;
   MB.a += ((on ? Math.min(1, (rate - 3) / 6) : 0) - MB.a) * Math.min(1, 14 * rdt);
   if (MB.a < 0.03 || !on) { renderer.render(scene, camera); return; }
   renderer.render(scene, camera);
