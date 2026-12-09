@@ -11588,7 +11588,8 @@ function spTab() {
   if (!spLive()) { if (b) b.remove(); return; }
   if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'lbTab lbPassTab'; b.dataset.tab = 'season'; b.innerHTML = '<span>Season pass</span>';
     b.addEventListener('click', (e) => { e.stopPropagation(); spOpen(); }); }
-  if (bar.lastElementChild !== b) bar.appendChild(b);   // user: season pass is the last tab
+  // user: last tab, but inside the Q / E keys (before the E hint)
+  const ek = [...bar.querySelectorAll('kbd.lbKey')].pop(); if (ek) { if (b.nextElementSibling !== ek) bar.insertBefore(b, ek); } else if (bar.lastElementChild !== b) bar.appendChild(b);
   const un = spUnlocked(); b.classList.toggle('passHas', (!SP.own && SP.got.length < un) || SP_T.some((t, i) => i < un && SP_F[i + 1] && !SP.gotF.includes(i)));
 }
 setTimeout(spTab, 600); setInterval(spTab, 4000);
