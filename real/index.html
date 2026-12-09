@@ -2679,7 +2679,7 @@ function updateParticles(dt){
   if(typeof trailTick==='function') trailTick(dt);
   if(typeof swTick==='function') swTick(dt);
   if(pColDirty){ pGeo.attributes.aCol.needsUpdate=true; pColDirty=false; }
-  pUni.uMaxPx.value=Math.max(60,renderer.domElement.height*(GFX.level==='low'?0.14:0.2));
+  pUni.uMaxPx.value=Math.max(60,renderer.domElement.height*(GFX.level==='low'?0.09:0.2));
   const drag=Math.exp(-1.7*dt);
   for(let i=0;i<MAXP;i++){
     if(pAge[i]>=pLife[i]){ if(pAlpha[i]!==0){ pAlpha[i]=0; pSize[i]=0; } continue; }
@@ -9396,7 +9396,12 @@ function rdTick(dt, now) {
 // always-on background recorder off (op-clips '0') for slow machines.
 (function () {
   const CL = window.CLIP = { on: false, recs: [], stream: null, mime: '', ext: 'webm', seg: 18000, last: 0, blob: null, url: null, w: 0, h: 0, want: true };
-  try { CL.want = localStorage.getItem('op-clips') !== '0'; } catch (e) {}
+  // Dec 9 (user: Chromebook lag): the background recorder encodes every frame twice over (two overlapping recorders),
+  // which a Chromebook can't afford. Off by default on Chromebooks / low-end machines / phones; Settings can turn it on.
+  const lowEnd = () => { const ua = navigator.userAgent || '', c = navigator.hardwareConcurrency || 4, m = navigator.deviceMemory || 8;
+    let g = 'auto'; try { g = localStorage.getItem('off-piste-gfx') || 'auto'; } catch (e) {}
+    return /CrOS|Android|iPhone|iPad/.test(ua) || c <= 4 || m <= 4 || g === 'low' || ('ontouchstart' in window && navigator.maxTouchPoints > 0); };
+  try { const v = localStorage.getItem('op-clips'); CL.want = v === '1' ? true : v === '0' ? false : !lowEnd(); } catch (e) { CL.want = !lowEnd(); }
   const okRec = () => typeof MediaRecorder === 'function' && typeof HTMLCanvasElement.prototype.captureStream === 'function';
   function pickMime() {
     const list = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.4D4028,mp4a.40.2', 'video/mp4;codecs=avc3.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
@@ -10204,6 +10209,19 @@ function sxBakeOne() {
 }
 // bake one take at a time: in the menus straight away, while riding only every few seconds (each take is a burst of node building)
 setInterval(() => { try { if (state !== 'play' || Math.random() < 0.15) sxBakeOne(); } catch (e) {} }, 400);
+
+// ---- Dec 9 pass 2: GPU/compositor work that hits exactly on pop and landing ----
+// The spin counter (pop) and trick popup (landing) animate over the 3D canvas; on Low drop the per-letter
+// animation + shine sweep, and every frosted-glass (backdrop blur) panel, since a blur over a live WebGL canvas
+// has to be redone every frame. Low also gets smaller, fewer snow puffs at the rider (they fill the screen right at the camera).
+{ const st = document.createElement('style');
+  st.textContent = 'html.gfx-low *,html.gfx-low *::before,html.gfx-low *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}' +
+    'html.gfx-low #trick .mxL,html.gfx-low #trick.show .mxL{animation:none!important}' +
+    'html.gfx-low #trick .trick-name::after{display:none!important}' +
+    'html.gfx-low #live .deg{text-shadow:2px 2px 0 rgba(0,0,0,.3)!important}';
+  document.head.appendChild(st); }
+{ const _burst = burst;
+  burst = function (x, y, z, n, pow) { if (GFX.level === 'low') { n = Math.min(n, 60) * 0.6; pow *= 0.85; } return _burst(x, y, z, n, pow); }; }
 
 // ===== Real-time rooms on Cloudflare Durable Objects (worker: off-piste-rooms, source 6.21/off-piste-rooms/worker.js) =====
 // dsRoom(code) is a drop-in for peerRoom(code) (the old MQTT relay room): same presence/onPeers/onChat/say/info/leave.
