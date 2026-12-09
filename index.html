@@ -10242,7 +10242,20 @@ function mndGen(z1) {
     makeKicker(x, zt, { H: 6.5, L: Lm, W: 12, prof: 'mesa', ra: 0.3, NL: 56, NW: 6 }, false);
     pkRainbow(zt - Lm * 0.3 - 7.4, x, 20, 1.2);   // Dec 9: easier entry, lower arch (see pkRainbow in park2.js)
     MND.zones.push([zt + 70, zt - Lm - 50]); if (MND.zones.length > 6) MND.zones.shift();
+    // Dec 9 (user sketch "can u make a ramp kinda like this": kicker, flat deck level with the lip, rounded landing):
+    // a big table jump halfway between this mound and the next one
+    if (!window.__noTable) { const g = MND.next - zt, zk = zt + g * 0.5; if (!pastEnd(zk - 60)) mndTable(zk); }
   }
+}
+
+// the table: a kicker (top at zk, lip 12.5 m further down), then one piece that is a flat deck at the lip's height for the
+// gap and rounds over into a long landing. Trees, pillows and the map's own features keep clear of it.
+function mndTable(zk) {
+  const H = 3.8, L = 12.5, gap = 13, Ld = 16, W = 11, x = center(zk - L - gap / 2), zl = zk - L;
+  clears.push({ x, w: 18, top: zk + 25, bot: zl - gap - Ld - 25 });
+  makeKicker(x, zk, { H, L, W }, false);
+  const Lb = gap + Ld; makeKicker(x, zl - 0.02, { H, L: Lb, W: W + 2, prof: 'deck', td: gap / Lb }, true);
+  MND.zones.push([zk + 50, zl - Lb - 40]); if (MND.zones.length > 8) MND.zones.shift();
 }
 
 
