@@ -3626,7 +3626,7 @@ function updateCamera(dt,now){
   { const sf=state==='play' && !reduceMotion ? clamp((sp-8)/26,0,1) : 0; CAM.dist+=(CAM.zoom*(1-0.18*sf)-CAM.dist)*Math.min(1,(sf>0?3:12)*dt); camLow+=(sf*0.07-camLow)*Math.min(1,3*dt); }
   const fy=camGy(dt)+0.62+1.05+(CAM.hOff||0);                          // focus: about the rider's neck
   // follow with a little lag, but never let the lag grow past ~1.5 m (scaled down smoothly, never snapped)
-  { if(CAM.fyP!=null && Math.abs(fy-CAM.fyP)<3) camFocus.y+=(fy-CAM.fyP)*(P.air?0:0.6); CAM.fyP=fy; let ex=camFocus.x-P.x, ey=camFocus.y-fy, ez=camFocus.z-P.z; CAM.lagCap=(CAM.lagCap||1.5)+((P.air&&P.airT>0.2?3.4:(window.__oldSteepCam?1.5:1.5*(1-0.65*clamp(camSlope/0.75,0,1))))-(CAM.lagCap||1.5))*Math.min(1,dt*(P.air?1.6:2.2));
+  { if(CAM.fyP!=null && Math.abs(fy-CAM.fyP)<3) camFocus.y+=(fy-CAM.fyP)*(P.air?0:window.__oldPillowCam?0.6:(window.__fyK??0.6)); CAM.fyP=fy; let ex=camFocus.x-P.x, ey=camFocus.y-fy, ez=camFocus.z-P.z; CAM.lagCap=(CAM.lagCap||1.5)+((P.air&&P.airT>0.2?3.4:(window.__oldSteepCam?1.5:1.5*(1-0.65*clamp(camSlope/0.75,0,1))))-(CAM.lagCap||1.5))*Math.min(1,dt*(P.air?1.6:2.2));
     CAM.kxS=(CAM.kxS||25)+((P.air?5:25)-(CAM.kxS||25))*Math.min(1,dt*(P.air?6:2.5)); CAM.kyS=(CAM.kyS||7)+((P.air?3.5:16)-(CAM.kyS||7))*Math.min(1,dt*(P.air?6:2.5));
     const kx=Math.exp(-CAM.kxS*dt), ky=Math.exp(-CAM.kyS*dt); ex*=kx; ez*=kx; ey*=ky;
     if(P.air) ey=Math.min(ey,0.8); const m=Math.hypot(ex,ey,ez); if(m>CAM.lagCap){ const f=CAM.lagCap/m; ex*=f; ey*=f; ez*=f; } camFocus.set(P.x+ex,fy+ey,P.z+ez); }
@@ -3657,7 +3657,7 @@ function updateCamera(dt,now){
       const lx=0.55, ly=0.42, ax=Math.abs(rp.x), ay=Math.abs(rp.y), f=rp.z>1?1:Math.max(ax>lx?(ax-lx)/ax:0, ay>ly?(ay-ly)/ay:0);
       if(f<=0) break; CAM.aim.lerp(tmpV.set(P.x,P.y+0.9,P.z),Math.min(1,f*1.15)); }
     camLook.copy(CAM.aim); }          // aim a little over the rider's head so you see down the hill
-  camera.lookAt(camLook); if(Math.abs(CAM.nx||0)>0.001) camera.rotateZ(-(CAM.nx||0)*0.035); if(!window.__oldPillowCam){ const E=CAM.pE||(CAM.pE=new THREE.Euler()); E.setFromQuaternion(camera.quaternion,'YXZ'); if(CAM.pS==null || P.air || P.crash>0 || Math.abs(E.x-CAM.pS)>0.5) CAM.pS=E.x; else { CAM.pS+=(E.x-CAM.pS)*(1-Math.exp(-(window.__pDK||9)*dt)); E.x=CAM.pS; camera.quaternion.setFromEuler(E); } }
+  camera.lookAt(camLook); if(Math.abs(CAM.nx||0)>0.001) camera.rotateZ(-(CAM.nx||0)*0.035);
   if(shake>0){ const s=0; camera.position.x+=rand(-s,s); camera.position.y+=rand(-s,s); shake=Math.max(0,shake-dt*2.2); }
   { const kmh=Math.hypot(P.vx,P.vz)*3.6, sk=(state==='play' && !P.air && !reduceMotion) ? clamp((kmh-25)/90,0,1) : 0;
     if(false){ const a=0; camera.position.x+=(Math.sin(now*0.061)+Math.sin(now*0.137)*0.6)*a; camera.position.y+=(Math.sin(now*0.079)+Math.sin(now*0.163)*0.6)*a; } }
@@ -5748,12 +5748,12 @@ function avMates() {
   return o;
 }
 // ===== camera height ignores bumps: it follows a wide average of the ground under you, plus your height over it (eased) =====
-function camH(x, z) { return baseH(x, z) + kickerH(x, z); } function camGy(dt) {
+function camPl(dt, dx, dz) { let p = 0; for (const t of [-2, -1, 0, 1, 2]) p += pillowH(P.x + dx * t, P.z + dz * t) / 5; if (P.air) p = CAM.pl1 || 0; const k = 1 - Math.exp(-(window.__plK || 5) * Math.min(0.05, dt || 0.016)); if (CAM.pl1 == null || Math.abs(p - CAM.pl1) > 6) CAM.pl1 = CAM.pl2 = p; CAM.pl1 += (p - CAM.pl1) * k; CAM.pl2 += (CAM.pl1 - CAM.pl2) * k; return CAM.pl2 * (window.__plMix ?? 0.6); } function camH(x, z) { return baseH(x, z) + kickerH(x, z); } function camGy(dt) {
   const sp = Math.hypot(P.vx, P.vz), dx = sp > 1 ? P.vx / sp : 0, dz = sp > 1 ? P.vz / sp : -1; let g = 0, n = 0;
-  for (let t = -3; t <= 3.001; t += 0.5) { const w = 1.15 - Math.abs(t) / 3; for (const sd of [-1, 1]) { g += w * groundH(P.x + dx * t - dz * sd, P.z + dz * t + dx * sd); n += w; } }
+  for (let t = -3; t <= 3.001; t += 0.5) { const w = 1.15 - Math.abs(t) / 3; for (const sd of [-1, 1]) { g += w * (window.__oldPillowCam ? groundH : baseH)(P.x + dx * t - dz * sd, P.z + dz * t + dx * sd); n += w; } }
   // kickers: use the height under you (not samples past the lip, which step as they fall off it); in the air it fades out smoothly
   const kh = (P.air || P.grind) ? 0 : kickerH(P.x, P.z); CAM.kH = CAM.kH == null ? kh : CAM.kH + (kh - CAM.kH) * Math.min(1, (P.air ? 1.5 : P.grind ? 4 : 9) * Math.min(0.05, dt || 0.016));
-  g = g / n + CAM.kH; const want = P.y - g;
+  g = g / n + CAM.kH + (window.__oldPillowCam ? 0 : camPl(dt, dx, dz)); const want = P.y - g;
   if (CAM.cl == null || (state !== 'play' && state !== 'paused') || Math.abs(want - CAM.cl) > 4) CAM.cl = want;
   CAM.clR = (CAM.clR || 3) + ((P.air && P.airT > 0.1 ? 40 : P.grind ? 9 : 3) - (CAM.clR || 3)) * Math.min(1, (P.air && P.airT > 0.1 ? 4 : 8) * Math.min(0.05, dt || 0.016));
   CAM.cl += (want - CAM.cl) * Math.min(1, CAM.clR * Math.min(0.05, dt || 0.016));
@@ -7426,9 +7426,9 @@ function pxCam(dt, now) {
     camera.position.addScaledVector(f, -1.3 * PX.stK);
     camera.position.addScaledVector(f, -0.15 - 1.4 * PX.airK);   // Dec 7: zoomed in closer (user)
     camera.position.y += 0.25 * PX.airK;
-    const fl0 = physH(camera.position.x, camera.position.z) + 0.3; if (camera.position.y < fl0) camera.position.y = fl0;
+    let fl0 = physH(camera.position.x, camera.position.z) + 0.3; if (!window.__oldPillowCam) { const cx = camera.position.x, cz = camera.position.z, ax = cx + f.x * 1.5, az = cz + f.z * 1.5; const tg = Math.max(fl0, physH(ax, az) + 0.3, physH(cx + r.x, cz + r.z) + 0.3, physH(cx - r.x, cz - r.z) + 0.3); if (PX.flS == null || Math.abs(tg - PX.flS) > 5) PX.flS = tg; PX.flS += (tg - PX.flS) * Math.min(1, (tg > PX.flS ? (window.__flU || 12) : (window.__flD || 4)) * dt); fl0 = Math.max(PX.flS, fl0 - 0.35); } if (camera.position.y < fl0) camera.position.y = fl0;
     // look straight down the line (parallel to the normal view), not at the rider: they sit off to the right of frame
-    lk.copy(camLook).addScaledVector(r, -shX); lk.y -= 0.55 - 0.25 * PX.airK + 3.6 * PX.stK; camera.lookAt(lk);
+    lk.copy(camLook).addScaledVector(r, -shX); lk.y -= 0.55 - 0.25 * PX.airK + 3.6 * PX.stK; camera.lookAt(lk); if (!window.__oldPillowCam) { const E = PX.pE || (PX.pE = new THREE.Euler()); E.setFromQuaternion(camera.quaternion, 'YXZ'); if (PX.pS == null || P.air || P.crash > 0 || Math.abs(E.x - PX.pS) > 0.5) PX.pS = E.x; else { PX.pS += (E.x - PX.pS) * (1 - Math.exp(-(window.__pDK || 9) * dt)); E.x = PX.pS; camera.quaternion.setFromEuler(E); } }
   }
   if (window.__pxCam === false || reduceMotion || CAM.fp || state !== 'play') { PX.bank = 0; PX.dip = 0; PX.dipV = 0; PX.fov = 0; return; }
   const sp = Math.hypot(P.vx, P.vz);
@@ -8017,8 +8017,8 @@ function pkTier(z) {
     if (z0 > zE + 14) RL(z0 - 2, 0.9, 40, 'roll'); }
   else if (t.k === 'mega') {   // Dec 8 (user sketch "recreate this huge"): a huge rounded mound, flat on top, a rainbow rail along the top
     const zt = zD - 22, Lm = 74, x = pkC(zt - Lm / 2);
-    makeKicker(x, zt, { H: 6.5, L: Lm, W: 12, prof: 'mesa', ra: 0.34, NL: 56, NW: 6 }, false);   // user: ramps not so thick and chunky
-    pkRainbow(zt - Lm * 0.36, x, 20, 2.0); }
+    makeKicker(x, zt, { H: 6.5, L: Lm, W: 12, prof: 'mesa', ra: 0.3, NL: 56, NW: 6 }, false);   // user: ramps not so thick and chunky
+    pkRainbow(zt - Lm * 0.3 - 7.4, x, 20, 1.2); }   // Dec 9: run-in starts at the front edge of the flat top (see pkRainbow)
   else if (t.k === 'lanes') {
     K(-18, pick(['l', 'xl', 'l'])); K(-2, pick(['m', 'm', 's']));
     J(zD - 6, 16, 10 + Math.round(q() * 4), pick(['box', 'rail', 'tube']), 0.5);   // Dec 8: was 4 small jibs crammed in two rows
@@ -8096,9 +8096,12 @@ function pkRail(zs, x, len, kind, pad) {
 }
 // rainbow (arched) rail sitting on whatever is under it (the mega mound); plain metal, the user didn't want actual rainbow colours
 function pkRainbow(zs, x, len, arcH) {
-  const N = 28, ys = [], H = 0.95;
-  for (let i = 0; i <= N; i++) { const t = i / N; ys[i] = physH(x, zs - len * t) + H + arcH * 4 * t * (1 - t); }
-  const FL = 4, lipZ = zs + 0.15, kH = Math.max(0.45, ys[0] - groundH(x, lipZ) + 0.03);
+  // Dec 9 (user: "literally not hittable"): it began 0.95 m up off a short steep 4 m kicker and climbed a 2 m arch, so at the
+  // ~25 km/h you have on top you stalled. Now it starts low (0.4 m) off a long gentle 7 m run-in from the front edge of the
+  // flat top, rises to normal rail height over the first third, and the arch is lower (the callers pass 1.2 m).
+  const old = window.__oldRbw, N = 28, ys = [], H = 0.95, H0 = old ? H : 0.4;
+  for (let i = 0; i <= N; i++) { const t = i / N, e = Math.min(1, t / 0.3), hh = H0 + (H - H0) * e * e * (3 - 2 * e); ys[i] = physH(x, zs - len * t) + hh + arcH * 4 * t * (1 - t); }
+  const FL = old ? 4 : 7, lipZ = zs + 0.15, kH = Math.max(old ? 0.45 : 0.3, ys[0] - groundH(x, lipZ) + 0.03);
   makeKicker(x, lipZ + FL, { H: kH, L: FL, W: 2.4 }, true);
   const r = { type: 'rail', pk: 1, kind: 'arc', rbw: 1, ys, arc: 0, rainbow: false, x0: x, z0: zs, x1: x, z1: zs - len, y0: ys[0], y1: ys[N], len, dx: 0, dz: -1, heading: 0, z: zs, zEnd: zs - len, box: false, tube: false };
   rails.push(r); objs.push(r); buildRail(r);
@@ -10236,8 +10239,8 @@ function mndGen(z1) {
     if (pastEnd(zt - 120)) { MND.next = -1e12; return; }
     const Lm = 74, x = center(zt - Lm / 2);
     clears.push({ x, w: 22, top: zt + 30, bot: zt - Lm - 30 });
-    makeKicker(x, zt, { H: 6.5, L: Lm, W: 12, prof: 'mesa', ra: 0.34, NL: 56, NW: 6 }, false);
-    pkRainbow(zt - Lm * 0.36, x, 20, 2.0);
+    makeKicker(x, zt, { H: 6.5, L: Lm, W: 12, prof: 'mesa', ra: 0.3, NL: 56, NW: 6 }, false);
+    pkRainbow(zt - Lm * 0.3 - 7.4, x, 20, 1.2);   // Dec 9: easier entry, lower arch (see pkRainbow in park2.js)
     MND.zones.push([zt + 70, zt - Lm - 50]); if (MND.zones.length > 6) MND.zones.shift();
   }
 }
