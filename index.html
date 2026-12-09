@@ -5443,7 +5443,7 @@ function chClaimAll(box) {
 setTimeout(() => { renderChallenges(); chBadge(); }, 800); setInterval(chBadge, 3000);
 // ===== coats + coat styles (locker), new air trails that paint your tracks, back bling retired =====
 const COATS = [
-  { name: 'Puffer', top: 'puffer', d: 'The classic. Big, warm, loud. No hood.' },
+  { name: 'Puffer', top: 'puffer', d: 'The classic. Big, warm, loud.' },
   { name: 'Shell', top: 'shell', d: 'A clean hard shell.' },
   { name: 'Hoodie', top: 'hoodie', d: 'Park lap uniform.' },
 ];
@@ -5639,7 +5639,7 @@ function renderCoats() { const box = $('lk'); if (!box) return;
   const groups = sl.styles && LKV.tab === 'style' ? sl.styles() : [[null, sl.skins()]];
   let inf = null, n = 0; const all = [], cards = [], heads = [];
   for (const [title, list] of groups) {
-    if (title) { const h = document.createElement('div'); h.className = 'lkSub'; h.textContent = title + (title === 'Hood' && COATS[GEAR.coat | 0].top === 'puffer' ? ' · the Puffer has no hood' : ''); box.appendChild(h); heads.push([h, title]); }
+    if (title) { const h = document.createElement('div'); h.className = 'lkSub'; h.textContent = title + (title === 'Hood' && COATS[GEAR.coat | 0].top === 'puffer' ? '' : ''); box.appendChild(h); heads.push([h, title]); }
     const g = document.createElement('div'); g.className = 'lkGrid pick';
     for (const e of list) { if (!e.ok) continue;   // only what you own
       all.push(e); const c = document.createElement('button'); c.type = 'button'; c.className = 'lkCard r-' + e.rar + (e.ok ? '' : ' locked'); c.setAttribute('aria-pressed', String(e.sel())); c.style.setProperty('--i', Math.min(32, ++n));
@@ -5652,7 +5652,7 @@ function renderCoats() { const box = $('lk'); if (!box) return;
       c.addEventListener('click', () => { if (!e.ok) { if (e.cost && e.it) { shopOpen(); setTimeout(() => shopDetail(e.it), 60); } return; } e.pick(); LKV.focus = e;
         // equip in place: move the highlight, keep every thumbnail as it is (no rebuild, no re-render flash)
         for (const [x, b2] of cards) b2.setAttribute('aria-pressed', String(x.sel()));
-        for (const [h, t] of heads) h.textContent = t + (t === 'Hood' && COATS[GEAR.coat | 0].top === 'puffer' ? ' · the Puffer has no hood' : '');
+        for (const [h, t] of heads) h.textContent = t + (t === 'Hood' && COATS[GEAR.coat | 0].top === 'puffer' ? '' : '');
         const ni = lkInfo(document.createElement('div'), e); inf.replaceWith(ni); inf = ni; });
       cards.push([e, c]);
       g.appendChild(c); }
@@ -10724,6 +10724,320 @@ function shopLevelRoad(box) {
     '#shop .lvRoadBar i{flex:1;height:8px;background:rgba(255,255,255,.18);overflow:hidden}#shop .lvRoadBar b{display:block;height:100%;background:#ffd21f}';
   document.head.appendChild(st); }
 
+// ===== Dec 9 cosmetics pass (user: "create more cosmetics, and spend time on them"; "all of the rgb designs are so messy js do some cool stuff";
+// "make it so puffers can have a hood too") =====
+
+// ---- 1. the colour-cycling coats become proper designs. Same slots (saved picks stay), no hue spinning.
+// Renamed ones keep ownership: anyone who bought the old one owns the new one.
+const CS_REDO = {
+  'Chroma':        { name: 'Glacier', p: 26, base: '#123a66', c2: '#8fd3ff', d: 'Cracked glacier ice: faceted crystal with light sliding up through it.' },
+  'Prism Stripes': { name: 'Carbon', p: 27, base: '#2b2e35', c2: '#ff3b3b', pants: 1, d: 'Woven carbon fibre that catches the light, with red race stripes. Jacket and pants.' },
+  'Aurora':        { name: 'Aurora', p: 28, base: '#07122a', c2: '#2bff9a', d: 'Green northern lights rippling across a night sky, stars and all.' },
+  'Holo Camo':     { name: 'Stealth Camo', p: 29, base: '#24272c', c2: '#9fb4c8', d: 'Tonal swirl camo whose edges flash as light rolls over it.' },
+  'Disco Check':   { name: 'Circuit', p: 30, base: '#0b1712', c2: '#3dffa8', pants: 1, d: 'A circuit board with pulses running down the traces. Jacket and pants.' },
+  'Rainbow Tiger': { name: 'Gold Tiger', p: 31, base: '#0e0e10', c2: '#d9a93a', d: 'Gold tiger stripes on black, with a metal shine running through them.' },
+  'Acid Tie-dye':  { name: 'Marble', p: 32, base: '#ebe8e2', c2: '#4a4d55', pants: 1, d: 'White marble with grey veins and thin gold seams. Jacket and pants.' },
+  'Inferno':       { name: 'Inferno', p: 13, base: '#1a0606', c2: '#ff3a00', d: 'Living flames licking up your jacket and legs.' },
+  'Nebula':        { name: 'Nebula', p: 14, base: '#0b0920', c2: '#6a2cff', head: 1, d: 'A drifting purple galaxy, stars and all, head to toe.' },
+  'Storm':         { name: 'Storm', p: 17, base: '#0a0f1f', c2: '#59c8ff', d: 'Electric blue bolts flickering over a storm-dark coat.' },
+  'Cosmic Dots':   { name: 'Snowfall', p: 33, base: '#0d1733', c2: '#3a5fae', d: 'Snow falling down your coat all day, two layers deep.' },
+  'Molten Drip':   { name: 'Magma', p: 34, base: '#17120f', c2: '#ff4a0a', d: 'Cooling black rock with lava glowing in the cracks.' },
+  'Synthwave':     { name: 'Synthwave', p: 22, base: '#2a0a5e', c2: '#ff2bd6', pants: 1, d: 'A retro sunset up your whole fit. Jacket and pants.' },
+  'Glitch':        { name: 'Glitch', p: 24, base: '#0d0f14', c2: '#00ffd0', pants: 1, d: 'Broken-screen bars that flicker and jump as you ride.' },
+};
+const CS_RENAMED = [];
+for (const s of STYLES) { const r = CS_REDO[s.name]; if (!r || s._redo) continue;
+  if (r.name !== s.name) CS_RENAMED.push([s.name, r.name]);
+  delete s.shift; delete s.pants; delete s.head; Object.assign(s, r); s._redo = 1; s.fx = 1; }
+function csMigrate() { let ch = 0;
+  for (const [a, b] of CS_RENAMED) if (STORE.owned.has('style:' + a) && !STORE.owned.has('style:' + b)) { STORE.owned.add('style:' + b); ch = 1; }
+  if (ch) { coinSave(); try { applyGear(); } catch (e) {} } }
+csMigrate(); setTimeout(csMigrate, 4000); setTimeout(csMigrate, 15000);
+
+// ---- 2. new coat styles (added at the end so saved numbers never shift). Free ones go straight in the Locker.
+STYLES.push(
+  { name: 'Houndstooth', p: 38, base: '#1b1c20', c2: '#e9e4d8', pants: 1 },
+  { name: 'Seigaiha', p: 39, base: '#1d3557', c2: '#e8eef5' },
+  { name: 'Paint Splat', p: 41, c2: 'acc' },
+  { name: 'Nordic Knit', p: 40, base: '#b3202a', c2: '#f4efe6', cost: 900, d: 'A proper ski-lodge sweater: diamonds, zigzags and stitches.' },
+  { name: 'Splatter', p: 41, base: '#101114', c2: '#ff2e63', pants: 1, cost: 800, d: 'Pink, white and black paint thrown all over your fit. Jacket and pants.' },
+  { name: 'Topo Glow', p: 42, base: '#0e1a1e', c2: '#35f0ff', cost: 1200, d: 'Map contour lines with a glowing pulse climbing the mountain.' },
+  { name: 'Dragon Scale', p: 36, base: '#173a2a', c2: '#e3b341', cost: 1400, d: 'Overlapping green scales with gold edges that shine as you move.' },
+  { name: 'Hex Armor', p: 37, base: '#1c2029', c2: '#ff8a1c', pants: 1, cost: 1600, d: 'Plated hex armour with lights pulsing between the plates. Jacket and pants.' },
+  { name: 'Frostbite', p: 35, base: '#16243f', c2: '#a9d8ff', pants: 1, cost: 2000, d: 'Frost creeping up from your boots and sparkling. Jacket and pants.' },
+  { name: 'Midnight Ice', p: 26, base: '#0b0f1c', c2: '#5b7cff', head: 1, cost: 1800, d: 'Dark violet crystal ice, head to toe.' },
+  { name: 'Ember Rock', p: 34, base: '#121a24', c2: '#2fb4ff', cost: 1600, d: 'Black rock with cold blue fire in the cracks.' },
+  { name: 'Matrix', p: 30, base: '#04090c', c2: '#ff3fd0', pants: 1, cost: 1300, d: 'Pink signal racing round a black circuit board. Jacket and pants.' },
+  // new sets: fresh colourways of the line-art prints
+  { name: 'Midnight Fern', p: 0, cost: 2000, set: { j: '#1a2238', pa: '#232c45', h: '#151b2d', t: '#c9a24a', ink: '#d9b45a', m: 'fern', sk: '#232c45' }, d: 'Deep navy everything with a gold fern print. Full set.' },
+  { name: 'Desert Rose', p: 0, cost: 2000, set: { j: '#d8c2a2', pa: '#c9b291', h: '#bba585', t: '#8d4a32', ink: '#a8513a', m: 'rose', sk: '#c9b291' }, d: 'Sand-coloured puffer and pants with terracotta roses. Full set.' },
+  { name: 'Glacier Ridge', p: 0, cost: 2000, set: { j: '#9cc6e4', pa: '#aecfe8', h: '#8db6d4', t: '#2e5a7c', ink: '#f6fbff', m: 'ridge', sk: '#aecfe8' }, d: 'Ice blue with white mountain ridges drawn on. Full set.' },
+  { name: 'Ink Blossom', p: 0, cost: 1900, set: { j: '#f1efe9', pa: '#e6e3dc', h: '#dcd9d1', t: '#1c1c1f', ink: '#1c1c1f', m: 'blossom', sk: '#e6e3dc' }, d: 'Off-white with black ink blossoms, like a sketchbook. Full set.' },
+  { name: 'Moss Lily', p: 0, cost: 1900, set: { j: '#4c5a3c', pa: '#56654a', h: '#3f4a33', t: '#d9cfae', ink: '#ece3c4', m: 'lily', sk: '#56654a' }, d: 'Moss green with cream lilies. Full set.' },
+);
+STYLES.forEach((s) => { s.kind = 'style'; });
+
+// ---- 3. new air trails and name tags
+const TRAILS_D9 = [
+  { name: 'Frost', cost: 700, pal: [[0.78, 0.92, 1], [1, 1, 1], [0.6, 0.82, 1]], d: 'Ice crystals off your tails. Frosty blue tracks.' },
+  { name: 'Mint', cost: 700, pal: [[0.55, 1, 0.82], [0.8, 1, 0.93]], d: 'Fresh mint puffs. Pale green tracks.' },
+  { name: 'Ocean', cost: 1000, pal: [[0.1, 0.55, 1], [0.2, 0.85, 0.95], [0.85, 0.97, 1]], d: 'Sea spray in deep blues and white foam.' },
+  { name: 'Embers', cost: 1300, pal: [[1, 0.5, 0.1], [1, 0.3, 0.05], [1, 0.8, 0.35]], rise: 1, zap: 1, d: 'Sparks that crackle and float up behind you.' },
+  { name: 'Royal', cost: 1500, pal: [[0.45, 0.2, 0.85], [1, 0.82, 0.3], [0.6, 0.35, 1]], d: 'Purple and gold dust. Regal tracks.' },
+  { name: 'Shadow', cost: 1600, pal: [[0.08, 0.08, 0.1], [0.2, 0.2, 0.25], [0.45, 0.1, 0.6]], d: 'Dark smoke with a hint of violet. Black tracks.' },
+];
+TRAILS_D9.forEach((t) => { t.kind = 'trail'; TRAILS.push(t); });
+const TAGS_D9 = [
+  { name: 'Frost', cost: 500, d: 'A frosted glass tag with an icy rim.' },
+  { name: 'Carbon', cost: 600, d: 'Woven carbon fibre with a red edge.' },
+  { name: 'Lava', cost: 900, d: 'Black rock with glowing orange cracks.' },
+  { name: 'Mint', cost: 500, d: 'A clean mint green tag.' },
+  { name: 'Royal', cost: 1200, d: 'Deep purple with a gold border.' },
+  { name: 'Diamond', cost: 2500, d: 'Glittering white diamond. The flex.' },
+];
+TAGS_D9.forEach((t) => { t.kind = 'tag'; TAGS.push(t); });
+SHOP_EXTRA = SHOP_EXTRA.concat(STYLES.filter((s) => s.cost && !SHOP_EXTRA.includes(s)), TRAILS_D9, TAGS_D9);
+if (typeof LV !== 'undefined') LV.items = null;
+{ const st = document.createElement('style');
+  st.textContent =
+    '.nettag.tg-frost{background:linear-gradient(180deg,rgba(220,240,255,.5),rgba(150,200,240,.35))!important;border-color:#e8f6ff!important;color:#fff!important;box-shadow:0 0 10px rgba(180,225,255,.6),inset 0 0 6px rgba(255,255,255,.5)}' +
+    '.nettag.tg-carbon{background:repeating-linear-gradient(45deg,#24262b 0 3px,#33363c 3px 6px)!important;border-color:#ff3b3b!important;color:#f2f2f2!important}' +
+    '.nettag.tg-lava{background:radial-gradient(circle at 20% 60%,#ff7a1a 0 2px,transparent 4px),radial-gradient(circle at 70% 30%,#ff4a0a 0 2px,transparent 5px),linear-gradient(180deg,#2a1c16,#120c0a)!important;border-color:#ff6a1a!important;color:#ffd9b8!important;box-shadow:0 0 10px rgba(255,90,20,.55);animation:tgLava 1.6s ease-in-out infinite alternate}' +
+    '@keyframes tgLava{to{box-shadow:0 0 16px rgba(255,120,30,.85)}}' +
+    '.nettag.tg-mint{background:#bff5dd!important;border-color:#fff!important;color:#0d3b2c!important}' +
+    '.nettag.tg-royal{background:linear-gradient(180deg,#5a2aa8,#2e1260)!important;border:2px solid #e3b341!important;color:#ffe9a8!important}' +
+    '.nettag.tg-diamond{background:linear-gradient(115deg,#ffffff 0%,#dfe9f5 30%,#ffffff 45%,#cfdcec 60%,#ffffff 100%)!important;background-size:250% 100%!important;color:#1b2738!important;border-color:#fff!important;box-shadow:0 0 14px rgba(255,255,255,.8);animation:tgDia 2.4s linear infinite}' +
+    '@keyframes tgDia{to{background-position:-250% 0}}' +
+    'html.gfx-low .nettag.tg-lava,html.gfx-low .nettag.tg-diamond{animation:none}';
+  document.head.appendChild(st); }
+
+// ---- 4. swatches for the new designs (Locker / shop chips)
+{ const _sc = styleCss;
+  styleCss = function (it) {
+    if (it.set) return _sc(it);
+    const a = it.base || '#3a4150', b = it.c2 === 'acc' || !it.c2 ? '#ffd21f' : it.c2;
+    switch (it.p) {
+      case 26: return 'conic-gradient(from 20deg at 30% 40%,' + a + ',' + b + '88,' + a + ',' + b + '55,' + a + '),linear-gradient(160deg,' + b + '66,' + a + ')';
+      case 27: return 'linear-gradient(90deg,transparent 46%,' + b + ' 46% 50%,transparent 50% 54%,' + b + ' 54% 58%,transparent 58%),repeating-linear-gradient(45deg,' + a + ' 0 3px,#45484f 3px 6px)';
+      case 28: return 'radial-gradient(ellipse 30% 70% at 30% 40%,' + b + 'cc,transparent),radial-gradient(ellipse 25% 60% at 70% 30%,#5fffd0aa,transparent),' + a;
+      case 29: return 'radial-gradient(circle at 30% 30%,#ffffff22 0 22%,transparent 24%),radial-gradient(circle at 70% 65%,#0006 0 20%,transparent 22%),' + a;
+      case 30: return 'linear-gradient(90deg,transparent 30%,' + b + ' 30% 33%,transparent 33%),linear-gradient(0deg,transparent 60%,' + b + ' 60% 63%,transparent 63%),' + a;
+      case 31: return 'repeating-linear-gradient(-28deg,' + a + ' 0 9px,' + b + ' 9px 13px,' + a + ' 13px 20px)';
+      case 32: return 'linear-gradient(120deg,transparent 40%,' + b + '99 42%,transparent 45%),linear-gradient(60deg,transparent 60%,#d9a93a 61%,transparent 62%),' + a;
+      case 33: return 'radial-gradient(circle,#fff 0 1.5px,transparent 2.5px) 0 0/12px 12px,radial-gradient(circle,#fff9 0 1px,transparent 2px) 6px 6px/12px 12px,linear-gradient(0deg,' + b + ',' + a + ')';
+      case 34: return 'linear-gradient(115deg,transparent 45%,' + b + ' 47%,transparent 50%),linear-gradient(35deg,transparent 60%,' + b + ' 61%,transparent 63%),' + a;
+      case 35: return 'linear-gradient(0deg,' + b + ',#e9f6ff 35%,' + a + ' 70%)';
+      case 36: return 'radial-gradient(circle at 50% 0,' + a + ' 0 60%,' + b + ' 62% 68%,transparent 70%) 0 0/14px 10px,' + a;
+      case 37: return 'radial-gradient(circle,' + a + ' 0 55%,' + b + ' 58% 62%,' + a + ' 64%) 0 0/14px 14px';
+      case 38: return 'repeating-linear-gradient(45deg,' + a + ' 0 4px,' + b + ' 4px 8px),' + a;
+      case 39: return 'repeating-radial-gradient(circle at 50% 100%,' + a + ' 0 3px,' + b + ' 3px 5px)';
+      case 40: return 'linear-gradient(0deg,' + b + ' 0 10%,transparent 10% 90%,' + b + ' 90%),conic-gradient(from 45deg,' + b + ' 25%,' + a + ' 0 50%,' + b + ' 0 75%,' + a + ' 0) 0 0/12px 12px';
+      case 41: return 'radial-gradient(circle at 30% 35%,' + b + ' 0 14%,transparent 16%),radial-gradient(circle at 70% 70%,#fff 0 11%,transparent 13%),radial-gradient(circle at 75% 25%,#111 0 7%,transparent 9%),' + a;
+      case 42: return 'repeating-radial-gradient(circle at 40% 60%,' + a + ' 0 6px,' + b + ' 6px 7px)';
+    }
+    return _sc(it);
+  }; }
+// premium designs show as legendary in the Locker even though they don't colour-shift any more
+{ const st = document.createElement('style'); st.textContent = '#shop .sShift img,#smArt.sShift img,.shiftSw{animation:none!important}'; document.head.appendChild(st); }
+
+// ---- 5. puffer hoods: a third hood option, "No hood", and the puffer can wear hood up or down
+if (!HOODS.some((h) => h.v === 'none')) HOODS.push({ name: 'No hood', v: 'none', d: 'No hood at all.', kind: 'lkhood' });
+
+// ===== Dec 9 (user asks): main menu ends the run, grouped settings, fewer coins, juicier challenge claims, grindable lift cables =====
+
+// ---- Main menu from pause banks the run first (score, best, coins, XP), then goes to the menu with a little summary toast ----
+{ const mb = document.getElementById('menuBtn');
+  if (mb) mb.addEventListener('click', (e) => {
+    if (!(state === 'paused' || state === 'play') || RUNMODE === 'resort' || elapsed < 3) return;
+    e.stopImmediatePropagation();
+    const c0 = STORE.coins, x0 = typeof lvXp === 'function' ? lvXp() : 0, sc = stats.score;
+    try { endRun(); } catch (err) { console.warn('[menu end]', err); }
+    toMenu();
+    const dc = STORE.coins - c0, dx = (typeof lvXp === 'function' ? lvXp() : 0) - x0;
+    if (sc > 0 || dc > 0) { $('chTxt').textContent = 'Run ended · ' + fmt(sc) + ' pts' + (dc ? ' · +' + fmt(dc) + ' coins' : '') + (dx ? ' · +' + fmt(dx) + ' XP' : ''); restart($('chToast'), 'show'); }
+  }, true);
+  const eb = document.getElementById('endBtn'); if (eb) { const em = eb.querySelector('em'); if (em) em.textContent = 'see your score'; }
+  if (mb) { const em = mb.querySelector('em'); if (em) em.textContent = 'ends your run'; } }
+
+// ---- Settings: grouped under headings instead of one long random list ----
+const SET_GROUPS = [
+  ['Profile', ['dnameSet']],
+  ['Riding', ['rideBtn', 'assistBtn', 'tuckBtn', 'ghostBtn']],
+  ['Camera', ['fpBtn', 'distBtn', 'camAngBtn', 'camHtBtn', 'fovBtn']],
+  ['Sound', ['soundBtn', 'volSet', 'musSet']],
+  ['World', ['lightBtn', 'weatherBtn']],
+  ['Screen', ['hudBtn', 'fpsBtn']],
+  ['Performance', ['gfxBtn', 'snowTexBtn', 'clipRecBtn', 'benchBtn']],
+];
+function setGroup() {
+  const sh = document.getElementById('sheetSettings'); if (!sh) return;
+  const head = sh.querySelector('header'), legal = sh.querySelector('.legalLinks');
+  const boxes = {}; let anchor = head;
+  for (const [name] of SET_GROUPS.concat([['More', []]])) {
+    let g = sh.querySelector(':scope > .setGrp[data-g="' + name + '"]');
+    if (!g) { g = document.createElement('div'); g.className = 'setGrp'; g.dataset.g = name; const h = document.createElement('h3'); h.className = 'setGrpH'; h.textContent = name; g.appendChild(h); }
+    anchor.after(g); anchor = g; boxes[name] = g;
+  }
+  const rows = [...sh.querySelectorAll('.set')];
+  for (const r of rows) {
+    let home = 'More';
+    for (const [name, keys] of SET_GROUPS) if (keys.some((k) => r.classList.contains(k) || r.querySelector('button.' + k))) { home = name; break; }
+    const g = boxes[home], keys = (SET_GROUPS.find((x) => x[0] === home) || [0, []])[1];
+    // keep each group in the listed order
+    const idx = (el) => { const i = keys.findIndex((k) => el.classList.contains(k) || el.querySelector('button.' + k)); return i < 0 ? 99 : i; };
+    if (r.parentElement !== g) g.appendChild(r);
+    [...g.querySelectorAll(':scope > .set')].sort((a, b) => idx(a) - idx(b)).forEach((el) => g.appendChild(el));
+  }
+  for (const n in boxes) boxes[n].hidden = !boxes[n].querySelector('.set');
+  if (legal) sh.appendChild(legal);
+}
+{ const st = document.createElement('style');
+  st.textContent = '.setGrp{margin:4px 0 14px}.setGrp .setGrpH{margin:6px 0 4px;font:800 italic 14px "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#ffd21f;opacity:.9;border-bottom:1px solid rgba(255,255,255,.12);padding-bottom:4px}';
+  document.head.appendChild(st); }
+setTimeout(setGroup, 0); setTimeout(setGroup, 2500);
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-sheet="sheetSettings"],.lbTab[data-tab="settings"]'); if (b) setTimeout(setGroup, 0); }, true);
+new MutationObserver(() => { const sh = document.getElementById('sheetSettings'); if (sh && sh.querySelector(':scope > .set')) setGroup(); }).observe(document.getElementById('sheetSettings') || document.body, { childList: true });
+
+// ---- Coins: user said "u get way too many too fast". Runs pay about a third of before; challenge/level coins cut too ----
+coinEarn = function (runMode) {
+  let n = Math.floor(stats.score / 500) + Math.floor(elapsed / 30);
+  if (runMode === 'career' && FIN.done) n += CAR.node && CAR.node.boss ? 60 : 20;
+  if (EV.on && FIN.done) n += 80;
+  if (runMode === 'avalanche' && FIN.done) n += 20;
+  if (runMode === 'daily' && elapsed >= DAILY.time - 0.05) n += 15;
+  n = Math.max(0, Math.min(400, n)); STORE.coins += n; coinSave(); coinSync(); return n;
+};
+for (const k in CH_COINS) CH_COINS[k] = Math.round(CH_COINS[k] * 0.6 / 10) * 10;
+if (typeof lvCoins === 'function') lvCoins = function (L) { return 40 + L * 5; };
+
+// ---- Claiming a challenge: a proper moment. Card pops, coins arc into your coin counter one by one with clinks, the counter rolls up ----
+function chClink(i, n) { if (!AC) return; const t = AC.currentTime, f = 1900 + (i / Math.max(1, n)) * 900;
+  for (const [ff, d, v] of [[f, 0.09, 0.05], [f * 1.5, 0.12, 0.025]]) { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = ff;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.02); } }
+function chChord() { if (!AC) return; const t = AC.currentTime;
+  [659.25, 830.61, 987.77, 1318.5].forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t + i * 0.05); g.gain.linearRampToValueAtTime(0.06, t + i * 0.05 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.05 + 0.7); o.connect(g); g.connect(master); o.start(t + i * 0.05); o.stop(t + i * 0.05 + 0.75); }); }
+chClaimFx = function (n, el) {
+  const row = el && el.closest ? el.closest('.ch') : null, name = row && row.querySelector('span') ? row.querySelector('span').textContent : '';
+  // banner
+  const pop = document.createElement('div'); pop.className = 'chPop'; pop.innerHTML = '<small>Challenge claimed</small><b></b><em><i class="coin"></i><span>+0</span></em>';
+  pop.querySelector('b').textContent = name || (el && el.classList && el.classList.contains('chAll') ? 'All challenges' : 'Rewards'); document.body.appendChild(pop);
+  const num = pop.querySelector('em span');
+  if (row) { row.classList.remove('chZap'); requestAnimationFrame(() => row.classList.add('chZap')); }
+  chChord();
+  // coins fly from the button to the nearest visible coin counter
+  const tgt = [...document.querySelectorAll('.coinSum,#shopCoins')].find((e) => e.offsetParent) || pop;
+  const a = (el || pop).getBoundingClientRect(), b = tgt.getBoundingClientRect(), N = Math.min(14, 4 + Math.round(n / 25));
+  const ax = a.left + a.width / 2, ay = a.top + a.height / 2, bx = b.left + 10, by = b.top + b.height / 2;
+  const shown = STORE.coins - n; let got = 0;
+  for (let i = 0; i < N; i++) {
+    const c = document.createElement('i'); c.className = 'coin chArc'; document.body.appendChild(c);
+    const mx = (ax + bx) / 2 + (Math.random() - 0.5) * 220, my = Math.min(ay, by) - 80 - Math.random() * 120, t0 = performance.now() + i * 55, dur = 620 + Math.random() * 160;
+    const tick = (now) => { const u = Math.min(1, Math.max(0, (now - t0) / dur)), e = u * u * (3 - 2 * u), q = 1 - e;
+      c.style.transform = 'translate(' + (q * q * ax + 2 * q * e * mx + e * e * bx) + 'px,' + (q * q * ay + 2 * q * e * my + e * e * by) + 'px) scale(' + (1.3 - e * 0.6) + ')';
+      c.style.opacity = u > 0 ? 1 : 0;
+      if (u < 1) requestAnimationFrame(tick);
+      else { c.remove(); got++; chClink(got, N); const v = Math.round(n * got / N);
+        num.textContent = '+' + fmt(v); document.querySelectorAll('.coinSum').forEach((e2) => { e2.textContent = fmt(shown + v) + ' coins'; e2.classList.remove('chBump'); void 0; requestAnimationFrame(() => e2.classList.add('chBump')); });
+        if (got === N) { coinSync(); setTimeout(() => { pop.classList.add('out'); setTimeout(() => pop.remove(), 400); }, 900); } } };
+    requestAnimationFrame(tick);
+  }
+};
+{ const st = document.createElement('style');
+  st.textContent = '.chPop{position:fixed;left:50%;top:22%;transform:translate(-50%,0);z-index:9999;pointer-events:none;text-align:center;background:linear-gradient(180deg,#ffd21f,#ffb300);color:#0a0f26;padding:14px 26px 12px;' +
+    'clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);animation:chPopIn .45s cubic-bezier(.2,1.5,.4,1);box-shadow:0 10px 30px rgba(0,0,0,.35)}' +
+    '.chPop small{display:block;font:800 italic 13px "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.18em;text-transform:uppercase;opacity:.75}' +
+    '.chPop b{display:block;font:900 italic 28px/1.05 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;margin:2px 0 4px}' +
+    '.chPop em{display:inline-flex;align-items:center;gap:6px;font:900 italic 24px "Barlow Condensed","Arial Narrow",sans-serif;font-style:normal}.chPop em .coin{width:20px;height:20px}' +
+    '.chPop.out{transition:opacity .35s,transform .35s;opacity:0;transform:translate(-50%,-14px)}' +
+    '@keyframes chPopIn{0%{transform:translate(-50%,0) scale(.4) rotate(-4deg);opacity:0}100%{transform:translate(-50%,0) scale(1);opacity:1}}' +
+    '.coin.chArc{position:fixed;left:0;top:0;width:20px;height:20px;margin:-10px 0 0 -10px;z-index:10000;pointer-events:none;opacity:0}' +
+    '.chBump{display:inline-block;animation:chBump .25s ease-out}@keyframes chBump{50%{transform:scale(1.18);color:#ffd21f}}' +
+    '.ch.chZap{animation:chZap .6s ease-out}@keyframes chZap{0%{background:rgba(255,210,31,.55)}100%{background:transparent}}';
+  document.head.appendChild(st); }
+
+// ---- Lift cables are grindable: each span between towers is an invisible rail that follows the sag (both sides of the loop) ----
+const CBL = { t: 0, list: [] };
+function cblSpan(k, side) {
+  const hi = liftTop(k + 1), lo = liftTop(k), h = LIFT_HT - 0.32;
+  const x0 = hi.x + side * LIFT_ARM, z0 = hi.z, x1 = lo.x + side * LIFT_ARM, z1 = lo.z, y0 = hi.y + h, y1 = lo.y + h;
+  const len = Math.hypot(x1 - x0, z1 - z0);
+  return { type: 'rail', cable: 1, arc: -1.5, x0, z0, x1, z1, y0, y1, len, dx: (x1 - x0) / len, dz: (z1 - z0) / len, heading: Math.atan2(x1 - x0, -(z1 - z0)), z: z0, zEnd: z1, box: false, mesh: true, lrH: 0 };
+}
+function cblUpdate(dt) {
+  CBL.t -= dt; if (CBL.t > 0) return; CBL.t = 0.3;
+  const on = LEVEL !== 'resort' && LEVEL !== 'everest' && typeof liftTop === 'function' && !window.__noCableGrind;
+  const keep = P.grind && P.grind.rail && P.grind.rail.cable ? P.grind.rail : null;
+  if (CBL.list.length) { const drop = new Set(CBL.list.filter((r) => r !== keep)); rails = rails.filter((r) => !drop.has(r)); CBL.list = keep ? [keep] : []; }
+  if (!on) return;
+  const k0 = Math.floor(P.z / LIFT_SP);
+  for (let k = k0 - 2; k <= k0 + 1; k++) for (const side of [-1, 1]) {
+    if (keep && keep.k === k && keep.side === side) continue;
+    const r = cblSpan(k, side); r.k = k; r.side = side; rails.push(r); CBL.list.push(r); }
+}
+{ const _ul = updateLift; updateLift = function (dt) { const r = _ul.apply(this, arguments); try { cblUpdate(dt); } catch (e) {} return r; }; }
+
+// ---- Volume + music sliders, and soft ambient music (user: "add a volume meter too and maybe some ambient music") ----
+const VOL = { v: 0.8, m: 0.35, g: null, mg: null, verb: null, on: false, t: 0, i: 0 };
+try { const a = parseFloat(localStorage.getItem('op-vol')); if (a >= 0 && a <= 1) VOL.v = a; const b = parseFloat(localStorage.getItem('op-music')); if (b >= 0 && b <= 1) VOL.m = b; } catch (e) {}
+function volHook() {
+  if (!AC || !master || VOL.g) return;
+  VOL.g = AC.createGain(); VOL.g.gain.value = VOL.v; try { master.disconnect(); } catch (e) {} master.connect(VOL.g); VOL.g.connect(AC.destination);
+  // music bus: its own level, through a soft generated reverb, muted along with everything else
+  VOL.mg = AC.createGain(); VOL.mg.gain.value = muted ? 0 : VOL.m * 0.5;
+  const len = AC.sampleRate * 3.2, ir = AC.createBuffer(2, len, AC.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
+  VOL.verb = AC.createConvolver(); VOL.verb.buffer = ir; const wet = AC.createGain(); wet.gain.value = 0.7; const dry = AC.createGain(); dry.gain.value = 0.45;
+  VOL.bus = AC.createGain(); VOL.bus.connect(VOL.verb); VOL.verb.connect(wet); VOL.bus.connect(dry); wet.connect(VOL.mg); dry.connect(VOL.mg); VOL.mg.connect(VOL.g);
+  setInterval(musTick, 250);
+}
+{ const _ia = initAudio; initAudio = function () { const r = _ia.apply(this, arguments); try { volHook(); } catch (e) { console.warn('[vol]', e); } return r; }; }
+{ const _sm = setMuted; setMuted = function (m) { const r = _sm.apply(this, arguments); if (VOL.mg) VOL.mg.gain.setTargetAtTime(m ? 0 : VOL.m * 0.5, AC.currentTime, 0.2); return r; }; }
+// slow, calm chord changes (D major-ish, snowy), a warm pad per chord plus the odd soft bell note on top
+const MUS_CH = [[50, 57, 62, 66], [47, 54, 59, 62], [43, 50, 57, 62], [45, 52, 57, 61], [50, 57, 64, 69], [42, 49, 57, 61], [43, 50, 55, 59], [45, 52, 59, 64]];
+const MUS_BELL = [74, 76, 78, 81, 83, 86];
+const mtof = (n) => 440 * Math.pow(2, (n - 69) / 12);
+function musPad(ch, t, dur) {
+  for (const n of ch) for (const det of [-6, 6]) {
+    const o = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(); o.type = 'sawtooth'; o.frequency.value = mtof(n); o.detune.value = det;
+    f.type = 'lowpass'; f.frequency.setValueAtTime(380, t); f.frequency.linearRampToValueAtTime(700, t + dur * 0.5); f.frequency.linearRampToValueAtTime(380, t + dur); f.Q.value = 0.4;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.022, t + dur * 0.35); g.gain.linearRampToValueAtTime(0.0001, t + dur * 1.15);
+    o.connect(f); f.connect(g); g.connect(VOL.bus); o.start(t); o.stop(t + dur * 1.2); }
+}
+function musBell(n, t) { const o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o2.type = 'sine'; o.frequency.value = mtof(n); o2.frequency.value = mtof(n) * 2.01;
+  const g2 = AC.createGain(); g2.gain.value = 0.25; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.035, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 3.5);
+  o.connect(g); o2.connect(g2); g2.connect(g); g.connect(VOL.bus); o.start(t); o2.start(t); o.stop(t + 3.6); o2.stop(t + 3.6); }
+function musTick() {
+  if (!AC || !VOL.bus || AC.state !== 'running' || muted || VOL.m <= 0.01 || document.hidden) { VOL.t = 0; return; }
+  const now = AC.currentTime; if (VOL.t > now + 0.5) return;
+  const t = Math.max(now + 0.1, VOL.t), dur = 9.6, ch = MUS_CH[VOL.i++ % MUS_CH.length];
+  musPad(ch, t, dur);
+  for (let k = 0; k < 3; k++) if (Math.random() < 0.55) musBell(MUS_BELL[(Math.random() * MUS_BELL.length) | 0] - (Math.random() < 0.3 ? 12 : 0), t + 1 + k * 2.6 + Math.random() * 1.2);
+  VOL.t = t + dur;
+}
+function volRows() {
+  const sh = document.getElementById('sheetSettings'); if (!sh || sh.querySelector('.volSet')) return;
+  const mk = (cls, label, key, get, set) => { const d = document.createElement('div'); d.className = 'set ' + cls;
+    d.innerHTML = '<span></span><label class="volWrap"><input type="range" min="0" max="100" step="1"><b></b></label>'; d.querySelector('span').textContent = label;
+    const r = d.querySelector('input'), b = d.querySelector('b'); r.setAttribute('aria-label', label); r.value = Math.round(get() * 100); b.textContent = r.value + '%';
+    const paint = () => { r.style.setProperty('--v', r.value + '%'); b.textContent = r.value + '%'; }; paint();
+    r.addEventListener('input', () => { initAudio(); set(r.value / 100); paint(); try { localStorage.setItem(key, String(r.value / 100)); } catch (e) {} });
+    r.addEventListener('keydown', (e) => e.stopPropagation());
+    return d; };
+  const snd = sh.querySelector('button.soundBtn'); const anchor = snd ? snd.closest('.set') : null;
+  const a = mk('volSet', 'Volume', 'op-vol', () => VOL.v, (v) => { VOL.v = v; if (VOL.g) VOL.g.gain.setTargetAtTime(v, AC.currentTime, 0.03); });
+  const m = mk('musSet', 'Music', 'op-music', () => VOL.m, (v) => { VOL.m = v; if (VOL.mg && !muted) VOL.mg.gain.setTargetAtTime(v * 0.5, AC.currentTime, 0.1); });
+  if (anchor) anchor.after(a, m); else sh.append(a, m);
+  setGroup();
+}
+{ const st = document.createElement('style');
+  st.textContent = '.volWrap{display:flex;align-items:center;gap:10px}.volWrap b{min-width:40px;text-align:right;font:800 italic 16px "Barlow Condensed","Arial Narrow",sans-serif}' +
+    '.volWrap input{-webkit-appearance:none;appearance:none;width:150px;height:8px;background:linear-gradient(90deg,#ffd21f var(--v,50%),rgba(255,255,255,.18) var(--v,50%));outline:none;cursor:pointer}' +
+    '.volWrap input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:20px;background:#fff;transform:skewX(-10deg);border:0}.volWrap input::-moz-range-thumb{width:16px;height:20px;background:#fff;border:0;border-radius:0}';
+  document.head.appendChild(st); }
+setTimeout(volRows, 0); setTimeout(volRows, 2600);
+setInterval(() => { try { if (AC && !VOL.g) volHook(); } catch (e) {} }, 1000);
+
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
   '#3b5bdb', '#2f9bd6', '#5fd3c6', '#2f7a5a', '#5d7a3e', '#a7c957', '#e9d758', '#c8a27a', '#8a5a3c', '#5b3a2e'];
@@ -10908,6 +11222,63 @@ function patternMaterial(src) {
             float ln = step(.93, fract(p.y*19. + uTime*.35)); c = mix(c1, uC2, seg); c = mix(c, vec3(1., .2, .55), ln*step(.5, h)*.8); patGlow = c*(seg*.5 + ln*.25); }
           else if (uPat == 25) { vec2 uv = vec2(ang*(uLegs > .5 ? 5. : 10.), p.y*6.5); vec2 f = fract(uv)-.5; float dm = abs(f.x) + abs(f.y); float par = mod(floor(uv.x) + floor(uv.y), 2.);
             c = dm < .5 ? (par < .5 ? c1 : uC2) : (par < .5 ? uC2 : c1)*.62 + c1*.2; vec2 g = fract(uv + .5)-.5; float lnA = min(abs(g.x + g.y), abs(g.x - g.y)); c = mix(c, vec3(.93), (1.-smoothstep(.012, .03, lnA))*.55); }
+          // ---- Dec 9 (user: "the rgb designs are so messy, do some cool stuff"): premium animated designs, no colour cycling ----
+          else if (uPat == 26 || uPat == 34) { vec3 q = p*(uPat == 26 ? 9. : 7.); vec3 vi = floor(q), vf = fract(q); float d1 = 9., d2 = 9., vid = 0.;
+            for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { vec3 g = vec3(float(x), float(y), float(z));
+              vec3 o = vec3(ph(vi+g), ph(vi+g+17.3), ph(vi+g+41.7)); float dd = length(g+o-vf); if (dd < d1) { d2 = d1; d1 = dd; vid = ph(vi+g+5.1); } else if (dd < d2) d2 = dd; }
+            if (uPat == 26) { float edge = 1.-smoothstep(.02, .07, d2-d1); c = mix(c1, uC2, .2 + vid*.6); c = mix(c, vec3(.92,.97,1.), edge*.8);
+              float sh = exp(-pow((fract(p.y*.45 - uTime*.16 + vid*.04) - .5)*12., 2.)); c += vec3(.5,.7,.85)*sh*(.2 + vid*.35); patGlow = vec3(.4,.6,.8)*sh*.15 + vec3(.6,.8,1.)*edge*.05; }
+            else { float crack = 1.-smoothstep(.0, .09, d2-d1); float pulse = .65 + .35*sin(uTime*1.6 + pf(p*3.)*9.);
+              vec3 hot = mix(uC2, vec3(1.,.82,.3), crack*crack); c = mix(c1*(.7 + pf(p*12.)*.5), hot*pulse*1.2, crack); patGlow = hot*crack*pulse*.5; } }
+          else if (uPat == 27) { vec2 uv = vec2(ang*(uLegs > .5 ? 40. : 80.), p.y*50.); vec2 i = floor(uv), f = fract(uv); float tw = mod(i.x + floor(i.y*.5), 2.);
+            float fib = tw < .5 ? (.55 + .45*sin(f.x*3.1416)) : (.55 + .45*sin(f.y*3.1416)); vec3 base = mix(c1*.55, c1*1.25 + .04, fib*(tw < .5 ? .8 : 1.));
+            float s = uLegs > .5 ? step(abs(abs(p.x)-.19), .012) : step(abs(abs(p.x)-.05), .01);
+            float sh = exp(-pow((fract(p.y*.35 + p.x*.2 - uTime*.22) - .5)*10., 2.)); c = mix(base + vec3(.3)*sh*fib*(tw < .5 ? 1. : .4), uC2, s); patGlow = uC2*s*.25; }
+          else if (uPat == 28) { float ax = ang*6.2832; float w = sin(ax*2. + uTime*.4 + sin(p.y*3. + uTime*.3)*1.2)*.5 + .5;
+            float band = smoothstep(.35, 1., w)*smoothstep(.15, .6, yn)*(1. - smoothstep(.85, 1.05, yn)); float rays = .6 + .4*sin(ax*28. + pf(vec3(ax*3., uTime*.2, 0.))*6.);
+            vec3 g = mix(uC2, vec3(.45,.95,.85), smoothstep(.4, 1., yn)); float a = band*rays; c = mix(c1, g, a*.85);
+            float st = step(.993, ph(floor(p*140.))); c += vec3(st)*(1.-a); patGlow = g*a*.3 + vec3(st)*.5; }
+          else if (uPat == 29) { vec3 q = p*3.2; q += vec3(pf(q+3.1), pf(q+7.7), pf(q+1.3))*1.6; float b = fract(pf(q)*4.);
+            c = b < .38 ? c1 : (b < .7 ? mix(c1, uC2, .3) : c1*.55); float edge = 1.-smoothstep(.0, .03, min(abs(b-.38), abs(b-.7)));
+            float sh = exp(-pow((fract(p.y*.5 - uTime*.2) - .5)*9., 2.)); c = mix(c, uC2, edge*(.12 + sh*.88)); patGlow = uC2*edge*sh*.5; }
+          else if (uPat == 30) { vec2 uv = vec2(ang*(uLegs > .5 ? 9. : 18.), p.y*14.); vec2 i = floor(uv), f = fract(uv); float r = ph(vec3(i, 4.));
+            float hl = step(abs(f.y-.5), .05)*step(.5, r), vl = step(abs(f.x-.5), .05)*step(r, .5)*step(.2, r);
+            float pad = (1.-smoothstep(.1, .14, length(f-.5)))*step(.65, ph(vec3(i, 8.))); float tr = max(max(hl, vl), pad);
+            float pulse = pow(fract((r > .5 ? f.x : f.y) - uTime*(.6 + r*.8) + r*7.), 8.);
+            c = mix(c1, mix(c1, uC2, .45), tr); c = mix(c, uC2*1.3, tr*pulse); patGlow = uC2*tr*(.06 + pulse*.6); }
+          else if (uPat == 31) { float w = p.y*17. + pf(p*2.4)*1.7 + sin(ang*12.566)*.7; float s = abs(fract(w*.5)-.5)*2.; float a = 1.-smoothstep(.22, .34, s);
+            float sh = exp(-pow((fract(p.y*.4 + ang*.3 - uTime*.18) - .5)*10., 2.)); c = mix(c1, uC2*(1. + sh*.8), a); patGlow = uC2*a*sh*.35; }
+          else if (uPat == 32) { vec3 q = p*2.2; float n = pf(q + vec3(pf(q*1.7)*2.2, pf(q*1.7 + 4.)*2.2, 0.)); float v = abs(sin((p.y*3. + p.x*2. + n*6.)*3.1416));
+            float vein = 1.-smoothstep(.0, .08, v), fine = 1.-smoothstep(.0, .03, abs(sin((n*14. + p.y*5.)*3.1416)));
+            c = mix(c1, c1*.84, n*.5); c = mix(c, uC2, vein*.75); float gold = fine*step(.6, pf(p*3. + 9.));
+            float sh = exp(-pow((fract(p.y*.4 - uTime*.15) - .5)*10., 2.)); c = mix(c, vec3(.95,.76,.32)*(1. + sh*.6), gold*.9); patGlow = vec3(.9,.7,.3)*gold*sh*.4; }
+          else if (uPat == 33) { vec2 uv = vec2(ang*(uLegs > .5 ? 8. : 16.), p.y*10. + uTime*.35); float a = 0.;
+            for (int l = 0; l < 2; l++) { float s = float(l); vec2 u2 = uv*(1. + s*.6) + vec2(s*3.7, uTime*s*.2); vec2 i = floor(u2), f = fract(u2) - .5; float r = ph(vec3(i, 11. + s));
+              f -= (vec2(ph(vec3(i, 2. + s)), ph(vec3(i, 6. + s))) - .5)*.5; f.x += sin(uTime*1.3 + r*20.)*.08; a = max(a, step(.35, r)*(1.-smoothstep(.06 - s*.02, .1 - s*.03, length(f)))*(1. - s*.35)); }
+            c = mix(mix(c1, uC2, (1.-yn)*.7), vec3(.96,.98,1.), a); patGlow = vec3(a)*.18; }
+          else if (uPat == 35) { float fr = pf(p*14.)*.5 + pf(p*5.)*.5; float h = 1. - yn; float grow = .5 + .1*sin(uTime*.5);
+            float a = smoothstep(grow - .15, grow + .1, h*.9 + fr*.55); float cr = 1.-smoothstep(.0, .05, abs(fract(pf(p*9.)*7.)-.5));
+            c = mix(c1, uC2, a); c = mix(c, vec3(.95,.99,1.), a*cr*.7); float sp = step(.985, ph(floor(p*120.) + floor(uTime*3.)))*a; c += vec3(sp); patGlow = vec3(.6,.85,1.)*(a*cr*.06 + sp*.6); }
+          else if (uPat == 36) { vec2 uv = vec2(ang*(uLegs > .5 ? 9. : 18.), p.y*16.); uv.x += step(1., mod(floor(uv.y), 2.))*.5; vec2 f = fract(uv) - vec2(.5, 0.); float r = length(f*vec2(1., 1.1));
+            float sc = smoothstep(.0, 1., r); float edge = smoothstep(.42, .5, r)*(1.-smoothstep(.5, .56, r));
+            float sh = exp(-pow((fract(p.y*.4 - ang*.5 - uTime*.2) - .5)*8., 2.)); c = mix(c1*1.25, c1*.5, sc); c = mix(c, uC2*(1. + sh), edge*.9 + sh*.15*(1.-sc)); patGlow = uC2*edge*sh*.3; }
+          else if (uPat == 37) { vec2 uv = vec2(ang*(uLegs > .5 ? 10. : 20.), p.y*12.); vec2 r2 = vec2(1., 1.732), hh = r2*.5;
+            vec2 a = mod(uv, r2) - hh, b = mod(uv - hh, r2) - hh; vec2 g = dot(a, a) < dot(b, b) ? a : b; vec2 q = abs(g);
+            float hd = max(q.x*.5 + q.y*.866, q.x); float edge = 1.-smoothstep(.02, .07, .5 - hd); float pr = ph(vec3(floor(uv - g + .5), 3.));
+            float pulse = pow(.5 + .5*sin(uTime*2. + pr*6.283 + p.y*3.), 6.); c = c1*(.85 + pr*.3); c = mix(c, uC2, edge*(.3 + pulse*.7)); patGlow = uC2*edge*pulse*.45; }
+          else if (uPat == 38) { vec2 uv = vec2(ang*(uLegs > .5 ? 12. : 24.), p.y*20.); vec2 g = fract(uv); float q = (g.x < .5 ? 0. : 1.) + (g.y < .5 ? 0. : 2.);
+            float st = step(.5, fract((g.x - g.y)*2.)); float v = q < .5 ? 1. : (q > 2.5 ? 0. : st); c = mix(c1, uC2, v); }
+          else if (uPat == 39) { vec2 uv = vec2(ang*(uLegs > .5 ? 7. : 14.), p.y*12.); vec2 f1 = fract(uv) - vec2(.5, 0.), f2 = fract(uv + .5) - vec2(.5, 0.);
+            float r1 = length(f1), r2 = length(f2); float r = r2 < .5 ? r2 : r1; float ring = step(.5, fract(r*4.)); c = mix(c1, uC2, ring*step(r, .5)); }
+          else if (uPat == 40) { vec2 uv = vec2(ang*(uLegs > .5 ? 30. : 56.), p.y*36.); vec2 i = floor(uv); float rb = mod(i.y, 18.), xx = mod(i.x, 8.) - 3.5, yy = rb - 8.5, px = 0.;
+            if (rb < 2.) px = 1.; else if (rb < 5.) px = step(mod(i.x + i.y, 4.), .5);
+            else if (rb < 13.) { float m = abs(xx) + abs(yy); px = step(m, 3.6)*step(2.4, m) + step(m, .8); }
+            else if (rb < 16.) px = step(mod(i.x - i.y, 4.), .5);
+            vec2 f = fract(uv) - .5; float stc = 1. - smoothstep(.3, .5, abs(f.x*1.2) + abs(f.y)*.6); c = mix(c1, uC2, px); c *= .84 + .16*stc; }
+          else if (uPat == 41) { float n = pf(p*4.2 + 2.), n2 = pf(p*6.3 + 8.), n3 = pf(p*11. + 5.); c = mix(c1, uC2, smoothstep(.62, .64, n));
+            c = mix(c, vec3(.97), smoothstep(.64, .66, n2)*(1.-smoothstep(.62, .64, n))); c = mix(c, vec3(.08), smoothstep(.71, .72, n3)); }
+          else if (uPat == 42) { float n = pf(p*4.); float l = abs(fract(n*9.)-.5); float line = 1.-smoothstep(.04, .09, l);
+            float pulse = exp(-pow((fract(n - uTime*.08) - .5)*14., 2.)); c = mix(c1, uC2*(.6 + pulse), line); patGlow = uC2*line*(.04 + pulse*.6); }
         }
         if (uShift > 0.) { float ha = uTime*uShift + p.y*1.4; c = hrot(c, ha); patGlow = hrot(patGlow, ha); }
         if (uHasPrint == 1 && (uPAx < .5 ? p.z > uPZ : uPAx < 1.5 ? abs(p.x) > uPZ : p.z < -uPZ)) { vec2 pq = uPAx < .5 ? p.xy : uPAx < 1.5 ? vec2(p.z * sign(p.x), p.y) : vec2(-p.x, p.y); vec2 uv = (pq - uRect.xy) / (uRect.zw - uRect.xy);
@@ -11012,13 +11383,15 @@ HKRider.prototype.hideCoveredSkin = function () {
   mat.needsUpdate = true;
 };
 HKRider.prototype.setOutfit = function (fit) {
+  // Dec 9 (user): puffers can have a hood too; it takes the puffer's colour and pattern
+  if (fit.top === 'puffer' && fit.hood !== 'none') fit = { ...fit, col: { ...fit.col, Hoodie: fit.col.Puffer || fit.col.Hoodie }, pat: { ...(fit.pat || {}), Hoodie: (fit.pat || {}).Puffer || (fit.pat || {}).Hoodie } };
   const gaiter = fit.gaiter === true ? 'up' : (fit.gaiter || 'off');
   const puffer = fit.top === 'puffer', shell = fit.top === 'shell';
-  const hoodUp = fit.hood === 'up' && fit.top !== 'puffer';
+  const hoodUp = fit.hood === 'up';
   const vis = {
     Puffer: puffer, PufferCollar: puffer, PufferZip: puffer, Shell: shell, ShellHood: shell && hoodUp,
     Hoodie: !puffer, HoodiePocket: !puffer, HoodieCords: !puffer,
-    HoodUp: hoodUp && !shell, HoodDown: !puffer && !hoodUp,
+    HoodUp: hoodUp && !shell, HoodDown: !hoodUp && fit.hood !== 'none',
     Pants: fit.pants === 'regular', PantsBaggy: fit.pants !== 'regular',
     GaiterUp: gaiter === 'up', GaiterDown: false, Eyes: false, Eyebrows: false,
     // hood up, or helmet + goggles + gaiter up: the head is fully covered, so drop it (no ears or cheeks poking out)
@@ -11030,7 +11403,7 @@ HKRider.prototype.setOutfit = function (fit) {
     const c = SRGB(fit.col.Gaiter || '#121317');   // no skin anywhere: the face is a balaclava in the gaiter colour
     // solid fabric, no skin texture: a white coat used to tint the face white, which just showed the skin texture
     if (this.skinMat.map) { this.skinMat.map = null; this.skinMat.needsUpdate = true; }
-    const hc = fit.hood === 'up' && fit.top !== 'puffer' ? SRGB(fit.col.Hoodie || '#121317') : fit.head === 'beanie' && gaiter === 'up' ? SRGB(fit.col.Beanie || '#121317') : c; this.skinMat.color.copy(hc).multiplyScalar(0.85);
+    const hc = hoodUp ? SRGB(fit.col.Hoodie || '#121317') : fit.head === 'beanie' && gaiter === 'up' ? SRGB(fit.col.Beanie || '#121317') : c; this.skinMat.color.copy(hc).multiplyScalar(0.85);
   }
   for (const name in this.mats) {
     const m = this.mats[name];
@@ -11361,6 +11734,16 @@ function hkUpdate() {
       if (calm) pv.addScaledVector(_hp.subVectors(pTgt, pd), 90 * dt).multiplyScalar(Math.exp(-19 * dt));
       else pv.addScaledVector(_hp.subVectors(pTgt, pd), 150 * dt).multiplyScalar(Math.exp(-14 * dt));
       pd.addScaledVector(pv, dt).normalize(); }
+    // Dec 9 (user: "poles in legs"): keep the shaft outside the leg. Where the pole passes the leg's height and depth,
+    // push its direction out sideways until it clears the pants (baggy pants need more room)
+    if (!pin && !sk && !BOARD && !window.__noPoleClear) { const sd = s === 'L' ? 1 : -1, f = HKP.feet[s], hp = HKP.hip;
+      const bag = (typeof PANTS !== 'undefined' && PANTS[GEAR.pants | 0] && PANTS[GEAR.pants | 0].v === 'regular') ? 0.15 : 0.2;
+      for (let it = 0; it < 3; it++) { let worst = 0;
+        for (const t of [0.3, 0.45, 0.6, 0.75, 0.9]) { const L = 1.18 * t, px = h.x + pd.x * L, py = h.y + pd.y * L, pz = h.z + pd.z * L;
+          const u = Math.min(1, Math.max(0, (py - f.y) / Math.max(0.2, hp.y - f.y))); if (u <= 0.02) continue;
+          const lx = f.x + (hp.x + sd * 0.1 - f.x) * u, lz = f.z + (hp.z - f.z) * u; if (Math.abs(pz - lz) > bag + 0.06) continue;
+          const gap = (lx + sd * bag - px) * sd; if (gap > 0) worst = Math.max(worst, gap / L); }
+        if (worst <= 0) break; pd.x += sd * worst * 1.05; pd.normalize(); pv.x *= 0.5; } }
     HKP.poleDir[s].copy(pd);
   }
   if (HK.fit < 0) hkSyncLook();
