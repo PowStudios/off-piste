@@ -3628,14 +3628,14 @@ function updateCamera(dt,now){
   { const sf=state==='play' && !reduceMotion ? clamp((sp-8)/26,0,1) : 0; CAM.dist+=(CAM.zoom*(1-0.18*sf)-CAM.dist)*Math.min(1,(sf>0?3:12)*dt); camLow+=(sf*0.07-camLow)*Math.min(1,3*dt); }
   const fy=camGy(dt)+0.62+1.05+(CAM.hOff||0);                          // focus: about the rider's neck
   // follow with a little lag, but never let the lag grow past ~1.5 m (scaled down smoothly, never snapped)
-  { if(CAM.fyP!=null && Math.abs(fy-CAM.fyP)<3) camFocus.y+=(fy-CAM.fyP)*(P.air?0:window.__oldPillowCam?0.6:(window.__fyK??0.6)); CAM.fyP=fy; let ex=camFocus.x-P.x, ey=camFocus.y-fy, ez=camFocus.z-P.z; CAM.lagCap=(CAM.lagCap||1.5)+((P.air&&P.airT>0.2?3.4:(window.__oldSteepCam?1.5:1.5*(1-0.65*clamp(camSlope/0.75,0,1))))-(CAM.lagCap||1.5))*Math.min(1,dt*(P.air?1.6:2.2));
+  { if(CAM.fyP!=null && Math.abs(fy-CAM.fyP)<3) camFocus.y+=(fy-CAM.fyP)*(P.air?0:window.__oldPillowCam?0.6:(window.__fyK??0.6)); CAM.fyP=fy; let ex=camFocus.x-P.x, ey=camFocus.y-fy, ez=camFocus.z-P.z; CAM.lagCap=(CAM.lagCap||1.5)+((P.air&&P.airT>0.2?3.4:((window.__oldSteepCam||(LEVEL!=='steep'&&LEVEL!=='everest'))?1.5:1.5*(1-0.65*clamp(camSlope/0.75,0,1))))-(CAM.lagCap||1.5))*Math.min(1,dt*(P.air?1.6:2.2));
     CAM.kxS=(CAM.kxS||25)+((P.air?5:25)-(CAM.kxS||25))*Math.min(1,dt*(P.air?6:2.5)); CAM.kyS=(CAM.kyS||7)+((P.air?3.5:16)-(CAM.kyS||7))*Math.min(1,dt*(P.air?6:2.5));
     const kx=Math.exp(-CAM.kxS*dt), ky=Math.exp(-CAM.kyS*dt); ex*=kx; ez*=kx; ey*=ky;
     if(P.air) ey=Math.min(ey,0.8); const m=Math.hypot(ex,ey,ez); if(m>CAM.lagCap){ const f=CAM.lagCap/m; ex*=f; ey*=f; ez*=f; } camFocus.set(P.x+ex,fy+ey,P.z+ez); }
   // pitch is measured from the slope, not the horizon: on a steep pitch the camera rides up with the hill behind you
   const hx=Math.sin(CAM.yaw), hz=Math.cos(CAM.yaw), cH=window.__oldPillowCam?physH:camH, cB=cH, g0=cH(P.x,P.z), up=((cH(P.x+hx*3,P.z+hz*3)+cH(P.x+hx*6,P.z+hz*6))*0.5-g0)/4.5;
   camSlope+=(Math.max(-0.08,Math.atan(up))-camSlope)*Math.min(1,2.2*dt);
-  const pe=clamp(Math.max(CAM.pitch-camLow+camSlope*(LEVEL==='everest'?0.6:LEVEL==='steep'?0.32:0.75), window.__oldSteepCam?-9:camSlope+0.22-camLow),-0.4,1.45), cp=Math.cos(pe), ox=hx*cp, oy=Math.sin(pe), oz=hz*cp;
+  const pe=clamp(Math.max(CAM.pitch-camLow+camSlope*(LEVEL==='everest'?0.6:LEVEL==='steep'?0.32:0.75), (window.__oldSteepCam||(LEVEL!=='steep'&&LEVEL!=='everest'))?-9:camSlope+0.22-camLow),-0.4,1.45), cp=Math.cos(pe), ox=hx*cp, oy=Math.sin(pe), oz=hz*cp;
   // pull in if the slope or a ramp is between the camera and the rider, so it never looks through the snow
   // (found exactly, then eased: pull in fast, ease back out slowly, so it doesn't step or flicker on steep faces)
   let dT=CAM.dist; const blk=t=>{ const x=camFocus.x+ox*t, y=camFocus.y+oy*t, z=camFocus.z+oz*t; return y<cH(x,z)+0.12; };
@@ -7428,7 +7428,7 @@ function pxCam(dt, now) {
     camera.position.addScaledVector(f, -1.3 * PX.stK);
     camera.position.addScaledVector(f, -0.15 - 1.4 * PX.airK);   // Dec 7: zoomed in closer (user)
     camera.position.y += 0.25 * PX.airK;
-    let fl0 = physH(camera.position.x, camera.position.z) + 0.3; if (!window.__oldPillowCam) { const cx = camera.position.x, cz = camera.position.z, ax = cx + f.x * 1.5, az = cz + f.z * 1.5; const tg = Math.max(fl0, physH(ax, az) + 0.3, physH(cx + r.x, cz + r.z) + 0.3, physH(cx - r.x, cz - r.z) + 0.3); if (PX.flS == null || Math.abs(tg - PX.flS) > 5) PX.flS = tg; PX.flS += (tg - PX.flS) * Math.min(1, (tg > PX.flS ? (window.__flU || 12) : (window.__flD || 4)) * dt); fl0 = Math.max(PX.flS, fl0 - 0.35); } if (camera.position.y < fl0) camera.position.y = fl0;
+    let fl0 = physH(camera.position.x, camera.position.z) + 0.3; if (!window.__oldPillowCam) { const cx = camera.position.x, cz = camera.position.z, bmp = (x, z) => physH(x, z) - baseH(x, z); const tg = Math.max(bmp(cx, cz), bmp(cx + f.x * 1.5, cz + f.z * 1.5), bmp(cx + r.x, cz + r.z), bmp(cx - r.x, cz - r.z)); if (PX.flS == null || Math.abs(tg - PX.flS) > 5) PX.flS = tg; PX.flS += (tg - PX.flS) * Math.min(1, (tg > PX.flS ? (window.__flU || 12) : (window.__flD || 4)) * dt); fl0 = Math.max(baseH(cx, cz) + PX.flS + 0.3, fl0 - 0.35); } if (camera.position.y < fl0) camera.position.y = fl0;
     // look straight down the line (parallel to the normal view), not at the rider: they sit off to the right of frame
     lk.copy(camLook).addScaledVector(r, -shX); lk.y -= 0.55 - 0.25 * PX.airK + 3.6 * PX.stK; camera.lookAt(lk); if (!window.__oldPillowCam) { const E = PX.pE || (PX.pE = new THREE.Euler()); E.setFromQuaternion(camera.quaternion, 'YXZ'); if (PX.pS == null || P.air || P.crash > 0 || Math.abs(E.x - PX.pS) > 0.5) PX.pS = E.x; else { PX.pS += (E.x - PX.pS) * (1 - Math.exp(-(window.__pDK || 9) * dt)); E.x = PX.pS; camera.quaternion.setFromEuler(E); } }
   }
@@ -10260,6 +10260,122 @@ function mndTable(zk) {
   MND.zones.push([zk + 50, zl - Lb - 40]); if (MND.zones.length > 8) MND.zones.shift();
 }
 
+// ===== Real-time rooms on Cloudflare Durable Objects (worker: off-piste-rooms, source 6.21/off-piste-rooms/worker.js) =====
+// dsRoom(code) is a drop-in for peerRoom(code) (the old MQTT relay room): same presence/onPeers/onChat/say/info/leave.
+// One WebSocket to the room's Durable Object, which fans every rider's presence out to the others (~15 Hz).
+// If the game server can't be reached at all (blocked network, worker down) it falls back to the MQTT relays.
+// Kill switch for testing: localStorage['op-mp']='mqtt' uses the old relays only.
+// NOTE: loaded before NET/state/PUB exist on the live build (TDZ): only touch them inside functions run later.
+function dsUrls() {
+  const h = location.hostname;
+  if (h === 'localhost' || h === '127.0.0.1') return ['ws://127.0.0.1:8787/mp'];
+  return ['wss://funski.uk/mp', 'wss://off-piste-rooms.rhlol.workers.dev/mp'];
+}
+function dsOn() { try { if (localStorage.getItem('op-mp') === 'mqtt') return false; } catch (e) {} return typeof WebSocket === 'function'; }
+function dsRoom(code) {
+  const peers = new Map(), hs = [], chs = [];
+  let mine = {}, ws = null, me = null, closed = false, full = false, urlI = 0, everUp = false, fails = 0, lastSay = 0, cseq = 0, fb = null, retryT = 0, lastRx = 0, url = '';
+  const born = Date.now();
+  const fire = (ch) => { const snap = [...peers.values()]; hs.forEach((h) => h(Object.assign({ peers: snap, joined: [], left: [], updated: [] }, ch))); };
+  const remove = (id) => { const p = peers.get(id); if (!p) return; peers.delete(id); fire({ left: [p] }); };
+  const up = () => !!(ws && ws.readyState === 1 && me);
+  const status = () => {
+    if (closed || fb) return;
+    const t = up() ? '' : full ? `Room ${code} is full. Try another room.` : (Date.now() - born > 12000 ? `Room ${code}: can't reach the game server on this network. Try another wifi or a hotspot.` : `Room ${code}: connecting…`);
+    if (NET.status !== t) { NET.status = t; renderNetList(); }
+  };
+  function upd(id, p) {
+    if (!id || id === me || typeof id !== 'string' || !p || typeof p !== 'object') return;
+    const ex = peers.get(id);
+    const o = { peer: id, by: null, isMe: false, sameTab: false, kind: 'viewer', guest: false, presence: p, seq: ex ? ex.seq + 1 : 1, updatedAt: Date.now() };
+    peers.set(id, o); fire(ex ? { updated: [o] } : { joined: [o] });
+  }
+  function send() { if (!up() || ws.bufferedAmount > 65536) return; try { ws.send(JSON.stringify({ t: 'p', p: mine })); } catch (e) {} }
+  function fallback() {
+    if (fb || closed) return; console.warn('[mp] game server unreachable, using the relays');
+    clearTimeout(retryT); clearInterval(sweep); for (const id of [...peers.keys()]) remove(id);
+    fb = peerRoom(code); hs.forEach((h) => fb.onPeers(h)); chs.forEach((h) => fb.onChat(h));
+    if (Object.keys(mine).length) fb.presence(mine);
+  }
+  function fail() {
+    if (closed || fb || full) return; fails++; urlI++;
+    if (!everUp && (fails >= dsUrls().length * 2 || Date.now() - born > 10000)) { fallback(); return; }
+    retryT = setTimeout(connect, Math.min(8000, fails === 1 ? 250 : 700 * fails));   // a worker deploy drops everyone: come straight back
+  }
+  function connect() {
+    if (closed || fb) return;
+    const urls = dsUrls(); url = urls[urlI % urls.length]; let s;
+    try { s = new WebSocket(url + '/room/' + code); } catch (e) { fail(); return; }
+    ws = s; let opened = false;
+    const to = setTimeout(() => { if (!opened) { try { s.close(); } catch (e) {} } }, 6000);
+    s.onopen = () => { opened = true; clearTimeout(to); lastRx = Date.now(); };
+    s.onmessage = (e) => {
+      if (s !== ws) return; lastRx = Date.now();
+      let d; try { d = JSON.parse(e.data); } catch (er) { return; } if (!d) return;
+      if (d.t === 'p') { upd(d.i, d.p); return; }
+      if (d.t === 'x') { remove(d.i); return; }
+      if (d.t === 'hi') {
+        me = d.id; everUp = true; fails = 0; const fresh = new Set();
+        for (const x of d.peers || []) { if (x && x.i) { fresh.add(x.i); upd(x.i, x.p); } }
+        for (const id of [...peers.keys()]) if (!fresh.has(id)) remove(id);
+        if (Object.keys(mine).length) send(); status(); return;
+      }
+      if (d.t === 'c') {
+        const text = String(d.x || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 140); if (!text) return;
+        chs.forEach((h) => h({ id: d.i, name: cleanName(d.n) || 'Rider', text })); return;
+      }
+      if (d.t === 'full') { full = true; status(); }
+    };
+    s.onerror = () => {};
+    s.onclose = () => { clearTimeout(to); if (s !== ws) return; ws = null; me = null; status(); fail(); };
+  }
+  // keepalive (the runtime answers without waking the room) + drop riders silent for 6 s (closed tab, hidden tab, lost signal)
+  const sweep = setInterval(() => {
+    if (closed || fb) { clearInterval(sweep); return; } const now = Date.now();
+    for (const [id, p] of peers) if (now - p.updatedAt > 6000) remove(id);
+    if (up()) { if (now - lastRx > 30000) { try { ws.close(); } catch (e) {} } else if (now - lastRx > 15000) { try { ws.send('{"t":"ping"}'); } catch (e) {} } }
+    status();
+  }, 1000);
+  connect(); status();
+  return {
+    code,
+    get ds() { return !fb; },
+    presence: async (patch) => { if (fb) return fb.presence(patch); mine = Object.assign({}, mine, patch); send(); },
+    onPeers: (h) => { hs.push(h); if (fb) fb.onPeers(h); return () => {}; },
+    onChat: (h) => { chs.push(h); if (fb) fb.onChat(h); },
+    say(text) {
+      if (fb) return fb.say(text);
+      const now = Date.now(); if (now - lastSay < 700) return false;
+      text = String(text || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 140); if (!text || !up()) return false;
+      lastSay = now; cseq++; try { ws.send(JSON.stringify({ t: 'c', n: myName(), x: text })); } catch (e) { return false; } return true;
+    },
+    info: () => fb ? fb.info() : ({ id: me || 'ds-pending', server: url.replace(/^wss?:\/\//, '') + ':' + (up() ? 'up' : 'down'), relays: [], riders: [...peers.keys()] }),
+    leave() {
+      if (fb) { fb.leave(); closed = true; return; } if (closed) return; closed = true;
+      clearTimeout(retryT); clearInterval(sweep); try { if (ws) ws.close(1000, 'bye'); } catch (e) {}
+      ws = null; for (const id of [...peers.keys()]) remove(id);
+    },
+  };
+}
+// Public room list from the game server (replaces the MQTT directory topic). Polls only while the menu is open.
+const DSDIR = { last: 0, busy: false };
+function dsDirPoll() {
+  if (!dsOn() || DSDIR.busy || document.hidden) return;
+  let inMenu = true; try { inMenu = state === 'title' || state === 'results'; } catch (e) { return; }
+  const now = Date.now(); if (!inMenu || now - DSDIR.last < 6000) return;
+  DSDIR.last = now; DSDIR.busy = true;
+  fetch(dsUrls()[0].replace(/^ws/, 'http') + '/rooms', { cache: 'no-store' }).then((r) => r.json()).then((list) => {
+    if (!Array.isArray(list)) return; const t = Date.now();
+    for (const r of list.slice(0, 50)) {
+      const code = cleanCode(r && r.code); if (!isPub(code) || !LEVELS[r.lv]) continue;
+      PUB.rooms.set(code, { code, lv: r.lv, n: clamp(Math.round(+r.n || 1), 1, PUB_MAX + 5), t });
+    }
+    for (const [k, r] of PUB.rooms) if (r.t < t && !(NET.code === k)) PUB.rooms.delete(k);   // gone from the server
+    renderPub();
+  }).catch(() => {}).finally(() => { DSDIR.busy = false; });
+}
+setTimeout(function dsDirLoop() { try { dsDirPoll(); } catch (e) {} setTimeout(dsDirLoop, 1500); }, 1500);
+
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
   '#3b5bdb', '#2f9bd6', '#5fd3c6', '#2f7a5a', '#5d7a3e', '#a7c957', '#e9d758', '#c8a27a', '#8a5a3c', '#5b3a2e'];
@@ -12159,13 +12275,13 @@ function cleanCode(v){ return String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'
 function inviteLink(code){ return location.origin+location.pathname+'#'+code; }
 function joinRoom(code){
   code=cleanCode(code); if(code.length<3){ NET.status='Room codes are 3 to 6 letters or numbers.'; renderNetList(); return; }
-  if(typeof mqtt!=='object'&&typeof mqtt!=='function'){ NET.status='Could not load the multiplayer library. Check your connection and reload.'; renderNetList(); return; }
+  if(!dsOn()&&typeof mqtt!=='object'&&typeof mqtt!=='function'){ NET.status='Could not load the multiplayer library. Check your connection and reload.'; renderNetList(); return; }
   if(kickedFrom(code)){ NET.status='You were removed from room '+code+'. Try another room.'; renderNetList(); return; }
   if(NET.room){ NET.room.leave(); for(const k of [...NET.peers.keys()]) dropRemote(k); }
   NET.code=code; NET.jt=Date.now(); $('mpCode').value=code; $('mpCopy').hidden=false;
   clearTimeout(NET.dropT); NET.dropT=setTimeout(()=>{ if(NET.code!==code || !isPub(code)) return; if(state==='title'||state==='results'){ closeSheet(); startRun(); } },1300);
   try{ history.replaceState(null,'','#'+code); }catch(e){}
-  const room=peerRoom(code); NET.room=room;
+  const room=dsOn()?dsRoom(code):peerRoom(code); NET.room=room;
   room.onChat(m=>addChat(m));
   $('lobbyChat').hidden=false; $('gameChat').hidden=false; $('chatBtn').hidden=false;
   addChat({sys:true,text:'You joined room '+code+'.'}); window.__vhnet=()=>NET.room&&NET.room.info&&NET.room.info();
@@ -12203,13 +12319,13 @@ function startDirectory(){
     const c=mqtt.connect(url,{clientId:id+i,keepalive:30,reconnectPeriod:4000,connectTimeout:8000,clean:true});
     c.on('connect',()=>{ c.subscribe('offpiste/v1/dir/+',{qos:0}); c.subscribe('offpiste/v1/admin',{qos:0}); if(LB.day!=null) c.subscribe(lbTopic(LB.day)+'+',{qos:0}); lbFlush(); }); c.on('error',()=>{});
     c.on('message',(topic,buf)=>{ if(topic==='offpiste/v1/admin'){ onAdminMsg(buf); return; } if(topic.startsWith('offpiste/v1/lb/')){ lbOnMsg(topic,buf); return; } if(!buf||buf.length>400) return; let d; try{ d=JSON.parse(new TextDecoder().decode(buf)); }catch(e){ return; }
-      const code=cleanCode(topic.split('/').pop()); if(!isPub(code)||!d||!LEVELS[d.lv]) return;
+      const code=cleanCode(topic.split('/').pop()); if(dsOn()||!isPub(code)||!d||!LEVELS[d.lv]) return;
       const n=clamp(Math.round(+d.n||1),1,PUB_MAX+5), ex=PUB.rooms.get(code), now=Date.now();
       // several riders in one room all announce it: keep the biggest count heard recently
       PUB.rooms.set(code,{code,lv:d.lv,n:ex&&now-ex.t<6000?Math.max(ex.n,n):n,t:now}); renderPub(); });
     return c; });
   setInterval(()=>{ const now=Date.now(); for(const [k,r] of PUB.rooms) if(now-r.t>12000) PUB.rooms.delete(k);
-    if(NET.room && isPub(NET.code)){ const msg=JSON.stringify({lv:LEVEL,n:NET.peers.size+1});
+    if(NET.room && isPub(NET.code) && !NET.room.ds){ const msg=JSON.stringify({lv:LEVEL,n:NET.peers.size+1});
       for(const c of PUB.clients) if(c.connected) c.publish('offpiste/v1/dir/'+NET.code,msg,{qos:0}); }
     renderPub(); },4000);
 }
