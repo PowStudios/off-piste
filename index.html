@@ -3631,12 +3631,12 @@ function updateCamera(dt,now){
     const kx=Math.exp(-CAM.kxS*dt), ky=Math.exp(-CAM.kyS*dt); ex*=kx; ez*=kx; ey*=ky;
     if(P.air) ey=Math.min(ey,0.8); const m=Math.hypot(ex,ey,ez); if(m>CAM.lagCap){ const f=CAM.lagCap/m; ex*=f; ey*=f; ez*=f; } camFocus.set(P.x+ex,fy+ey,P.z+ez); }
   // pitch is measured from the slope, not the horizon: on a steep pitch the camera rides up with the hill behind you
-  const hx=Math.sin(CAM.yaw), hz=Math.cos(CAM.yaw), g0=physH(P.x,P.z), up=((physH(P.x+hx*3,P.z+hz*3)+physH(P.x+hx*6,P.z+hz*6))*0.5-g0)/4.5;
+  const hx=Math.sin(CAM.yaw), hz=Math.cos(CAM.yaw), cH=window.__oldPillowCam?physH:camH, cB=cH, g0=cH(P.x,P.z), up=((cH(P.x+hx*3,P.z+hz*3)+cH(P.x+hx*6,P.z+hz*6))*0.5-g0)/4.5;
   camSlope+=(Math.max(-0.08,Math.atan(up))-camSlope)*Math.min(1,2.2*dt);
   const pe=clamp(Math.max(CAM.pitch-camLow+camSlope*(LEVEL==='everest'?0.6:LEVEL==='steep'?0.32:0.75), window.__oldSteepCam?-9:camSlope+0.22-camLow),-0.4,1.45), cp=Math.cos(pe), ox=hx*cp, oy=Math.sin(pe), oz=hz*cp;
   // pull in if the slope or a ramp is between the camera and the rider, so it never looks through the snow
   // (found exactly, then eased: pull in fast, ease back out slowly, so it doesn't step or flicker on steep faces)
-  let dT=CAM.dist; const blk=t=>{ const x=camFocus.x+ox*t, y=camFocus.y+oy*t, z=camFocus.z+oz*t; return y<physH(x,z)+0.12; };
+  let dT=CAM.dist; const blk=t=>{ const x=camFocus.x+ox*t, y=camFocus.y+oy*t, z=camFocus.z+oz*t; return y<cH(x,z)+0.12; };
   for(let k=1;k<=10;k++){ const t=k/10*CAM.dist; if(blk(t)){ let a=(k-1)/10*CAM.dist, b=t; for(let i=0;i<5;i++){ const m=(a+b)/2; if(blk(m)) b=m; else a=m; } dT=Math.max(0.8,a); break; } }
   if(!isFinite(camOcc) || camOcc<=0) camOcc=dT;
   camOcc+=(dT-camOcc)*Math.min(1,(dT<camOcc?(camOcc-dT>0.8?9:3):1.3)*dt); let d=Math.min(CAM.dist,camOcc);
@@ -3657,7 +3657,7 @@ function updateCamera(dt,now){
       const lx=0.55, ly=0.42, ax=Math.abs(rp.x), ay=Math.abs(rp.y), f=rp.z>1?1:Math.max(ax>lx?(ax-lx)/ax:0, ay>ly?(ay-ly)/ay:0);
       if(f<=0) break; CAM.aim.lerp(tmpV.set(P.x,P.y+0.9,P.z),Math.min(1,f*1.15)); }
     camLook.copy(CAM.aim); }          // aim a little over the rider's head so you see down the hill
-  camera.lookAt(camLook); if(Math.abs(CAM.nx||0)>0.001) camera.rotateZ(-(CAM.nx||0)*0.035);
+  camera.lookAt(camLook); if(Math.abs(CAM.nx||0)>0.001) camera.rotateZ(-(CAM.nx||0)*0.035); if(!window.__oldPillowCam){ const E=CAM.pE||(CAM.pE=new THREE.Euler()); E.setFromQuaternion(camera.quaternion,'YXZ'); if(CAM.pS==null || P.air || P.crash>0 || Math.abs(E.x-CAM.pS)>0.5) CAM.pS=E.x; else { CAM.pS+=(E.x-CAM.pS)*(1-Math.exp(-(window.__pDK||9)*dt)); E.x=CAM.pS; camera.quaternion.setFromEuler(E); } }
   if(shake>0){ const s=0; camera.position.x+=rand(-s,s); camera.position.y+=rand(-s,s); shake=Math.max(0,shake-dt*2.2); }
   { const kmh=Math.hypot(P.vx,P.vz)*3.6, sk=(state==='play' && !P.air && !reduceMotion) ? clamp((kmh-25)/90,0,1) : 0;
     if(false){ const a=0; camera.position.x+=(Math.sin(now*0.061)+Math.sin(now*0.137)*0.6)*a; camera.position.y+=(Math.sin(now*0.079)+Math.sin(now*0.163)*0.6)*a; } }
@@ -5748,7 +5748,7 @@ function avMates() {
   return o;
 }
 // ===== camera height ignores bumps: it follows a wide average of the ground under you, plus your height over it (eased) =====
-function camGy(dt) {
+function camH(x, z) { return baseH(x, z) + kickerH(x, z); } function camGy(dt) {
   const sp = Math.hypot(P.vx, P.vz), dx = sp > 1 ? P.vx / sp : 0, dz = sp > 1 ? P.vz / sp : -1; let g = 0, n = 0;
   for (let t = -3; t <= 3.001; t += 0.5) { const w = 1.15 - Math.abs(t) / 3; for (const sd of [-1, 1]) { g += w * groundH(P.x + dx * t - dz * sd, P.z + dz * t + dx * sd); n += w; } }
   // kickers: use the height under you (not samples past the lip, which step as they fall off it); in the air it fades out smoothly
