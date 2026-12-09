@@ -2147,7 +2147,7 @@ function genChunk(z0,z1){
     const R=wrand(3.5,6.5), p={type:'pillow',x,z,R,R2:R*R,H:wrand(0.8,1.9),key:Math.floor(z/16)};
     if(!buckets.has(p.key)) buckets.set(p.key,[]); buckets.get(p.key).push(p); objs.push(p);
   }
-  const nT = LEVEL==='everest' ? 0 : Math.round((LEVEL==='glades' ? 34 : LEVEL==='alpine' ? 24 : LEVEL==='basin' ? 50 : LEVEL==='creek' ? 30 : LEVEL==='spines' ? 6 : 26)*GENMOD.trees*0.6), open = LEVEL==='park' ? 60 : LEVEL==='mega' ? 27 : LEVEL==='alpine' ? 24 : LEVEL==='creek' ? 12 : LEVEL==='cattrack' ? 18 : LEVEL==='pipe' ? 19 : LEVEL==='back' ? 22 : 13, keep = LEVEL==='glades' ? 0.62 : 0.16;
+  const nT = LEVEL==='everest' ? 0 : Math.round((LEVEL==='glades' ? 34 : LEVEL==='alpine' ? 24 : LEVEL==='basin' ? 50 : LEVEL==='creek' ? 20 : LEVEL==='spines' ? 6 : 26)*GENMOD.trees*0.6), open = LEVEL==='park' ? 60 : LEVEL==='mega' ? 27 : LEVEL==='alpine' ? 24 : LEVEL==='creek' ? 12 : LEVEL==='cattrack' ? 18 : LEVEL==='pipe' ? 19 : LEVEL==='back' ? 22 : 13, keep = LEVEL==='glades' ? 0.62 : 0.16;
   for(let i=0;i<nT;i++){
     const z=wrand(z1,z0), dx=wrand(-58,58)*(LEVEL==='basin'?1.9:LEVEL==='alpine'?1.3:LEVEL==='back'?1.6:1);
     if(Math.abs(dx)<open && (LEVEL==='park'||LEVEL==='mega'||LEVEL==='pipe'||WR()>keep)) continue;
@@ -5584,7 +5584,7 @@ function lkColSkins(key, styleKey, slotName) {   // solid colours (free) + every
     pvApply: () => { LOOK = LOOK.slice(); LOOK[j] = c; if (styleKey) GEAR[styleKey] = 0; }, pick: () => { if (styleKey) GEAR[styleKey] = 0; fitSet(key, c); applyGear(); } });
   if (styleKey) STYLES.forEach((s, i) => { if (!i) return; out.push({ name: s.name, rar: s.shift ? 'legendary' : s.base ? 'epic' : 'rare', slot: slotName, d: s.d || (s.shift ? 'Colour shifting.' : 'Pattern.'), ok: gearOk(s), it: s, cost: s.cost,
     sel: () => (GEAR[styleKey] | 0) === i, art: (el) => { el.style.background = styleCss(s); if (s.shift) el.classList.add('shiftSw'); },
-    pvApply: () => { GEAR[styleKey] = i; }, pick: () => { GEAR[styleKey] = i; applyGear(); } }); });
+    pvApply: () => { GEAR[styleKey] = i; if (styleKey === 'style' && !s.set) GEAR.pstyle = i; }, pick: () => { GEAR[styleKey] = i; if (styleKey === 'style' && !s.set) GEAR.pstyle = i; applyGear(); } }); });   // Dec 9 (user): a coat pattern goes on the pants too
   return out;
 }
 function lkPlain(list, key, slotName, rarOf) {   // a list of named colours for one look part
@@ -10498,6 +10498,233 @@ function partyTry(raw) {
     netToast('No party with code ' + code);
   }, 8000);
 }
+
+// ===== Dec 9: rider levels. Every run gives XP (score, tricks, time riding, finishing). Level ups pay coins, and every
+// 5th level gives a free item from the shop ("Level road" in the Shop). Saved in op-daily-xp so it follows your account
+// (the accounts server already keeps every op-daily-* key).
+const LV = { key: 'op-daily-xp', max: 100, items: null };
+function lvXp() { let v = 0; try { v = parseInt(localStorage.getItem(LV.key) || '0', 10) || 0; } catch (e) {} return Math.max(0, v); }
+function lvNeed(L) { return 400 + 150 * (L - 1); }   // XP to go from level L to L+1
+function lvOf(xp) { let L = 1; while (L < LV.max && xp >= lvNeed(L)) { xp -= lvNeed(L); L++; } return { L, into: xp, need: lvNeed(L), frac: L >= LV.max ? 1 : xp / lvNeed(L) }; }
+function lvCoins(L) { return 100 + L * 20; }
+// level-road items: the shop's coin items (not sets, not outfits), cheapest first, one every 5 levels
+function lvItems() {
+  if (LV.items) return LV.items;
+  try { LV.items = shopAll().filter((it) => it.cost && !it.set && it.kind !== 'outfit' && !it.santa).sort((a, b) => a.cost - b.cost || (a.name < b.name ? -1 : 1)).slice(0, 20); } catch (e) { LV.items = []; }
+  return LV.items;
+}
+function lvItemAt(L) { return L % 5 === 0 ? lvItems()[L / 5 - 1] || null : null; }
+function lvGrant(L) {   // reward for reaching level L: coins, plus an item on every 5th level (coins instead if you own it)
+  let coins = lvCoins(L), item = lvItemAt(L);
+  if (item) { if (gearOk(item)) { coins += Math.round(item.cost * 0.5); item = null; } else { STORE.owned.add(item.kind + ':' + item.name); item._ok = true; } }
+  STORE.coins += coins; coinSave(); coinSync();
+  return { coins, item };
+}
+function lvRunXp(runMode) {
+  let x = Math.round(stats.score / 40) + (stats.count | 0) * 10 + Math.round(Math.min(elapsed, 600) * 2);
+  if (typeof FIN !== 'undefined' && FIN.done) x += 100;
+  if (runMode === 'daily') x += 50;
+  return Math.max(0, Math.min(x, 20000));
+}
+function lvChip() {   // small level badge + XP bar next to your coins in the lobby
+  const s = lvOf(lvXp());
+  document.querySelectorAll('.lbCoins').forEach((c) => {
+    let el = c.parentElement.querySelector('.lvChip');
+    if (!el) { el = document.createElement('div'); el.className = 'lvChip'; el.innerHTML = '<b></b><span><i></i></span>'; c.before(el); }
+    el.querySelector('b').textContent = 'LV ' + s.L; el.querySelector('i').style.width = (s.frac * 100).toFixed(1) + '%';
+    el.title = s.L >= LV.max ? 'Max level' : fmt(s.into) + ' / ' + fmt(s.need) + ' XP to level ' + (s.L + 1);
+  });
+}
+{ const st = document.createElement('style');
+  st.textContent = '.lvChip{display:flex;align-items:center;gap:7px;margin-right:8px;font:800 italic 15px "Barlow Condensed","Arial Narrow",sans-serif;color:#fff;letter-spacing:.04em}' +
+    '.lvChip b{background:#ffd21f;color:#0a0f26;padding:2px 7px;transform:skewX(-8deg)}.lvChip span{display:block;width:62px;height:6px;background:rgba(255,255,255,.18);overflow:hidden}' +
+    '.lvChip i{display:block;height:100%;width:0;background:#ffd21f;transition:width .6s ease}' +
+    '#lvBox{margin:12px 0 4px;text-align:left}#lvBox .lvTop{display:flex;justify-content:space-between;align-items:baseline;font:800 italic 17px "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.05em;text-transform:uppercase}' +
+    '#lvBox .lvTop em{font-style:normal;color:#ffd21f}#lvBox .lvBar{height:10px;background:rgba(255,255,255,.14);margin-top:5px;overflow:hidden}#lvBox .lvBar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd21f,#ffe98a)}' +
+    '#lvBox .lvUp{margin-top:8px;padding:8px 10px;background:#ffd21f;color:#0a0f26;font:800 italic 18px "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;letter-spacing:.04em;animation:lvUp .5s cubic-bezier(.2,1.5,.4,1)}' +
+    '@keyframes lvUp{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}';
+  document.head.appendChild(st); }
+function lvDing(n) { if (!AC) return; const t = AC.currentTime;
+  [523.25, 659.25, 783.99, 1046.5].slice(0, n || 4).forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t + i * 0.08); g.gain.linearRampToValueAtTime(0.09, t + i * 0.08 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.08 + 0.35);
+    o.connect(g); g.connect(master); o.start(t + i * 0.08); o.stop(t + i * 0.08 + 0.4); }); }
+// results screen: XP gained, bar fills from where you were, level-up banners with the rewards
+function lvResults(runMode) {
+  if (runMode === 'resort') return;
+  const gain = lvRunXp(runMode); if (!gain) return;
+  const x0 = lvXp(), x1 = x0 + gain, a = lvOf(x0), b = lvOf(x1);
+  try { localStorage.setItem(LV.key, String(x1)); } catch (e) {}
+  const ups = []; for (let L = a.L + 1; L <= b.L; L++) ups.push([L, lvGrant(L)]);
+  let box = document.getElementById('lvBox'); const card = document.querySelector('#results .card');
+  if (!box) { box = document.createElement('div'); box.id = 'lvBox'; const after = document.getElementById('coinGain'); (after || card.lastElementChild).before(box); }
+  box.innerHTML = '<div class="lvTop"><span>Level <b class="lvN"></b></span><em>+' + fmt(gain) + ' XP</em></div><div class="lvBar"><i></i></div>';
+  const n = box.querySelector('.lvN'), bar = box.querySelector('.lvBar i');
+  n.textContent = a.L; bar.style.transition = 'none'; bar.style.width = (a.frac * 100) + '%';
+  // fill to the end of each level in turn, then to where you ended up
+  const steps = []; for (const [L] of ups) steps.push([L - 1, 1], [L, 0]); steps.push([b.L, b.frac]);
+  let i = 0;
+  const next = () => { if (i >= steps.length || document.getElementById('lvBox') !== box) return; const [L, f] = steps[i++];
+    if (f === 0) { bar.style.transition = 'none'; bar.style.width = '0%'; n.textContent = L; const up = ups.find((u) => u[0] === L);
+      if (up) { const d = document.createElement('div'); d.className = 'lvUp'; d.textContent = 'Level up! ' + L + '  ·  +' + fmt(up[1].coins) + ' coins' + (up[1].item ? '  ·  ' + up[1].item.name + ' unlocked' : ''); box.appendChild(d); try { lvDing(4); } catch (e) {} }
+      requestAnimationFrame(() => requestAnimationFrame(next)); return; }
+    bar.style.transition = 'width .7s cubic-bezier(.3,.8,.3,1)'; bar.style.width = (f * 100) + '%'; setTimeout(next, 720); };
+  setTimeout(next, 350);
+  if (ups.length) { const cg = document.getElementById('coinGain'); if (cg) { cg.hidden = false; cg.textContent = cg.textContent.replace(/· [\d,]+ total/, '· ' + fmt(STORE.coins) + ' total'); } }
+  lvChip();
+}
+{ const _end = endRun;
+  endRun = function () { const rm = RUNMODE; _end.apply(this, arguments); if (state === 'results') { try { lvResults(rm); } catch (e) { console.warn('[levels]', e); } } }; }
+setTimeout(() => { try { lvChip(); } catch (e) {} }, 1500);
+setInterval(() => { try { if (state === 'title') lvChip(); } catch (e) {} }, 3000);
+
+// ===== Dec 9: game feel pass (user: "make the game more satisfying"; didn't like the old pop and landing sounds) =====
+
+// ---- sounds: all synthesised, short and soft ----
+// pop: skis leaving packed snow (a soft "fff") + a tiny wooden tick, no thud
+sfxPop = function (v) {
+  if (!AC) return; const t = AC.currentTime; v = clamp(v || 0, 0, 1);
+  const s = AC.createBufferSource(); s.buffer = noiseBuf; const b = AC.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = 0.8;
+  b.frequency.setValueAtTime(2400, t); b.frequency.exponentialRampToValueAtTime(1100, t + 0.12);
+  const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.1 + v * 0.1, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
+  s.connect(b); b.connect(g); g.connect(master); s.start(t, Math.random() * 1.5); s.stop(t + 0.16);
+  const o = AC.createOscillator(), og = AC.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(820 + v * 120, t); o.frequency.exponentialRampToValueAtTime(520, t + 0.03);
+  og.gain.setValueAtTime(0.0001, t); og.gain.linearRampToValueAtTime(0.045, t + 0.002); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+  o.connect(og); og.connect(master); o.start(t); o.stop(t + 0.05);
+};
+// landing: a muffled powder "pfft", a bit deeper on big landings; no crunchy grains, no thump.
+// Uses the AC/master globals so perf.js can pre-render it into buffers (SXB) like the old one.
+function landPfft(v) {
+  if (!AC) return false; const t = AC.currentTime; v = clamp(v || 0, 0, 1);
+  const layer = (type, f0, f1, q, a, d, vol) => { const s = AC.createBufferSource(); s.buffer = noiseBuf; const b = AC.createBiquadFilter(); b.type = type; b.Q.value = q;
+    b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(f1, t + a + d);
+    const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+    s.connect(b); b.connect(g); g.connect(master); s.start(t, Math.random() * 1.5); s.stop(t + a + d + 0.05); };
+  layer('lowpass', 1100 - v * 350, 260, 0.7, 0.005, 0.14 + v * 0.2, 0.32 + v * 0.38);   // body of the puff
+  layer('bandpass', 3200, 1600, 0.6, 0.004, 0.06 + v * 0.05, 0.05 + v * 0.05);          // a little air on top
+  return true;
+}
+if (typeof SXB !== 'undefined') { SXB.orig = landPfft; SXB.bufs.length = 0; SXB.want.length = 0; SXB.started = false; } else sxLand = landPfft;
+
+const JC = { hs: 0, low: () => typeof GFX !== 'undefined' && GFX.level === 'low' };
+const jcTone = (f, at, dur, vol, type) => { const t = AC.currentTime + (at || 0), o = AC.createOscillator(), g = AC.createGain(); o.type = type || 'sine'; o.frequency.value = f;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02); };
+
+// ---- clean landings hit: a tiny freeze (hit-stop) + a ring of powder bursting out round your skis ----
+{ const _step = step; step = function (dt) { if (JC.hs > 0 && state === 'play') { JC.hs -= dt; return; } return _step(dt); }; }
+function jcRing(big) {
+  const n = JC.low() ? 12 : 26, r0 = big ? 4.2 : 3;
+  for (let i = 0; i < n; i++) { const a = (i / n) * TAU + Math.random() * 0.2, r = r0 * (0.8 + Math.random() * 0.4);
+    emit(P.x + Math.cos(a) * 0.4, P.y + 0.08, P.z + Math.sin(a) * 0.4, Math.cos(a) * r + P.vx * 0.3, 0.6 + Math.random() * 0.9, Math.sin(a) * r + P.vz * 0.3, big ? 1.1 : 0.8, 0.55 + Math.random() * 0.3); }
+}
+{ const _land = pxLand;
+  pxLand = function (tr, airT, sketchy) { const r = _land.apply(this, arguments);
+    try { if (tr && !sketchy && airT > 0.45 && P.crash <= 0) { JC.hs = tr.perfect ? 0.075 : 0.035; jcRing(!!tr.perfect); } } catch (e) {}
+    return r; }; }
+
+// ---- combo builds: each trick in a combo rings a note a step higher; the multiplier heats up white > yellow > orange > red ----
+const JC_SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+{ const _add = addTrick;
+  addTrick = function (tr) { const r = _add.apply(this, arguments);
+    try { if (AC && state === 'play') { const k = Math.min(JC_SCALE.length - 1, Math.max(0, combo.mult - 1)), f = 587.33 * Math.pow(2, JC_SCALE[k] / 12);
+      jcTone(f, 0.02, 0.22, 0.05, 'triangle'); jcTone(f * 2, 0.02, 0.12, 0.018); } } catch (e) {}
+    return r; }; }
+{ const _hud = updateHud;
+  updateHud = function () { const r = _hud.apply(this, arguments);
+    const m = combo.mult, h = m >= 8 ? '4' : m >= 5 ? '3' : m >= 3 ? '2' : '1'; const el = hudEls.comboBox; if (el && el.dataset.heat !== h) el.dataset.heat = h;
+    return r; }; }
+
+// ---- banking a combo: the points count up with ticks and finish on a chime; losing one drains with a sad womp ----
+{ const _bank = bankCombo;
+  bankCombo = function () { const mult = combo.mult, total = mult > 0 ? combo.pts * mult : 0; const r = _bank.apply(this, arguments);
+    if (total > 0 && mult >= 2 && state === 'play') { const el = hudEls.bank, t0 = performance.now(), dur = Math.min(900, 350 + mult * 70); let lastTick = 0;
+      clearInterval(JC.bankT); JC.bankT = setInterval(() => { const u = Math.min(1, (performance.now() - t0) / dur), e = 1 - Math.pow(1 - u, 3);
+        el.textContent = '+' + fmt(Math.round(total * e)); if (AC && u - lastTick > 0.12 && u < 1) { lastTick = u; jcTone(1400 + u * 600, 0, 0.03, 0.025, 'square'); }
+        if (u >= 1) { clearInterval(JC.bankT); if (AC) { jcTone(1318.5, 0, 0.3, 0.06); jcTone(1760, 0.07, 0.4, 0.06); } } }, 30); }
+    return r; }; }
+{ const _crash = crash;
+  crash = function (msg) { const lost = combo.mult > 0 ? combo.pts * combo.mult : 0; const r = _crash.apply(this, arguments);
+    try { if (AC && lost >= 300) { const t = AC.currentTime, o = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(); o.type = 'sawtooth';
+      o.frequency.setValueAtTime(240, t + 0.15); o.frequency.exponentialRampToValueAtTime(95, t + 0.7); f.type = 'lowpass'; f.frequency.value = 520;
+      g.gain.setValueAtTime(0.0001, t + 0.15); g.gain.linearRampToValueAtTime(0.06, t + 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.75);
+      o.connect(f); f.connect(g); g.connect(master); o.start(t + 0.15); o.stop(t + 0.8); } } catch (e) {}
+    return r; }; }
+
+// ---- new personal best: confetti + a little fanfare on the results screen ----
+function jcConfetti() {
+  const host = document.getElementById('results'); if (!host) return;
+  const box = document.createElement('div'); box.className = 'jcConf'; const cols = ['#ffd21f', '#ff2e63', '#35f0ff', '#ffffff', '#7a3cff', '#5fd3c6'];
+  for (let i = 0; i < (JC.low() ? 40 : 80); i++) { const p = document.createElement('i'); p.style.left = (Math.random() * 100) + '%'; p.style.background = cols[i % cols.length];
+    p.style.animationDelay = (Math.random() * 0.5) + 's'; p.style.animationDuration = (1.6 + Math.random() * 1.4) + 's'; p.style.setProperty('--dx', ((Math.random() - 0.5) * 220) + 'px'); p.style.setProperty('--r', (Math.random() * 900 - 450) + 'deg'); box.appendChild(p); }
+  host.appendChild(box); setTimeout(() => box.remove(), 3500);
+  if (AC) [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => jcTone(f, i * 0.09, 0.4, 0.06, 'triangle'));
+}
+{ const _end = endRun;
+  endRun = function () { const r = _end.apply(this, arguments);
+    try { const nb = document.getElementById('newBest'); if (state === 'results' && nb && !nb.hidden && stats.score > 0) { nb.classList.remove('jcPop'); void 0; requestAnimationFrame(() => nb.classList.add('jcPop')); jcConfetti(); } } catch (e) {}
+    return r; }; }
+
+{ const st = document.createElement('style');
+  st.textContent =
+    // the PERFECT / tag stamps in on clean landings
+    '#trick.show .tag{display:inline-block;animation:jcTag .45s cubic-bezier(.2,1.6,.4,1) backwards .12s}@keyframes jcTag{0%{transform:scale(2.3) rotate(-6deg);opacity:0}100%{transform:none;opacity:1}}' +
+    // combo heat
+    '#comboBox[data-heat="2"] #comboTxt{color:#ffe36b}#comboBox[data-heat="3"] #comboTxt{color:#ffad3b;text-shadow:0 0 10px rgba(255,150,40,.55)}' +
+    '#comboBox[data-heat="4"] #comboTxt{color:#ff5a3c;text-shadow:0 0 14px rgba(255,70,40,.75);animation:jcHot .5s ease-in-out infinite alternate}@keyframes jcHot{to{transform:scale(1.06)}}' +
+    '#comboBox[data-heat="2"] #comboBar{background:#ffe36b}#comboBox[data-heat="3"] #comboBar{background:#ffad3b}#comboBox[data-heat="4"] #comboBar{background:#ff5a3c}' +
+    'html.gfx-low #comboBox #comboTxt{text-shadow:none!important;animation:none!important}' +
+    // new best
+    '.newbest.jcPop{animation:jcBest .6s cubic-bezier(.2,1.6,.4,1)}@keyframes jcBest{0%{transform:scale(.4);opacity:0}100%{transform:none;opacity:1}}' +
+    '.jcConf{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:5}.jcConf i{position:absolute;top:-12px;width:9px;height:14px;animation:jcFall linear forwards}' +
+    '@keyframes jcFall{to{transform:translate(var(--dx),105vh) rotate(var(--r))}}';
+  document.head.appendChild(st); }
+
+// ===== Dec 9: shop pass (user: "make the shop better") =====
+// - Daily shop first (it's the exciting part), then Sets, then the Level road, then coin packs as a compact strip
+// - Level road: the next free items you get from levelling up, with how far off each one is
+// - fits narrow screens: nothing spills off the side any more
+function shopLevelRoad(box) {
+  if (typeof lvOf !== 'function') return null;
+  const s = lvOf(lvXp()), sec = document.createElement('section'); sec.className = 'shopSec lvRoad';
+  const h = document.createElement('h2'); h.textContent = 'Level road'; const sm = document.createElement('small');
+  sm.textContent = 'You\'re level ' + s.L + '. Free items every 5 levels, coins every level'; h.appendChild(sm);
+  const g = document.createElement('div'); g.className = 'shopGrid lvGrid';
+  const first = Math.max(5, Math.ceil((s.L + 1) / 5) * 5);
+  for (let L = first; L < first + 20 && g.children.length < 4; L += 5) {
+    const it = lvItemAt(L); if (!it) continue;
+    const t = shopTile(it, false); t.classList.add('lvTile');
+    const tag = document.createElement('span'); tag.className = 'lvTag'; tag.textContent = gearOk(it) ? 'Owned' : 'Level ' + L; t.appendChild(tag);
+    const pr = t.querySelector('.sPrice'); if (pr && !gearOk(it)) { pr.textContent = 'Free at level ' + L; }
+    g.appendChild(t);
+  }
+  if (!g.children.length) return null;
+  const bar = document.createElement('div'); bar.className = 'lvRoadBar'; bar.innerHTML = '<span>LV ' + s.L + '</span><i><b style="width:' + (s.frac * 100).toFixed(1) + '%"></b></i><span>' + (s.L >= LV.max ? 'MAX' : fmt(s.need - s.into) + ' XP to ' + (s.L + 1)) + '</span>';
+  sec.append(h, bar, g); return sec;
+}
+{ const _render = renderShop;
+  renderShop = function () { const r = _render.apply(this, arguments);
+    try { const box = $('shopBody'); if (!box) return r;
+      const secs = [...box.querySelectorAll(':scope > .shopSec')], find = (cls, txt) => secs.find((s) => (cls && s.querySelector('.' + cls)) || (txt && (s.querySelector('h2') || {}).firstChild && s.querySelector('h2').firstChild.textContent === txt));
+      const daily = find('feat'), sets = find('sets'), coins = find('payGrid');
+      const road = shopLevelRoad(box);
+      for (const s of [daily, sets, road, coins]) if (s) box.appendChild(s);   // re-append in this order
+      if (coins) coins.classList.add('coinStrip');
+    } catch (e) { console.warn('[shop2]', e); }
+    return r; }; }
+{ const st = document.createElement('style');
+  st.textContent =
+    '#shopBody{overflow-x:hidden}#shop .shopSec{min-width:0}#shop .shopGrid{min-width:0}#shop .stile{min-width:0}' +
+    '@media (max-width:560px){#shop .shopGrid.sets{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}#shop .shopGrid.feat{grid-template-columns:repeat(2,minmax(0,1fr))!important}' +
+    '#shop .shopGrid.feat .stile.big{grid-column:1/-1}}' +
+    // compact coin strip
+    '#shop .coinStrip .payGrid{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))!important;gap:8px!important}' +
+    '#shop .coinStrip .payTile{min-height:0!important;padding:10px 12px!important}' +
+    // level road
+    '#shop .lvGrid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))!important;gap:10px}' +
+    '#shop .lvTile{position:relative}#shop .lvTile .lvTag{position:absolute;top:8px;left:8px;background:#ffd21f;color:#0a0f26;font:800 italic 13px "Barlow Condensed","Arial Narrow",sans-serif;padding:2px 7px;text-transform:uppercase;letter-spacing:.05em;z-index:2}' +
+    '#shop .lvTile .sNew{display:none}' +
+    '#shop .lvRoadBar{display:flex;align-items:center;gap:10px;margin:4px 0 12px;font:800 italic 15px "Barlow Condensed","Arial Narrow",sans-serif;color:#fff;letter-spacing:.04em}' +
+    '#shop .lvRoadBar i{flex:1;height:8px;background:rgba(255,255,255,.18);overflow:hidden}#shop .lvRoadBar b{display:block;height:100%;background:#ffd21f}';
+  document.head.appendChild(st); }
 
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
