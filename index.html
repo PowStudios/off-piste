@@ -10730,7 +10730,7 @@ function shopLevelRoad(box) {
 // ---- 1. the colour-cycling coats become proper designs. Same slots (saved picks stay), no hue spinning.
 // Renamed ones keep ownership: anyone who bought the old one owns the new one.
 const CS_REDO = {
-  'Chroma':        { name: 'Glacier', p: 26, base: '#123a66', c2: '#8fd3ff', d: 'Cracked glacier ice: faceted crystal with light sliding up through it.' },
+  'Chroma':        { name: 'Crystal', p: 26, base: '#123a66', c2: '#8fd3ff', d: 'Cracked glacier ice: faceted crystal with light sliding up through it.' },
   'Prism Stripes': { name: 'Carbon', p: 27, base: '#2b2e35', c2: '#ff3b3b', pants: 1, d: 'Woven carbon fibre that catches the light, with red race stripes. Jacket and pants.' },
   'Aurora':        { name: 'Aurora', p: 28, base: '#07122a', c2: '#2bff9a', d: 'Green northern lights rippling across a night sky, stars and all.' },
   'Holo Camo':     { name: 'Stealth Camo', p: 29, base: '#24272c', c2: '#9fb4c8', d: 'Tonal swirl camo whose edges flash as light rolls over it.' },
@@ -10752,6 +10752,8 @@ for (const s of STYLES) { const r = CS_REDO[s.name]; if (!r || s._redo) continue
 function csMigrate() { let ch = 0;
   for (const [a, b] of CS_RENAMED) if (STORE.owned.has('style:' + a) && !STORE.owned.has('style:' + b)) { STORE.owned.add('style:' + b); ch = 1; }
   if (ch) { coinSave(); try { applyGear(); } catch (e) {} } }
+// Dec 9b: the Chroma redo was briefly called 'Glacier' (now a season pass jacket): move that ownership over to Crystal, once
+try { if (!localStorage.getItem('op-s1-fix') && STORE.owned.has('style:Glacier')) { STORE.owned.delete('style:Glacier'); STORE.owned.add('style:Crystal'); coinSave(); } localStorage.setItem('op-s1-fix', '1'); } catch (e) {}
 csMigrate(); setTimeout(csMigrate, 4000); setTimeout(csMigrate, 15000);
 
 // ---- 2. new coat styles (added at the end so saved numbers never shift). Free ones go straight in the Locker.
@@ -11038,6 +11040,534 @@ function volRows() {
 setTimeout(volRows, 0); setTimeout(volRows, 2600);
 setInterval(() => { try { if (AC && !VOL.g) volHook(); } catch (e) {} }, 1000);
 
+// ===== Dec 9: Season 1 "Frostline" cosmetics (user: season pass like Fortnite's, 50 cosmetics, steezy/baggy/clean, from their inspo board).
+// Matching jacket + trousers unlock together as one reward (user's rule) but equip on their own. All of them come from the pass only.
+const SEASON = { id: 's1', name: 'Frostline', end: new Date('2027-02-28T23:59:59Z') };
+
+// ---------- jackets + trousers (coat styles). only: which locker list they show in. mate: the matching other half ----------
+const PS = (name, p, base, c2, o) => Object.assign({ name, p, base, c2, pass: 1, kind: 'style' }, o || {});
+const SEASON_TOPS = [
+  PS('Blackout', 43, '#141518', '#d9d9d9', { only: 'top', mate: 'Midnight', rar: 'rare', d: 'Matte black oversized hoodie, tonal mountain logo. Goes with Midnight cargos.' }),
+  PS('Bone', 43, '#e7e1d3', '#2b2b2b', { only: 'top', mate: 'Cream Puff', rar: 'rare', d: 'Cream heavyweight hoodie, black logo. Goes with Cream Puff cargos.' }),
+  PS('Arctic Split', 44, '#17264d', '#f1f1ee', { only: 'top', mate: 'Blue Hour', rar: 'rare', d: 'Navy shell with a white chest band and arm bands. Goes with Blue Hour cargos.' }),
+  PS('Evergreen', 45, '#2f4a36', '#161a18', { only: 'top', mate: 'Forest', rar: 'rare', d: 'Forest green body, black sleeves and yoke. Goes with Forest cargos.' }),
+  PS('Static', 46, '#121314', '#f2f2f2', { only: 'top', rar: 'epic', d: 'Black hoodie with a snowy mountain range rising up the hem and cuffs.' }),
+  PS('Glacier', 47, '#9fcbe6', '#f3f7fa', { only: 'top', mate: 'Polar', rar: 'epic', d: 'Ice blue and white diagonal split. Goes with Polar cargos.' }),
+  PS('Purple Haze', 48, '#5a2bbf', '#ffffff', { only: 'top', mate: 'Violet', rar: 'legendary', d: 'Loud purple with a big white star front and back. Goes with Violet cargos.' }),
+  PS('Concrete', 45, '#5d6066', '#1b1c1f', { only: 'top', mate: 'Ash', rar: 'rare', d: 'Grey body, black sleeves. Goes with Ash cargos.' }),
+  PS('Snow Camo', 49, '#dce7f0', '#93b4d0', { only: 'top', mate: 'Frost Camo', rar: 'epic', d: 'Angular snow camo in ice blue and white. Goes with Frost Camo cargos.' }),
+  PS('Ridgeline', 50, '#131416', '#f0f0f0', { only: 'top', rar: 'epic', d: 'Black with one rough white slash across the chest, like a ridge in the clouds.' }),
+  PS('Redline', 51, '#a3172a', '#121316', { only: 'top', rar: 'epic', d: 'Race red body, black yoke and side panels, white piping.' }),
+  PS('Night Aurora', 52, '#0f1015', '#7a4dff', { only: 'top', rar: 'legendary', d: 'Black with liquid purple and blue light swirling up from the hem.' }),
+  PS('Zenith', 7, '#eeeeec', '#1a1a1a', { only: 'top', rar: 'epic', d: 'Off-white with thin black topo lines all over.' }),
+  PS('Tundra', 44, '#2d5135', '#efeee6', { only: 'top', mate: 'Army Surplus', rar: 'rare', d: 'Green with a cream chest band. Goes with Army Surplus cargos.' }),
+  PS('Frost', 46, '#3c6fa6', '#f4f8fb', { only: 'top', mate: 'Snowbound', rar: 'epic', d: 'Mid blue with white peaks round the hem. Goes with Snowbound pants.' }),
+  PS('Summit', 44, '#e8e2d2', '#1f4639', { only: 'top', rar: 'epic', d: 'Cream with a deep green chest band.' }),
+];
+const SEASON_BOTTOMS = [
+  PS('Midnight', 53, '#16171b', '#33363d', { only: 'bottom', mate: 'Blackout', rar: 'rare', d: 'Black baggy cargos, side pockets, tonal stitching.' }),
+  PS('Cream Puff', 53, '#e4dac4', '#b5a88c', { only: 'bottom', mate: 'Bone', rar: 'rare', d: 'Cream baggy cargos.' }),
+  PS('Blue Hour', 53, '#2e5c8e', '#1b3a5b', { only: 'bottom', mate: 'Arctic Split', rar: 'rare', d: 'Washed blue baggy cargos.' }),
+  PS('Forest', 53, '#3e4a2e', '#262e1c', { only: 'bottom', mate: 'Evergreen', rar: 'rare', d: 'Olive baggy cargos.' }),
+  PS('Polar', 53, '#eef1f4', '#b9c3cf', { only: 'bottom', mate: 'Glacier', rar: 'epic', d: 'Clean white baggy cargos.' }),
+  PS('Violet', 54, '#5a2bbf', '#ffffff', { only: 'bottom', mate: 'Purple Haze', rar: 'legendary', d: 'Purple pants with a white star on the thigh.' }),
+  PS('Ash', 53, '#3b3e43', '#222428', { only: 'bottom', mate: 'Concrete', rar: 'rare', d: 'Charcoal baggy cargos.' }),
+  PS('Frost Camo', 49, '#dce7f0', '#93b4d0', { only: 'bottom', mate: 'Snow Camo', rar: 'epic', d: 'Angular snow camo pants.' }),
+  PS('Army Surplus', 53, '#5b6440', '#3b422c', { only: 'bottom', mate: 'Tundra', rar: 'rare', d: 'Army green baggy cargos.' }),
+  PS('Snowbound', 55, '#f1f3f6', '#3d6ea8', { only: 'bottom', mate: 'Frost', rar: 'epic', d: 'White pants with blue diamond knee panels.' }),
+];
+for (const s of SEASON_TOPS.concat(SEASON_BOTTOMS)) if (!STYLES.some((x) => x.name === s.name)) STYLES.push(s);
+const styleIdx = (n) => STYLES.findIndex((s) => s.name === n);
+// which pants a coat style puts on: its mate, itself (normal patterns), or nothing (jacket-only pieces leave your pants alone)
+function stylePantsFor(s) { if (!s || s.set) return null; if (s.mate) { const j = styleIdx(s.mate); return j > 0 && gearOk(STYLES[j]) ? j : null; } if (s.only) return null; return STYLES.indexOf(s); }
+
+// ---------- headwear (Hat slot). Knits restyle the rider's own beanie; the trapper is a modelled hat ----------
+const knit = (col, pat, c2) => (fit) => { fit.head = 'beanie'; fit.col.Beanie = col; fit.pat.Beanie = [pat, c2]; };
+const SEASON_HATS = [
+  { name: 'Beanie Black', pass: 1, rar: 'rare', fitOv: knit('#151619', 59, '#e8e8e8'), d: 'Black rib beanie with a tiny mountain patch.' },
+  { name: 'Beanie Stripe', pass: 1, rar: 'rare', fitOv: knit('#a3a8ae', 58, '#f4f4f2'), d: 'Grey knit with white cuff stripes.' },
+  { name: 'Beanie Ride', pass: 1, rar: 'rare', fitOv: knit('#28463a', 59, '#e9e4d6'), d: 'Forest green rib beanie, cream logo.' },
+  { name: 'Balaclava', pass: 1, rar: 'epic', fitOv: (fit) => { knit('#111214', 59, '#111214')(fit); fit.col.Gaiter = '#111214'; fit.pat.Gaiter = [0, '#111214']; }, d: 'All black knit, head to chin. Goggles on top.' },
+  { name: 'Trapper Hat', pass: 1, rar: 'legendary', fitOv: (fit) => { fit.head = 'beanie'; }, d: 'Black quilted trapper with cream fur flaps. Backcountry royalty.' },
+];
+SEASON_HATS.forEach((h) => { h.kind = 'hat'; if (!HATS.some((x) => x.name === h.name)) HATS.push(h); });
+
+// ---------- new slots: goggle skins, face, gear, emotes ----------
+const GOGS = [{ name: 'Default' },
+  { name: 'Cobalt', pass: 1, rar: 'rare', col: { Lens: '#2448ff', Frame: '#121316', Strap: '#121316' }, d: 'Blue mirror lens, black frame.' },
+  { name: 'Ember', pass: 1, rar: 'epic', col: { Lens: '#ff5a1f', Frame: '#f2f2f2', Strap: '#f2f2f2' }, d: 'Fire orange lens, white frame and strap.' },
+  { name: 'Onyx', pass: 1, rar: 'rare', col: { Lens: '#17181c', Frame: '#e6e6e6', Strap: '#2a2b2f' }, d: 'Dark smoke lens, silver frame.' },
+  { name: 'Violet Mirror', pass: 1, rar: 'epic', col: { Lens: '#7a3cff', Frame: '#121316', Strap: '#5a2bbf' }, d: 'Purple mirror lens, black frame, purple strap.' }];
+const FACES = [{ name: 'Default' },
+  { name: 'Neck Gaiter', pass: 1, rar: 'rare', gaiter: ['#151619', 60, '#e8e8e8'], d: 'Black gaiter pulled up, white mountain logo.' },
+  { name: 'Star Mask', pass: 1, rar: 'epic', gaiter: ['#f1f1ef', 61, '#121316'], d: 'White face mask with a black star.' },
+  { name: 'Checker Scarf', pass: 1, rar: 'epic', mesh: 1, d: 'Chunky black and white checker scarf, tails flying.' }];
+const GEARS = [{ name: 'None' },
+  { name: 'Backpack', pass: 1, rar: 'epic', d: 'Matte black 20 L pack with straps that actually go over your shoulders.' },
+  { name: 'Crossbody Bag', pass: 1, rar: 'rare', d: 'Light grey sling bag across your chest.' },
+  { name: 'Chest Rig', pass: 1, rar: 'legendary', d: 'Olive chest rig with three pouches and an X harness on the back.' }];
+const EMOTES = [{ name: 'None' },
+  { name: 'Victory', pass: 1, rar: 'rare', dur: 3.2, d: 'Both poles up. You won the day.' },
+  { name: 'Flair', pass: 1, rar: 'epic', dur: 4.2, d: 'Helicopter pole twirl with a hip sway.' },
+  { name: 'Sit', pass: 1, rar: 'epic', dur: 0, d: 'Sit down in the snow and chill. Ride off to stand up.' }];
+GOGS.forEach((x) => { x.kind = 'gog'; }); FACES.forEach((x) => { x.kind = 'face'; }); GEARS.forEach((x) => { x.kind = 'gear'; }); EMOTES.forEach((x) => { x.kind = 'emote'; });
+ACC_KINDS.gog = GOGS; ACC_KINDS.face = FACES; ACC_KINDS.gear = GEARS; ACC_KINDS.emote = EMOTES;
+Object.assign(KIND_LABEL, { gog: 'Goggles', face: 'Face', gear: 'Gear', emote: 'Emote', style: 'Coat style' });
+
+// ---------- skis + boards ----------
+const SEASON_SKIS = [
+  { name: 'Ridge Skis', c: 0x141518, skin: 'ridge', c2: '#f2f2f2', pass: 1, rar: 'epic', d: 'Black skis with a white mountain range running down them.' },
+  { name: 'Glacier Skis', c: 0x3a7bd5, skin: 'glacier', c2: '#f4f8fb', pass: 1, rar: 'epic', d: 'Blue and white split, thin black line.' },
+  { name: 'Camo Skis', c: 0x3e4a2e, skin: 'camo', c2: '#6b7550', pass: 1, rar: 'rare', d: 'Angular olive camo topsheets.' },
+  { name: 'Peak Board', c: 0x141518, board: 'peak', c2: '#f2f2f2', pass: 1, rar: 'epic', d: 'Snowboard: black with one huge white peak. (Shows on skis as plain black.)' },
+  { name: 'Star Board', c: 0x5a2bbf, board: 'star', c2: '#ffffff', pass: 1, rar: 'legendary', d: 'Snowboard: purple with a big white star. (Shows on skis as plain purple.)' },
+];
+SEASON_SKIS.forEach((s) => { s.kind = 'skis'; if (!SKI_COLS.some((x) => x.name === s.name)) SKI_COLS.push(s); });
+const SEASON_TRAIL = { name: 'Powder Spiral', kind: 'trail', pass: 1, rar: 'epic', spiral: 1, pal: [[1, 1, 1], [0.82, 0.93, 1], [0.7, 0.86, 1]], d: 'Powder that corkscrews off your tails.' };
+if (!TRAILS.some((t) => t.name === SEASON_TRAIL.name)) TRAILS.push(SEASON_TRAIL);
+
+// ---------- ownership + lock text ----------
+{ const _ok = gearOk; gearOk = function (it) { if (it && it.pass) return STORE.owned.has(it.kind + ':' + it.name); return _ok(it); }; }
+{ const _lt = lockTxt; lockTxt = function (it) { if (it && it.pass) { const t = typeof passTierOf === 'function' ? passTierOf(it) : 0; return 'Season pass' + (t ? ' · tier ' + t : ''); } return _lt(it); }; }
+
+// saved picks for the new slots
+for (const k of ['gog', 'face', 'gear', 'emote']) if (GEAR[k] == null) GEAR[k] = 0;
+try { const g = JSON.parse(localStorage.getItem('op-gear') || '{}'); for (const [k, L] of [['gog', GOGS], ['face', FACES], ['gear', GEARS], ['emote', EMOTES]]) { const i = g[k] | 0; if (L[i] && gearOk(L[i])) GEAR[k] = i; }
+  if (g.hat != null && HATS[g.hat | 0] && gearOk(HATS[g.hat | 0])) GEAR.hat = g.hat | 0;
+  if (g.ski != null && SKI_COLS[g.ski | 0] && SKI_COLS[g.ski | 0].pass && gearOk(SKI_COLS[g.ski | 0])) GEAR.ski = g.ski | 0;
+  for (const [k] of [['style'], ['pstyle']]) { const i = g[k] | 0; if (STYLES[i] && STYLES[i].pass && gearOk(STYLES[i])) GEAR[k] = i; } } catch (e) {}
+
+// loadout carries the new slots too, so friends see your goggles, face, hat knit and emote poses
+{ const _hl = hkLo; hkLo = function (a) { const r = _hl(a); if (a == null) r.push(GEAR.gog | 0, GEAR.face | 0, GEAR.gear | 0, GEAR.emote | 0, GEAR.hat | 0); else if (Array.isArray(a) && a.length > 6) for (let i = 6; i < 11; i++) r.push(a[i] | 0); return r; }; }
+
+// ---------- dressing: knits, goggles, face, ski skins on top of the normal outfit ----------
+{ const _hd = hkDress;
+  hkDress = function (fit, lo) {
+    fit = _hd(fit, lo);
+    try {
+      const L = hkLo(lo), ex = L.length > 6 ? L.slice(6, 11) : [0, 0, 0, 0, 0], mine = !Array.isArray(lo);
+      fit.col = { ...fit.col }; fit.pat = { ...fit.pat };
+      const own = (it) => it && (!mine || gearOk(it));
+      const hat = HATS[ex[4] | 0]; if (own(hat) && hat.fitOv) hat.fitOv(fit);
+      const g = GOGS[ex[0] | 0]; if (own(g) && g.col) Object.assign(fit.col, g.col);
+      const f = FACES[ex[1] | 0]; if (own(f) && f.gaiter) { fit.col.Gaiter = f.gaiter[0]; fit.pat.Gaiter = [f.gaiter[1], f.gaiter[2]]; }
+      if (mine && GEAR.skiC == null) { const s = SKI_COLS[GEAR.ski | 0]; if (s && s.skin && gearOk(s)) { fit.ski = 'x:' + s.skin; fit.col.SkiTop = '#' + s.c.toString(16).padStart(6, '0'); fit.skiC2 = s.c2; } }
+    } catch (e) { console.warn('[season dress]', e); }
+    return fit;
+  }; }
+
+// ---------- ski topsheets ----------
+{ const _ds = drawSki;
+  drawSki = function (kind, c1, c2) {
+    if (!kind || !kind.startsWith('x:')) return _ds(kind, c1, c2);
+    const k = kind.slice(2), cv = document.createElement('canvas'); cv.width = 128; cv.height = 1024; const g = cv.getContext('2d');
+    g.fillStyle = c1; g.fillRect(0, 0, 128, 1024);
+    if (k === 'ridge') { g.fillStyle = c2; g.beginPath(); g.moveTo(0, 1024); let y = 980; for (let i = 0; i <= 12; i++) { const x = (i % 2) ? 128 : 0, yy = 1024 - 60 - i * 62 - (i % 3) * 14; g.lineTo(x, yy); } g.lineTo(0, 200); g.lineTo(0, 1024); g.globalAlpha = 0.0; g.fill(); g.globalAlpha = 1;
+      // a range of peaks across the ski, twice
+      for (const [y0, s] of [[760, 1], [330, 0.8]]) { g.beginPath(); g.moveTo(0, y0 + 46 * s); const pk = [[0, 40], [22, -20], [40, 20], [64, -90], [86, 0], [104, -40], [128, 30]];
+        for (const [x, dy] of pk) g.lineTo(x, y0 + dy * s); g.lineTo(128, y0 + 46 * s); g.closePath(); g.fillStyle = c2; g.fill();
+        g.fillStyle = c1; g.beginPath(); g.moveTo(52, y0 - 60 * s); g.lineTo(64, y0 - 90 * s); g.lineTo(76, y0 - 58 * s); g.lineTo(68, y0 - 66 * s); g.lineTo(60, y0 - 54 * s); g.closePath(); g.globalAlpha = 0.25; g.fill(); g.globalAlpha = 1; } }
+    else if (k === 'glacier') { g.fillStyle = c2; g.beginPath(); g.moveTo(0, 0); g.lineTo(128, 0); g.lineTo(128, 380); g.lineTo(0, 620); g.closePath(); g.fill(); g.strokeStyle = '#121316'; g.lineWidth = 5; g.beginPath(); g.moveTo(128, 380); g.lineTo(0, 620); g.stroke(); }
+    else if (k === 'camo') { const R = (a) => { const s = Math.sin(a * 91.7) * 43758.5; return s - Math.floor(s); }; const cols = [c2, '#252b1b', '#8b8f6a'];
+      for (let i = 0; i < 46; i++) { g.fillStyle = cols[i % 3]; g.beginPath(); const cx = R(i) * 128, cy = R(i + 50) * 1024, r = 20 + R(i + 9) * 30; for (let j = 0; j < 6; j++) { const a = j / 6 * Math.PI * 2 + R(i + j); g.lineTo(cx + Math.cos(a) * r * (0.6 + R(i * 7 + j) * 0.6), cy + Math.sin(a) * r * 1.6); } g.closePath(); g.fill(); } }
+    g.save(); g.translate(64, 512); g.rotate(-Math.PI / 2); g.font = '900 italic 52px "Archivo Black", Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = k === 'glacier' ? '#121316' : k === 'camo' ? '#e9e4d6' : c2; g.fillText('FROSTLINE', 0, 0); g.restore();
+    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 0, 6, 1024); g.fillRect(122, 0, 6, 1024);
+    const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; return t;
+  }; }
+function boardCanvas(kind, c1, c2) {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 1024; const g = cv.getContext('2d'); g.fillStyle = c1; g.fillRect(0, 0, 256, 1024); g.fillStyle = c2;
+  if (kind === 'peak') { g.beginPath(); g.moveTo(0, 820); g.lineTo(70, 640); g.lineTo(100, 690); g.lineTo(150, 420); g.lineTo(200, 600); g.lineTo(256, 520); g.lineTo(256, 1024); g.lineTo(0, 1024); g.closePath(); g.fill();
+    g.fillStyle = c1; g.beginPath(); g.moveTo(150, 420); g.lineTo(130, 520); g.lineTo(152, 490); g.lineTo(170, 520); g.closePath(); g.fill(); }
+  else if (kind === 'star') { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 46 : 112; g.lineTo(128 + Math.cos(a) * r, 512 + Math.sin(a) * r); } g.closePath(); g.fill(); }
+  g.save(); g.translate(128, 900); g.font = '900 italic 40px "Archivo Black", Arial'; g.textAlign = 'center'; g.fillStyle = kind === 'peak' ? c1 : c2; g.fillText('FROSTLINE', 0, 0); g.restore();
+  return cv;
+}
+{ const _ps = paintSki;
+  paintSki = function (mats, i, cc, pc) { const r = _ps.apply(this, arguments);
+    try { const m = mats && mats.boardTop, s = SKI_COLS[i]; if (m) { if (s && s.board && !okCol(cc) && gearOk(s)) { const k = s.board;
+          if (!m.userData.bdK || m.userData.bdK !== k) { const t = new THREE.CanvasTexture(boardCanvas(k, '#' + s.c.toString(16).padStart(6, '0'), s.c2)); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; if (m.map && m.userData.bdK) m.map.dispose(); m.map = t; m.userData.bdK = k; }
+          m.color.set(0xffffff); m.needsUpdate = true; }
+        else if (m.userData.bdK) { if (m.map) m.map.dispose(); m.map = null; m.userData.bdK = null; m.needsUpdate = true; } } } catch (e) {}
+    return r; }; }
+
+// ---------- modelled gear: trapper hat, backpack, crossbody, chest rig, scarf ----------
+function sxRBox(w, h, d, r) { const g = new THREE.BoxGeometry(w, h, d, 6, 6, 6), p = g.attributes.position, v = new THREE.Vector3(), c = new THREE.Vector3(), lo = new THREE.Vector3(-w / 2 + r, -h / 2 + r, -d / 2 + r), hi = new THREE.Vector3(w / 2 - r, h / 2 - r, d / 2 - r);
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); c.copy(v).clamp(lo, hi); v.sub(c); if (v.lengthSq() > 1e-12) v.setLength(r); v.add(c); p.setXYZ(i, v.x, v.y, v.z); } g.computeVertexNormals(); return g; }
+function sxFluff(geo, amt) { const p = geo.attributes.position, n = geo.attributes.normal; const hs = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = amt * (hs(Math.round(x * 500), Math.round(y * 500), Math.round(z * 500)) - 0.3); p.setXYZ(i, x + n.getX(i) * k, y + n.getY(i) * k, z + n.getZ(i) * k); }
+  geo.computeVertexNormals(); return geo; }
+function sxTube(pts, r, m, closed) { const c = new THREE.CatmullRomCurve3(pts, !!closed); const g = new THREE.TubeGeometry(c, Math.max(24, pts.length * 12), r, 6, !!closed); const o = new THREE.Mesh(g, m); o.scale.set(1, 1, 1); return o; }
+function sxLogoTex(fg, bg) { const k = 'logo' + fg + bg; ACC.mats[k + 't'] = ACC.mats[k + 't'] || (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d');
+    g.fillStyle = bg; g.fillRect(0, 0, 64, 64); g.fillStyle = fg; g.beginPath(); g.moveTo(8, 50); g.lineTo(26, 18); g.lineTo(34, 30); g.lineTo(42, 22); g.lineTo(56, 50); g.closePath(); g.fill();
+    const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; return t; })(); return ACC.mats[k + 't']; }
+function sxChecker() { if (ACC.mats.chkT) return ACC.mats.chkT; const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d');
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y) % 2 ? '#111214' : '#f1f0ec'; g.fillRect(x * 8, y * 8, 8, 8); }
+  const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; ACC.mats.chkT = t; return t; }
+function sxGear(g, name, D) {
+  const add = (geo, m, x, y, z, rx, ry, rz) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); o.castShadow = true; g.add(o); return o; };
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  if (name === 'Trapper Hat') { const H = D.head, top = H.max.y - 0.01, cx = (H.min.x + H.max.x) / 2, cz = (H.min.z + H.max.z) / 2 + 0.01, rx = 0.128, rz = 0.138;   // head box includes the lid + goggles: size to the skull instead. front is -z
+    const shell = accMat('trapS', 0x15161a, { roughness: 0.85 }), fur = accMat('trapF', 0xd9cdb6, { roughness: 1 }), seam = accMat('trapK', 0x0b0c0e, { roughness: 0.7 });
+    const ry = Math.max(rx, rz), yb = top - ry * 0.9;
+    const crown = add(new THREE.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.PI * 0.52), shell, cx, yb, cz); crown.scale.set(rx * 1.04, ry * 0.98, rz * 1.04);
+    for (let i = 0; i < 6; i++) { const s = add(new THREE.TorusGeometry(1, 0.012, 6, 40, Math.PI * 0.5), seam, cx, yb, cz, 0, i / 6 * Math.PI, Math.PI / 2); s.scale.set(rx * 1.045, ry * 0.99, rz * 1.045); s.rotation.set(0, i / 6 * Math.PI, 0); s.rotateZ(Math.PI / 2); }
+    // fur brim turned up at the front, fur round the back
+    const brim = add(sxFluff(new THREE.TorusGeometry(1, 0.2, 12, 48), 0.05), fur, cx, yb + 0.012, cz, Math.PI / 2, 0, 0); brim.scale.set(rx * 1.04, rz * 1.04, 0.22);
+    const front = add(sxFluff(sxRBox(rx * 1.25, 0.06, 0.03, 0.014), 0.006), fur, cx, yb + 0.045, cz - rz * 1.0, -0.3, 0, 0);
+    // ear flaps hanging down, fur lined
+    for (const sx of [-1, 1]) { const fl = add(sxRBox(0.03, 0.12, rz * 1.05, 0.014), shell, cx + sx * rx * 1.04, yb - 0.06, cz - 0.005, 0, 0, sx * 0.08);
+      const ff = add(sxFluff(sxRBox(0.02, 0.125, rz * 1.09, 0.01), 0.008), fur, cx + sx * (rx * 1.04 - 0.02), yb - 0.06, cz - 0.005, 0, 0, sx * 0.08);
+      const tie = add(new THREE.CylinderGeometry(0.004, 0.004, 0.09, 5), seam, cx + sx * rx * 1.05, yb - 0.16, cz + 0.01, 0, 0, sx * 0.1); }
+    const lg = add(new THREE.PlaneGeometry(0.035, 0.035), new THREE.MeshStandardMaterial({ map: sxLogoTex('#e9e4d6', '#15161a'), roughness: 0.6 }), cx, yb + 0.05, cz - rz * 1.0 - 0.017, -0.3, Math.PI, 0);
+    return true; }
+  if (!D.torso) return false;
+  const T = D.torso, bz = T.max.z, fz = T.min.z, mz = (bz + fz) / 2, top = T.max.y, h = T.max.y - T.min.y, yc = T.min.y + h * 0.55, hw = (T.max.x - T.min.x) / 2;
+  if (name === 'Backpack') { const body = accMat('bpB', 0x17181b, { roughness: 0.82 }), dark = accMat('bpD', 0x0c0d0f, { roughness: 0.7 }), web = accMat('bpW', 0x23252a, { roughness: 0.9 }), zip = accMat('bpZ', 0x3a3d44, { roughness: 0.4, metalness: 0.4 });
+    add(sxRBox(0.29, 0.4, 0.14, 0.05), body, 0, yc + 0.02, bz + 0.07); add(sxRBox(0.23, 0.17, 0.05, 0.022), body, 0, yc - 0.07, bz + 0.15);
+    add(sxRBox(0.215, 0.012, 0.012, 0.005), zip, 0, yc + 0.012, bz + 0.177); add(sxRBox(0.25, 0.012, 0.012, 0.005), zip, 0, yc + 0.19, bz + 0.135, 0.5);
+    for (const sx of [-1, 1]) { add(sxRBox(0.028, 0.012, 0.15, 0.005), web, sx * 0.147, yc + 0.08, bz + 0.07); add(sxRBox(0.028, 0.012, 0.15, 0.005), web, sx * 0.147, yc - 0.06, bz + 0.07);
+      g.add(sxTube([V(sx * 0.085, yc + 0.17, bz + 0.01), V(sx * 0.1, top + 0.03, mz + 0.03), V(sx * 0.11, top - 0.02, fz - 0.02), V(sx * 0.115, yc + 0.02, fz - 0.02), V(sx * 0.13, yc - 0.13, fz + 0.01), V(sx * 0.13, yc - 0.15, bz - 0.01)], 0.014, web)); }
+    g.add(sxTube([V(-0.115, yc + 0.08, fz - 0.03), V(0, yc + 0.075, fz - 0.035), V(0.115, yc + 0.08, fz - 0.03)], 0.007, web));
+    add(new THREE.TorusGeometry(0.03, 0.007, 6, 16, Math.PI), web, 0, yc + 0.22, bz + 0.06);
+    add(new THREE.PlaneGeometry(0.05, 0.05), new THREE.MeshStandardMaterial({ map: sxLogoTex('#e8e8e8', '#17181b'), roughness: 0.7 }), 0, yc - 0.06, bz + 0.177);
+    return true; }
+  if (name === 'Crossbody Bag') { const body = accMat('cbB', 0xc9ced4, { roughness: 0.75 }), web = accMat('cbW', 0x1b1c1f, { roughness: 0.9 }), zip = accMat('cbZ', 0x2b2d31, { roughness: 0.4, metalness: 0.5 });
+    const bag = new THREE.Group(); bag.position.set(-0.01, yc + 0.07, fz - 0.045); bag.rotation.set(0, 0, 0.32); g.add(bag);
+    const b1 = new THREE.Mesh(sxRBox(0.26, 0.12, 0.075, 0.035), body); b1.castShadow = true; bag.add(b1);
+    const z1 = new THREE.Mesh(sxRBox(0.22, 0.01, 0.01, 0.004), zip); z1.position.set(0, 0.035, -0.036); bag.add(z1);
+    const lg = new THREE.Mesh(new THREE.PlaneGeometry(0.035, 0.035), new THREE.MeshStandardMaterial({ map: sxLogoTex('#1b1c1f', '#c9ced4'), roughness: 0.7 })); lg.position.set(0.07, -0.01, -0.0385); lg.rotation.y = Math.PI; bag.add(lg);
+    g.add(sxTube([V(-0.13, yc + 0.03, fz - 0.04), V(-hw * 0.8, yc + 0.0, mz), V(-0.12, yc + 0.06, bz + 0.015), V(0.06, top - 0.06, bz + 0.02), V(0.11, top + 0.025, mz), V(0.1, top - 0.03, fz - 0.025), V(0.12, yc + 0.1, fz - 0.05)], 0.011, web));
+    return true; }
+  if (name === 'Chest Rig') { const ol = accMat('crO', 0x4a5236, { roughness: 0.92 }), web = accMat('crW', 0x2c3122, { roughness: 0.95 }), bk = accMat('crK', 0x15161a, { roughness: 0.5, metalness: 0.2 });
+    add(sxRBox(0.3, 0.17, 0.05, 0.02), ol, 0, yc + 0.02, fz - 0.03);
+    for (const x of [-0.085, 0, 0.085]) { add(sxRBox(0.072, 0.115, 0.045, 0.014), ol, x, yc + 0.0, fz - 0.07); add(sxRBox(0.076, 0.035, 0.05, 0.012), web, x, yc + 0.055, fz - 0.072); add(sxRBox(0.018, 0.014, 0.012, 0.004), bk, x, yc + 0.04, fz - 0.098); }
+    for (const sx of [-1, 1]) { g.add(sxTube([V(sx * 0.12, yc + 0.08, fz - 0.03), V(sx * 0.11, top - 0.02, fz - 0.02), V(sx * 0.1, top + 0.03, mz), V(sx * 0.08, top - 0.04, bz + 0.015), V(-sx * 0.1, yc - 0.1, bz + 0.02)], 0.012, web));
+      g.add(sxTube([V(sx * 0.15, yc - 0.03, fz - 0.03), V(sx * (hw + 0.015), yc - 0.05, mz), V(sx * 0.12, yc - 0.1, bz + 0.02)], 0.011, web)); }
+    add(sxRBox(0.05, 0.05, 0.016, 0.006), bk, 0, yc - 0.02, bz + 0.03);
+    return true; }
+  if (name === 'Checker Scarf') { const m = accMat('scarf', 0xffffff, { roughness: 0.95, map: sxChecker() }); const ny = top + 0.015;
+    const ring = add(sxFluff(new THREE.TorusGeometry(1, 0.42, 12, 40), 0.03), m, 0, ny, mz - 0.005, Math.PI / 2 - 0.12, 0, 0); ring.scale.set(0.15, 0.14, 0.13);
+    const ring2 = add(sxFluff(new THREE.TorusGeometry(1, 0.36, 12, 40), 0.03), m, 0, ny - 0.035, mz - 0.01, Math.PI / 2 - 0.2, 0, 0.1); ring2.scale.set(0.155, 0.145, 0.12);
+    // two tails: one down the front, one flipped over the shoulder down the back
+    for (const [x, z, ry, rx, len] of [[0.06, fz - 0.035, 0, 0.12, 0.3], [0.08, bz + 0.03, 0, -0.18, 0.26]]) { const t = add(sxRBox(0.075, len, 0.02, 0.008), m, x, ny - 0.05 - len / 2, z, rx, ry, 0.08);
+      for (let i = 0; i < 6; i++) add(new THREE.CylinderGeometry(0.003, 0.003, 0.035, 4), accMat('fringe', 0x111214), x - 0.03 + i * 0.012 + Math.sin(0.08) * (len), ny - 0.05 - len - 0.015, z + (rx > 0 ? -0.03 : 0.04), 0, 0, 0.08); }
+    return true; }
+  return false;
+}
+{ const _af = accFill; accFill = function (g, kind, name, D) { try { if (sxGear(g, name, D)) { g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return; } } catch (e) { console.warn('[gear]', e); } return _af(g, kind, name, D); }; }
+// the extra worn group (gear + scarf) rides the chest bone like the old back bling did
+function sxWornKey() { const f = FACES[GEAR.face | 0], gr = GEARS[GEAR.gear | 0]; return [(gr && GEAR.gear && gearOk(gr)) ? gr.name : '', (f && f.mesh && gearOk(f)) ? f.name : ''].join('|'); }
+{ const _hs = hkAccSync; hkAccSync = function () { _hs();
+    try { if (typeof ACC === 'undefined' || !ACC || !HK.ready || !HK.accO || !HK.accD) return;
+      if (!ACC.hx) ACC.hx = accGroup();
+      const key = sxWornKey(); if (ACC.hxKey !== key) { ACC.hxKey = key; accClear(ACC.hx); for (const n of key.split('|')) if (n) sxGear(ACC.hx, n, HK.accD); }
+      const par = HK.root.parent, vis = HK.on && HK.root.visible && !!par && ACC.hx.children.length > 0; ACC.hx.visible = vis; if (!vis) return;
+      if (ACC.hx.parent !== par) par.add(ACC.hx); const bn = HK.rider.bones.chest; bn.updateWorldMatrix(true, false); ACC.hx.matrix.multiplyMatrices(bn.matrixWorld, HK.accO.back); ACC.hx.matrixWorldNeedsUpdate = true;
+    } catch (e) {} }; }
+// trapper hat: the hat group follows the head already (it's a HATS item)
+
+// ---------- previews for the new kinds (shop/locker/pass cards) ----------
+{ const _pk = pvKey; pvKey = function (it) { return _pk(it) + ':' + [GEAR.gog, GEAR.face, GEAR.gear, GEAR.hat].join(','); }; }
+{ const _pv = pvShot;
+  pvShot = function (it) {
+    if (!it) return '';
+    const save = { gog: GEAR.gog, face: GEAR.face, gear: GEAR.gear, hat: GEAR.hat, style: GEAR.style, pstyle: GEAR.pstyle, ski: GEAR.ski, skiC: GEAR.skiC };
+    let px = it;
+    try {
+      if (it.kind === 'gog') { GEAR.gog = GOGS.indexOf(it); px = { kind: 'hat', name: '·gog·' + it.name }; }
+      else if (it.kind === 'face' && !it.mesh) { GEAR.face = FACES.indexOf(it); px = { kind: 'hat', name: '·face·' + it.name }; }
+      else if (it.kind === 'face' || it.kind === 'gear') { px = { kind: 'back', name: it.name }; }
+      else if (it.kind === 'hat' && it.fitOv) { GEAR.hat = HATS.indexOf(it); }
+      else if (it.kind === 'style' && it.pass) { const i = STYLES.indexOf(it); if (it.only === 'bottom') { GEAR.pstyle = i; const m = styleIdx(it.mate); if (m > 0) GEAR.style = m; px = { kind: 'lkskin', name: '·pants·' + it.name, pvApply() {} }; }
+        else { const m = it.mate ? styleIdx(it.mate) : -1; px = { kind: 'lkskin', name: '·top·' + it.name, pvApply() { GEAR.style = i; if (m > 0) GEAR.pstyle = m; } }; } }
+      else if (it.kind === 'style' && !it.set) { const i = STYLES.indexOf(it), j = it.only ? null : i; px = { kind: 'lkskin', name: '·st·' + it.name, pvApply() { GEAR.style = i; if (j != null) GEAR.pstyle = j; } }; }
+      else if (it.kind === 'pair') { const a = styleIdx(it.top), b = styleIdx(it.bottom); px = { kind: 'lkskin', name: '·pair·' + it.top, pvApply() { GEAR.style = a; GEAR.pstyle = b; } }; }
+      else if (it.kind === 'skis' && it.pass) { GEAR.skiC = null; }
+      // temporarily own it so the dressing code shows it
+      const tmp = it.pass && !gearOk(it) ? it.kind + ':' + it.name : null; const tmp2 = [];
+      if (tmp) STORE.owned.add(tmp);
+      if (it.kind === 'pair') for (const n of [it.top, it.bottom]) if (!STORE.owned.has('style:' + n)) { STORE.owned.add('style:' + n); tmp2.push('style:' + n); }
+      if (it.kind === 'style' && it.mate && !STORE.owned.has('style:' + it.mate)) { STORE.owned.add('style:' + it.mate); tmp2.push('style:' + it.mate); }
+      try { return _pv(px); } finally { if (tmp) STORE.owned.delete(tmp); for (const k of tmp2) STORE.owned.delete(k); }
+    } finally { Object.assign(GEAR, save); }
+  }; }
+// shop/locker: coat style previews and picks put the matching trousers on (user: "flame trousers and flame jacket")
+{ const _wi = wearItem; wearItem = function (it, toggle) { const r = _wi.apply(this, arguments); try { if (it && it.kind === 'style' && GEAR.style === STYLES.indexOf(it)) { const j = stylePantsFor(it); if (j != null) { GEAR.pstyle = j; applyGear(); } } } catch (e) {} return r; }; }
+
+// ---------- locker: new slots, and pass items show their rarity + where to get them ----------
+const sxArt = (el, o) => { if (!o || !o.pass) { el.style.background = '#1a1a1a'; return; } el.style.background = 'center/cover no-repeat url(' + pvShot(o) + '),radial-gradient(circle at 50% 40%,#3a4150,#14161c)'; };
+const sxEmoteArt = (el, o) => { el.style.background = 'center/70% no-repeat url(' + emoteSvg(o.name) + '),linear-gradient(160deg,#2b3d6b,#121a33)'; };
+LK_SLOTS.push(
+  { id: 'gog', name: 'Goggle skins', skins: () => lkGear(GOGS, () => GEAR.gog | 0, 'Goggles', (el, o) => { if (!o.col) { el.style.background = '#1a1a1a'; return; } el.style.background = 'radial-gradient(ellipse 40% 28% at 50% 50%,' + o.col.Lens + ' 60%,' + o.col.Frame + ' 64% 78%,transparent 80%),linear-gradient(0deg,transparent 46%,' + o.col.Strap + ' 46% 54%,transparent 54%),#20242c'; }, (i) => { GEAR.gog = i; applyGear(); }) },
+  { id: 'face', name: 'Face', skins: () => lkGear(FACES, () => GEAR.face | 0, 'Face', sxArt, (i) => { GEAR.face = i; applyGear(); }) },
+  { id: 'gear', name: 'Gear', skins: () => lkGear(GEARS, () => GEAR.gear | 0, 'Gear', sxArt, (i) => { GEAR.gear = i; applyGear(); }) },
+  { id: 'emote', name: 'Emote', skins: () => lkGear(EMOTES, () => GEAR.emote | 0, 'Emote', sxEmoteArt, (i) => { GEAR.emote = i; applyGear(); if (i) emotePlay(); }) },
+);
+{ const _lg = lkGear; lkGear = function (list) { const out = _lg.apply(this, arguments); for (const o of out) if (o.it && o.it.pass) { o.rar = o.it.rar || o.rar; if (!o.ok) o.lock = lockTxt(o.it); } return out; }; }
+{ const _lc = lkColSkins; lkColSkins = function (key, styleKey) { const out = _lc.apply(this, arguments);
+    const want = styleKey === 'style' ? 'top' : styleKey === 'pstyle' ? 'bottom' : null;
+    return out.filter((o) => !(o.it && o.it.only && want && o.it.only !== want)).map((o) => { if (o.it && o.it.pass) { o.rar = o.it.rar || o.rar; if (!o.ok) o.lock = lockTxt(o.it); }
+      if (o.it && styleKey === 'style' && o.it.kind === 'style') { const s = o.it, i = STYLES.indexOf(s); const j = () => stylePantsFor(s);
+        o.pvApply = () => { GEAR.style = i; const p = j(); if (p != null) GEAR.pstyle = p; }; o.pick = () => { GEAR.style = i; const p = j(); if (p != null) GEAR.pstyle = p; applyGear(); }; }
+      return o; }); }; }
+{ const _rar = rarity; rarity = function (it) { return it && it.rar ? it.rar : _rar(it); }; }
+
+// ---------- trail: corkscrew powder ----------
+{ const _tp = trailPuff; trailPuff = function (it, x, y, z, vx, vz) { if (!it || !it.spiral) return _tp.apply(this, arguments);
+    const t = performance.now() * 0.012; for (let k = 0; k < 2; k++) { const a = t + k * Math.PI, r = 0.35;
+      emit(x + Math.cos(a) * r, y + Math.sin(a) * r, z, -vx * 0.05 + Math.cos(a) * 0.6, Math.sin(a) * 0.6, -vz * 0.05, rand(0.25, 0.45), rand(0.8, 1.2), trailColor(it, trailC)); } }; }
+
+// ---------- emotes: pose the rider (friends see it: the pose itself is what goes over the network) ----------
+const EMO = { on: 0, t: 0, w: 0, id: 0 };
+function emotePlay(id) { id = id || (GEAR.emote | 0); const e = EMOTES[id]; if (!id || !e || !gearOk(e)) { if (typeof netToast === 'function') netToast('Pick an emote in Locker › Emote'); return; }
+  if (state === 'play' && (P.air || Math.hypot(P.vx, P.vz) > 3)) { if (typeof netToast === 'function') netToast('Stop first to emote'); return; }
+  EMO.on = 1; EMO.t = 0; EMO.id = id; }
+window.addEventListener('keydown', (e) => { if (e.code !== 'Digit9' && e.code !== 'Numpad9') return; if (e.repeat || /INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) return; if (state !== 'play' && state !== 'title') return; emotePlay(); });
+// HKRider.prototype.pose is set further down the page than this file, so hook it once everything has loaded
+setTimeout(() => { const _pose = HKRider.prototype.pose;
+  HKRider.prototype.pose = function (p) {
+    if (this === HK.rider && p && (EMO.on || EMO.w > 0.002)) { try {
+        // in game HKP is rebuilt every frame and is what friends receive, so pose it directly; the lobby keeps its own pose object, so work on a copy there
+        if (p !== HKP) { const c = (v) => v && v.clone ? v.clone() : v; p = Object.assign(Object.create(Object.getPrototypeOf(p)), p, { hip: c(p.hip), look: p.look && p.look.clone ? p.look.clone() : { ...p.look }, hands: { L: c(p.hands.L), R: c(p.hands.R) }, poleDir: { L: c(p.poleDir.L), R: c(p.poleDir.R) } }); }
+        emoteApply(p); } catch (e) {} }
+    return _pose.call(this, p);
+  }; }, 0);
+function emoteApply(p) {
+  const now = performance.now() * 0.001, dt = Math.min(0.05, Math.max(0, now - (EMO.last || now))); EMO.last = now;
+  const e = EMOTES[EMO.id];
+  if (EMO.on) { EMO.t += dt;
+    const moving = state === 'play' && (P.air || Math.hypot(P.vx, P.vz) > 2.2 || P.crash > 0);
+    if (moving || !e || (e.dur && EMO.t > e.dur) || (state !== 'play' && state !== 'title')) EMO.on = 0; }
+  EMO.w += ((EMO.on ? 1 : 0) - EMO.w) * Math.min(1, dt * 7); if (EMO.w < 0.002) return;
+  const w = EMO.w, t = EMO.t, mix = (a, b) => a + (b - a) * w, set3 = (v, x, y, z) => { v.x = mix(v.x, x); v.y = mix(v.y, y); v.z = mix(v.z, z); };
+  const fy = Math.min(p.feet.L.y, p.feet.R.y), hy = p.hip.y;
+  if (!e) return;
+  if (e.name === 'Victory') { const wave = Math.sin(t * 7) * 0.05;
+    set3(p.hands.L, 0.3 + wave, hy + 0.95, 0.12); set3(p.hands.R, -0.3 - wave, hy + 0.95, 0.12);
+    set3(p.poleDir.L, 0.38, 0.92, 0.08); set3(p.poleDir.R, -0.38, 0.92, 0.08); p.poleDir.L.normalize(); p.poleDir.R.normalize();
+    p.look.y = mix(p.look.y, -0.35); p.spine = mix(p.spine, -0.2); p.hip.y = mix(hy, hy + Math.abs(Math.sin(t * 3.5)) * 0.04); }
+  else if (e.name === 'Flair') { const a = t * 9;
+    set3(p.hands.R, -0.12, hy + 1.0, 0.16); set3(p.hands.L, 0.22, hy + 0.06, 0.0);
+    set3(p.poleDir.R, Math.cos(a) * 0.95, 0.25, Math.sin(a) * 0.95); p.poleDir.R.normalize(); set3(p.poleDir.L, 0.25, -1, 0.15); p.poleDir.L.normalize();
+    p.hipRoll = mix(p.hipRoll, Math.sin(t * 5) * 0.14); p.hip.x = mix(p.hip.x, Math.sin(t * 5) * 0.035); p.hip.y = mix(hy, hy - Math.abs(Math.sin(t * 5)) * 0.05);
+    p.look.x = mix(p.look.x, Math.sin(t * 2.5) * 0.35); p.look.y = mix(p.look.y, -0.1); }
+  else if (e.name === 'Sit') { set3(p.hip, p.hip.x, fy + 0.3, p.hip.z - 0.4);
+    set3(p.hands.L, 0.3, fy + 0.03, p.hip.z - 0.5); set3(p.hands.R, -0.3, fy + 0.03, p.hip.z - 0.5);
+    set3(p.poleDir.L, 0.15, -0.05, -1); set3(p.poleDir.R, -0.15, -0.05, -1); p.poleDir.L.normalize(); p.poleDir.R.normalize();
+    p.spine = mix(p.spine, -0.25); p.hipPitch = mix(p.hipPitch, -0.15); p.look.y = mix(p.look.y, -0.05); p.look.x = mix(p.look.x, Math.sin(t * 0.4) * 0.3); }
+}
+function emoteSvg(name) {
+  const fig = { Victory: 'M50 18a7 7 0 1 1 0 .1M50 28v30M50 58l-10 26M50 58l10 26M50 34l-16-20M50 34l16-20M34 14l-6-12M66 14l6-12',
+    Flair: 'M50 18a7 7 0 1 1 0 .1M50 28v30M50 58l-12 26M50 58l12 26M50 34l14-24M50 36l-12 10l6 10M64 10l-18 -4M64 10l18 4',
+    Sit: 'M44 44a7 7 0 1 1 0 .1M44 54l8 20M52 74l16-6M68 68l4 16M52 74l14 2M66 76l4 12M46 58l-14 14M32 72l-6 10' }[name] || 'M50 30a10 10 0 1 1 0 .1';
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="' + fig + '" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  return 'data:image/svg+xml;base64,' + btoa(svg);
+}
+// a small emote button on the lobby and the HUD
+{ const st = document.createElement('style'); st.textContent = '.emoBtn{position:fixed;right:14px;bottom:150px;z-index:30;border:0;background:rgba(10,14,30,.7);color:#fff;font:800 italic 15px "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:8px 12px;cursor:pointer;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}.emoBtn:hover{background:#ffd21f;color:#0a0f26}.emoBtn kbd{font:inherit;opacity:.6;margin-left:6px}';
+  document.head.appendChild(st);
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'emoBtn'; b.innerHTML = 'Emote<kbd>9</kbd>'; b.hidden = true; b.addEventListener('click', (e) => { e.stopPropagation(); emotePlay(); b.blur(); }); document.body.appendChild(b);
+  setInterval(() => { const own = (GEAR.emote | 0) > 0 && gearOk(EMOTES[GEAR.emote | 0]); b.hidden = !own || !(state === 'title' || (state === 'play' && !P.air && Math.hypot(P.vx, P.vz) < 3)); }, 400); }
+
+// ===== Dec 9: Season 1 "Frostline" battle pass (free). 40 tiers, 50 cosmetics: matching jacket + trousers are one reward (user's rule).
+// XP comes from every run (the same XP as rider levels). Admins can switch the pass off for everyone (Admin › Game).
+const SP = { key: 'op-daily-pass-s1', xp: 0, got: [], on: true, tierXp: 1000, page: 0, sel: 0 };
+const SP_T = [   // [kind, name] or ['pair', top, bottom]
+  ['hat', 'Beanie Black'], ['pair', 'Blackout', 'Midnight'], ['face', 'Neck Gaiter'], ['gog', 'Cobalt'], ['pair', 'Bone', 'Cream Puff'],
+  ['emote', 'Victory'], ['style', 'Static'], ['skis', 'Ridge Skis'], ['hat', 'Beanie Stripe'], ['pair', 'Arctic Split', 'Blue Hour'],
+  ['gear', 'Crossbody Bag'], ['pair', 'Concrete', 'Ash'], ['gog', 'Ember'], ['style', 'Ridgeline'], ['trail', 'Powder Spiral'],
+  ['pair', 'Evergreen', 'Forest'], ['hat', 'Beanie Ride'], ['skis', 'Glacier Skis'], ['style', 'Zenith'], ['pair', 'Glacier', 'Polar'],
+  ['face', 'Star Mask'], ['emote', 'Flair'], ['pair', 'Tundra', 'Army Surplus'], ['skis', 'Peak Board'], ['gear', 'Backpack'],
+  ['style', 'Redline'], ['gog', 'Onyx'], ['pair', 'Snow Camo', 'Frost Camo'], ['hat', 'Balaclava'], ['skis', 'Camo Skis'],
+  ['style', 'Summit'], ['face', 'Checker Scarf'], ['pair', 'Frost', 'Snowbound'], ['emote', 'Sit'], ['style', 'Night Aurora'],
+  ['gear', 'Chest Rig'], ['gog', 'Violet Mirror'], ['skis', 'Star Board'], ['hat', 'Trapper Hat'], ['pair', 'Purple Haze', 'Violet'],
+];
+function spItem(kind, name) { const L = kind === 'skis' ? SKI_COLS : kind === 'style' ? STYLES : (ACC_KINDS[kind] || []); return L.find((x) => x.name === name) || null; }
+function spItems(t) { return t[0] === 'pair' ? [spItem('style', t[1]), spItem('style', t[2])].filter(Boolean) : [spItem(t[0], t[1])].filter(Boolean); }
+function spCard(t) { if (t[0] === 'pair') { const a = spItem('style', t[1]); return { kind: 'pair', top: t[1], bottom: t[2], name: t[1] + ' + ' + t[2], rar: a ? a.rar : 'rare', d: (a ? a.d.split('.')[0] : '') + '. Comes with ' + t[2] + '.' }; } return spItem(t[0], t[1]); }
+function passTierOf(it) { if (!it) return 0; for (let i = 0; i < SP_T.length; i++) if (spItems(SP_T[i]).includes(it)) return i + 1; return 0; }
+try { const d = JSON.parse(localStorage.getItem(SP.key) || 'null'); if (d) { SP.xp = Math.max(0, d.xp | 0); SP.got = Array.isArray(d.got) ? d.got.filter(Number.isInteger) : []; } } catch (e) {}
+const spSave = () => { try { localStorage.setItem(SP.key, JSON.stringify({ xp: SP.xp, got: SP.got })); } catch (e) {} };
+const spUnlocked = () => Math.min(SP_T.length, 1 + Math.floor(SP.xp / SP.tierXp));
+const spOpenN = () => { let n = 0; for (let i = 0; i < spUnlocked(); i++) if (!SP.got.includes(i)) n++; return n; };
+const spDays = () => Math.max(0, Math.ceil((SEASON.end - Date.now()) / 86400000));
+const spLive = () => SP.on && Date.now() < SEASON.end;
+const SP_KIND = { pair: 'Outfit · jacket + trousers', style: 'Jacket', hat: 'Headwear', gog: 'Goggles', face: 'Face', gear: 'Gear', skis: 'Skis', emote: 'Emote', trail: 'Air trail' };
+function spKind(c) { if (!c) return ''; if (c.kind === 'skis' && c.board) return 'Snowboard'; return SP_KIND[c.kind] || KIND_LABEL[c.kind] || c.kind; }
+
+function spClaim(i, quiet) {
+  if (i >= spUnlocked() || SP.got.includes(i)) return null;
+  const its = spItems(SP_T[i]); for (const it of its) { STORE.owned.add(it.kind + ':' + it.name); it._ok = true; }
+  SP.got.push(i); spSave(); coinSave(); coinSync(); if (typeof acctPush === 'function') try { acctPush(); } catch (e) {}
+  if (!quiet) spClaimFx(i);
+  spRender(); spDot(); return its;
+}
+function spClaimFx(i) {
+  const c = spCard(SP_T[i]); try { chChord(); } catch (e) {}
+  const pop = document.createElement('div'); pop.className = 'spPop r-' + (c.rar || 'rare'); pop.innerHTML = '<small>Tier ' + (i + 1) + ' unlocked</small><b></b><em></em>';
+  pop.querySelector('b').textContent = c.name; pop.querySelector('em').textContent = spKind(c) + ' · wear it in your Locker'; document.body.appendChild(pop);
+  setTimeout(() => { pop.classList.add('out'); setTimeout(() => pop.remove(), 450); }, 2200);
+}
+// XP from every run (same as rider levels)
+{ const _end = endRun;
+  endRun = function () { const rm = RUNMODE; let gain = 0, before = spUnlocked();
+    if (spLive() && rm !== 'resort' && typeof lvRunXp === 'function') { gain = lvRunXp(rm); }
+    const r = _end.apply(this, arguments);
+    if (gain && state === 'results') { SP.xp += gain; spSave(); const t = spUnlocked();
+      let el = document.getElementById('spGain'); const anchor = document.getElementById('lvBox') || document.getElementById('coinGain');
+      if (!el && anchor) { el = document.createElement('p'); el.id = 'spGain'; anchor.after(el); }
+      if (el) { el.hidden = false; el.innerHTML = '<b>Frostline pass</b> +' + fmt(gain) + ' XP · Tier ' + t + (t >= SP_T.length ? ' · all tiers unlocked' : ' (' + fmt(SP.xp % SP.tierXp) + '/' + fmt(SP.tierXp) + ')') + (t > before ? ' · <i>' + (t - before) + ' new reward' + (t - before > 1 ? 's' : '') + '!</i>' : ''); }
+      spDot(); }
+    return r; }; }
+
+// ---------- the pass screen ----------
+function spArt(img, c) {
+  if (!c) return;
+  if (c.kind === 'emote') { img.src = emoteSvg(c.name); img.classList.add('spSvg'); return; }
+  if (c.kind === 'skis' && c.board) { img.src = boardCanvas(c.board, '#' + c.c.toString(16).padStart(6, '0'), c.c2).toDataURL(); img.classList.add('spBoard'); return; }
+  SHOP.q.push([img, c]); shopPump();
+}
+function spEl() {
+  let o = document.getElementById('bp'); if (o) return o;
+  o = document.createElement('div'); o.id = 'bp'; o.hidden = true; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Frostline season pass');
+  o.innerHTML = '<div class="bpSky"></div><div class="bpMtn"></div>' +
+    '<header class="bpHead"><button type="button" class="bpBack">‹ Back</button><div class="bpTitle"><small>Season 1 · Battle pass · free</small><h1>FROSTLINE</h1><span class="bpSub"></span></div>' +
+    '<div class="bpLvl"><div class="bpBadge"><small>Tier</small><b></b></div><div class="bpXp"><div class="bpBar"><i></i></div><span></span></div><button type="button" class="bpAll"></button></div></header>' +
+    '<section class="bpMain"><div class="bpHero"><div class="bpHeroArt"><img alt=""></div><div class="bpHeroTxt"><span class="bpRar"></span><h2></h2><small class="bpKind"></small><p></p><button type="button" class="bpClaim"></button></div></div>' +
+    '<div class="bpTrack"><div class="bpGrid"></div><nav class="bpNav"><button type="button" class="bpPrev" aria-label="Previous page">‹</button><span></span><button type="button" class="bpNext" aria-label="Next page">›</button></nav></div></section>';
+  document.body.appendChild(o);
+  o.querySelector('.bpBack').addEventListener('click', spClose);
+  o.querySelector('.bpAll').addEventListener('click', () => { let n = 0, last = -1; for (let i = 0; i < spUnlocked(); i++) if (!SP.got.includes(i)) { spClaim(i, true); n++; last = i; } if (n) { spClaimFx(last); const p = document.querySelector('.spPop b'); if (p && n > 1) p.textContent = n + ' rewards unlocked'; } });
+  o.querySelector('.bpPrev').addEventListener('click', () => { SP.page = Math.max(0, SP.page - 1); spRender(); });
+  o.querySelector('.bpNext').addEventListener('click', () => { SP.page = Math.min(Math.ceil(SP_T.length / 10) - 1, SP.page + 1); spRender(); });
+  o.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); spClose(); } if (e.key === 'ArrowRight') o.querySelector('.bpNext').click(); if (e.key === 'ArrowLeft') o.querySelector('.bpPrev').click(); });
+  return o;
+}
+function spOpen() { const o = spEl(); SP.sel = Math.min(SP_T.length - 1, Math.max(0, spFirstOpen())); SP.page = Math.floor(SP.sel / 10); o.hidden = false; spRender(); o.querySelector('.bpBack').focus(); document.body.classList.add('bpOpen'); }
+function spClose() { const o = document.getElementById('bp'); if (o) o.hidden = true; document.body.classList.remove('bpOpen'); }
+function spFirstOpen() { for (let i = 0; i < spUnlocked(); i++) if (!SP.got.includes(i)) return i; return Math.min(SP_T.length - 1, spUnlocked() - 1 + (spUnlocked() < SP_T.length ? 1 : 0)); }
+function spRender() {
+  const o = document.getElementById('bp'); if (!o || o.hidden) return;
+  const un = spUnlocked(), done = un >= SP_T.length && SP.xp >= SP_T.length * SP.tierXp - SP.tierXp, open = spOpenN(), pages = Math.ceil(SP_T.length / 10);
+  o.querySelector('.bpSub').textContent = spLive() ? spDays() + ' days left · every run earns XP' : 'Season paused';
+  o.querySelector('.bpBadge b').textContent = un; o.querySelector('.bpBar i').style.width = (un >= SP_T.length ? 100 : (SP.xp % SP.tierXp) / SP.tierXp * 100) + '%';
+  o.querySelector('.bpXp span').textContent = un >= SP_T.length ? 'All ' + SP_T.length + ' tiers unlocked' : fmt(SP.xp % SP.tierXp) + ' / ' + fmt(SP.tierXp) + ' XP to tier ' + (un + 1);
+  const all = o.querySelector('.bpAll'); all.hidden = !open; all.textContent = 'Claim all · ' + open;
+  // hero: the selected reward, big
+  const i = SP.sel, t = SP_T[i], c = spCard(t), got = SP.got.includes(i), can = i < un && !got;
+  const hero = o.querySelector('.bpHero'); hero.className = 'bpHero r-' + (c.rar || 'rare');
+  const im = o.querySelector('.bpHeroArt img'); im.className = ''; im.removeAttribute('src'); spArt(im, c);
+  o.querySelector('.bpRar').textContent = (LK_RAR[c.rar] || 'Rare') + ' · Tier ' + (i + 1);
+  o.querySelector('.bpHeroTxt h2').textContent = c.name; o.querySelector('.bpKind').textContent = spKind(c); o.querySelector('.bpHeroTxt p').textContent = c.d || '';
+  const cb = o.querySelector('.bpClaim'); cb.disabled = !can; cb.className = 'bpClaim' + (got ? ' got' : can ? ' can' : '');
+  cb.textContent = got ? '✓ Owned · equip in Locker' : can ? 'Claim reward' : '🔒 Reach tier ' + (i + 1); cb.onclick = can ? () => spClaim(i) : null;
+  // page of 10 tier cards
+  const grid = o.querySelector('.bpGrid'); grid.textContent = '';
+  for (let k = SP.page * 10; k < Math.min(SP_T.length, SP.page * 10 + 10); k++) {
+    const tc = spCard(SP_T[k]), g2 = SP.got.includes(k), cn = k < un && !g2, lk = k >= un;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'bpCard r-' + (tc.rar || 'rare') + (g2 ? ' got' : '') + (cn ? ' can' : '') + (lk ? ' lock' : '') + (k === SP.sel ? ' sel' : '') + (tc.kind === 'pair' ? ' pair' : '');
+    b.setAttribute('aria-label', 'Tier ' + (k + 1) + ': ' + tc.name + (g2 ? ', owned' : cn ? ', ready to claim' : ', locked'));
+    const art = document.createElement('img'); art.alt = ''; art.loading = 'lazy'; spArt(art, tc);
+    b.innerHTML = '<span class="bpN">' + (k + 1) + '</span>'; b.prepend(art);
+    const nm = document.createElement('span'); nm.className = 'bpNm'; nm.textContent = tc.name; b.appendChild(nm);
+    const st = document.createElement('span'); st.className = 'bpSt'; st.textContent = g2 ? '✓' : cn ? 'Claim' : '🔒'; b.appendChild(st);
+    b.addEventListener('click', () => { if (SP.sel === k && cn) { spClaim(k); return; } SP.sel = k; spRender(); });
+    grid.appendChild(b);
+  }
+  o.querySelector('.bpNav span').textContent = 'Page ' + (SP.page + 1) + ' / ' + pages;
+  o.querySelector('.bpPrev').disabled = SP.page <= 0; o.querySelector('.bpNext').disabled = SP.page >= pages - 1;
+}
+function spDot() { document.querySelectorAll('.lbTab[data-tab=season]').forEach((b) => b.classList.toggle('passHas', spOpenN() > 0)); }
+function spTab() {
+  const bar = document.querySelector('.lbTabs'); if (!bar) return;
+  let b = bar.querySelector('[data-tab=season]');
+  if (!spLive()) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'lbTab lbPassTab'; b.dataset.tab = 'season'; b.innerHTML = '<span>Season pass</span>';
+    b.addEventListener('click', (e) => { e.stopPropagation(); spOpen(); });
+    const shop = bar.querySelector('[data-tab=shop]'); if (shop) shop.after(b); else bar.append(b); }
+  spDot();
+}
+setTimeout(spTab, 600); setInterval(spTab, 4000);
+// the switch everyone gets from the accounts server (/top); admins flip it in the admin panel
+async function spCfg() { try { const r = await acctCall('/top', {}); if (r && typeof r.pass === 'boolean') { SP.on = r.pass; spTab(); } } catch (e) {} }
+setTimeout(spCfg, 1200); setInterval(spCfg, 5 * 60 * 1000);
+{ const _ar = admRender;
+  admRender = function () { _ar.apply(this, arguments);
+    try { const box = document.getElementById('admBody'); if (!box) return; const hs = [...box.querySelectorAll('h3.admH')].find((h) => /Game/.test(h.textContent)); if (!hs) return;
+      const row = hs.nextElementSibling; if (!row || row.querySelector('.admSP')) return;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'admB admSP' + (SP.on ? ' on' : ''); b.textContent = SP.on ? 'Season pass: on' : 'Season pass: off'; b.disabled = ADM.busy;
+      b.addEventListener('click', () => admDo(async () => { const x = await admCall('config', { pass: !SP.on }); if (x && x.cfg && typeof x.cfg.pass === 'boolean') SP.on = x.cfg.pass; else throw new Error('Server needs the pass update first'); spTab(); if (!SP.on) spClose(); },
+        'Season pass is now ' + (!SP.on ? 'on' : 'off') + ' for everyone'));
+      row.appendChild(b); } catch (e) {} }; }
+
+{ const st = document.createElement('style');
+  st.textContent =
+  '#bp{position:fixed;inset:0;z-index:60;overflow:auto;color:#fff;font-family:"Barlow Condensed","Arial Narrow",sans-serif;background:#0d2a5c}' +
+  '#bp .bpSky{position:fixed;inset:0;background:radial-gradient(120% 80% at 70% 0%,#7fb6ff 0%,#2f6fd6 38%,#123a86 70%,#0b1f4a 100%);pointer-events:none}' +
+  '#bp .bpMtn{position:fixed;left:0;right:0;bottom:0;height:46%;pointer-events:none;opacity:.55;background:linear-gradient(170deg,transparent 40%,rgba(255,255,255,.55) 41%,rgba(210,230,255,.25) 60%,transparent 61%) 0 100%/60% 100% no-repeat,linear-gradient(195deg,transparent 35%,rgba(255,255,255,.5) 36%,rgba(200,225,255,.2) 62%,transparent 63%) 100% 100%/70% 100% no-repeat,linear-gradient(0deg,rgba(255,255,255,.18),transparent 60%)}' +
+  '#bp .bpHead{position:relative;display:flex;align-items:flex-end;gap:24px;padding:18px 28px 10px;flex-wrap:wrap}' +
+  '#bp .bpBack{position:absolute;top:14px;left:18px;background:rgba(0,0,0,.25);border:0;color:#fff;font:800 italic 18px inherit;font-family:inherit;padding:6px 14px;cursor:pointer;text-transform:uppercase}' +
+  '#bp .bpTitle{margin-top:34px}#bp .bpTitle small{font:800 italic 16px inherit;font-family:inherit;letter-spacing:.2em;text-transform:uppercase;opacity:.85}' +
+  '#bp h1{margin:0;font:900 italic clamp(48px,8vw,96px)/.9 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.02em;text-shadow:0 4px 0 #0a2a66,0 10px 30px rgba(0,0,0,.35)}' +
+  '#bp .bpSub{font:700 17px inherit;font-family:inherit;opacity:.85;letter-spacing:.04em}' +
+  '#bp .bpLvl{display:flex;align-items:center;gap:14px;margin-left:auto}' +
+  '#bp .bpBadge{width:84px;height:84px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(160deg,#ffe46b,#ffb300);color:#0b1f4a;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}' +
+  '#bp .bpBadge small{font:800 italic 13px inherit;font-family:inherit;letter-spacing:.15em;text-transform:uppercase;margin-bottom:-4px}#bp .bpBadge b{font:900 italic 40px/1 inherit;font-family:inherit}' +
+  '#bp .bpXp{min-width:220px}#bp .bpBar{height:14px;background:rgba(0,0,0,.3);transform:skewX(-14deg);overflow:hidden;border:2px solid rgba(255,255,255,.4)}#bp .bpBar i{display:block;height:100%;background:linear-gradient(90deg,#ffe46b,#fff7c4)}' +
+  '#bp .bpXp span{display:block;margin-top:4px;font:700 italic 16px inherit;font-family:inherit;letter-spacing:.04em}' +
+  '#bp .bpAll{background:#ffe46b;color:#0b1f4a;border:0;padding:12px 18px;font:900 italic 20px inherit;font-family:inherit;text-transform:uppercase;cursor:pointer;transform:skewX(-8deg);animation:bpGlow 1.4s ease-in-out infinite alternate}' +
+  '@keyframes bpGlow{to{box-shadow:0 0 22px rgba(255,228,107,.9)}}' +
+  '#bp .bpMain{position:relative;display:grid;grid-template-columns:minmax(260px,34%) 1fr;gap:22px;padding:10px 28px 30px}' +
+  '#bp .bpHero{position:relative;display:flex;flex-direction:column;min-height:440px;background:var(--rg);border:3px solid var(--rb);box-shadow:0 12px 40px rgba(0,0,0,.35)}' +
+  '#bp .bpHeroArt{flex:1;display:flex;align-items:center;justify-content:center;min-height:260px;overflow:hidden}#bp .bpHeroArt img{max-width:100%;max-height:360px;object-fit:contain;filter:drop-shadow(0 12px 18px rgba(0,0,0,.4))}' +
+  '#bp .bpHeroArt img.spSvg{width:55%}#bp .bpHeroArt img.spBoard,#bp .bpCard img.spBoard{transform:rotate(-12deg);max-height:300px;border-radius:999px/60px}' +
+  '#bp .bpHeroTxt{padding:14px 18px 18px;background:linear-gradient(0deg,rgba(0,0,0,.55),rgba(0,0,0,.2))}' +
+  '#bp .bpRar{font:800 italic 15px inherit;font-family:inherit;letter-spacing:.16em;text-transform:uppercase;color:var(--rb)}' +
+  '#bp .bpHeroTxt h2{margin:2px 0 0;font:900 italic 38px/1 inherit;font-family:inherit;text-transform:uppercase}#bp .bpKind{font:700 16px inherit;font-family:inherit;opacity:.8;text-transform:uppercase;letter-spacing:.08em}' +
+  '#bp .bpHeroTxt p{margin:8px 0 12px;font:500 15px/1.35 system-ui,sans-serif;opacity:.9}' +
+  '#bp .bpClaim{width:100%;border:0;padding:12px;font:900 italic 20px inherit;font-family:inherit;text-transform:uppercase;background:rgba(255,255,255,.15);color:#fff;cursor:default}#bp .bpClaim.can{background:#ffe46b;color:#0b1f4a;cursor:pointer}#bp .bpClaim.got{background:rgba(80,220,140,.25)}' +
+  '#bp .bpGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}' +
+  '#bp .bpCard{position:relative;display:flex;flex-direction:column;align-items:stretch;padding:0;border:3px solid var(--rb);background:var(--rg);color:#fff;cursor:pointer;aspect-ratio:3/4;overflow:hidden;font-family:inherit;transition:transform .12s}' +
+  '#bp .bpCard:hover{transform:translateY(-3px)}#bp .bpCard.sel{outline:4px solid #fff;outline-offset:2px}' +
+  '#bp .bpCard img{flex:1;min-height:0;width:100%;object-fit:contain;padding:6px 4px 0}#bp .bpCard img.spSvg{padding:18%}' +
+  '#bp .bpCard .bpNm{padding:3px 6px;font:800 italic 14px/1.05 inherit;font-family:inherit;text-transform:uppercase;background:rgba(0,0,0,.45);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+  '#bp .bpCard .bpN{position:absolute;top:0;left:0;background:rgba(0,0,0,.55);font:900 italic 18px inherit;font-family:inherit;padding:2px 8px}' +
+  '#bp .bpCard .bpSt{position:absolute;top:4px;right:6px;font:900 italic 15px inherit;font-family:inherit}' +
+  '#bp .bpCard.lock img{filter:brightness(.55) saturate(.6)}#bp .bpCard.lock::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(135deg,transparent 0 10px,rgba(0,0,0,.08) 10px 20px)}' +
+  '#bp .bpCard.can{animation:bpGlow 1.2s ease-in-out infinite alternate}#bp .bpCard.can .bpSt{background:#ffe46b;color:#0b1f4a;padding:1px 7px}' +
+  '#bp .bpCard.got .bpSt{color:#7dffb0}' +
+  '#bp .bpNav{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:14px;font:800 italic 18px inherit;font-family:inherit;text-transform:uppercase}' +
+  '#bp .bpNav button{width:44px;height:44px;border:0;background:rgba(0,0,0,.3);color:#fff;font:900 26px inherit;font-family:inherit;cursor:pointer}#bp .bpNav button:disabled{opacity:.3;cursor:default}' +
+  '#bp .r-rare{--rb:#4fb3ff;--rg:linear-gradient(170deg,#3f8fe8,#1b4d9e)}#bp .r-epic{--rb:#c77dff;--rg:linear-gradient(170deg,#9a4cff,#4b1d9a)}#bp .r-legendary{--rb:#ffc24a;--rg:linear-gradient(170deg,#ff9f2e,#a84a0e)}' +
+  '@media (max-width:820px){#bp .bpMain{grid-template-columns:1fr}#bp .bpHero{min-height:0}#bp .bpHeroArt{min-height:200px}#bp .bpGrid{grid-template-columns:repeat(3,minmax(0,1fr))}#bp .bpLvl{margin-left:0;width:100%}}' +
+  '.lbTab.lbPassTab{position:relative;background:linear-gradient(135deg,#ffe46b,#ffb300)!important;color:#0b1f4a!important}.lbTab.lbPassTab.passHas::before{content:"";position:absolute;top:2px;right:2px;width:9px;height:9px;border-radius:50%;background:#ff4d5e}' +
+  '#spGain{margin:6px 0 0;font:600 15px system-ui,sans-serif;color:#cfe3ff}#spGain b{color:#ffe46b}#spGain i{color:#7dffb0;font-style:normal;font-weight:800}' +
+  '.spPop{position:fixed;left:50%;top:20%;transform:translate(-50%,0);z-index:9999;pointer-events:none;text-align:center;color:#fff;padding:16px 30px;background:var(--rg);border:3px solid var(--rb);font-family:"Barlow Condensed","Arial Narrow",sans-serif;animation:chPopIn .5s cubic-bezier(.2,1.5,.4,1);box-shadow:0 14px 40px rgba(0,0,0,.4)}' +
+  '.spPop small{display:block;font:800 italic 14px inherit;font-family:inherit;letter-spacing:.2em;text-transform:uppercase}.spPop b{display:block;font:900 italic 34px/1 inherit;font-family:inherit;text-transform:uppercase;margin:4px 0}.spPop em{font:700 15px inherit;font-family:inherit;font-style:normal;opacity:.9}' +
+  '.spPop.out{transition:opacity .4s,transform .4s;opacity:0;transform:translate(-50%,-16px)}' +
+  '.spPop.r-rare{--rb:#4fb3ff;--rg:linear-gradient(170deg,#3f8fe8,#1b4d9e)}.spPop.r-epic{--rb:#c77dff;--rg:linear-gradient(170deg,#9a4cff,#4b1d9a)}.spPop.r-legendary{--rb:#ffc24a;--rg:linear-gradient(170deg,#ff9f2e,#a84a0e)}';
+  document.head.appendChild(st); }
+
+// ---------- landing assist onto the lift cable (user: "add landing assist to get onto the ski wire") ----------
+// In the air near a cable, steer gently so you come down right on it; needs Landing assist on (Settings › Riding).
+{ const _st = step;
+  step = function (dt) {
+    try { if (state === 'play' && P.air && !P.grind && P.crash <= 0 && ASSIST && typeof CBL !== 'undefined' && CBL.list.length) {
+        let best = null;
+        for (const r of CBL.list) { const px = P.x - r.x0, pz = P.z - r.z0, along = px * r.dx + pz * r.dz, t = along / r.len; if (t < 0.04 || t > 0.94) continue;
+          const lat = -px * r.dz + pz * r.dx, dy = P.y - railY(r, t); if (Math.abs(lat) > 4.5 || dy < -0.4 || dy > 6) continue;
+          if (!best || Math.abs(lat) < Math.abs(best.lat)) best = { r, lat, dy }; }
+        if (best) { const { r, lat, dy } = best, g = G, vy = P.vy;
+          const tf = Math.max(0.12, (vy + Math.sqrt(Math.max(0, vy * vy + 2 * g * Math.max(0, dy)))) / g);   // time until we're back down at cable height
+          const latV = -P.vx * r.dz + P.vz * r.dx, want = -lat / tf, dv = Math.max(-14 * dt, Math.min(14 * dt, want - latV));
+          P.vx += -r.dz * dv; P.vz += r.dx * dv;
+          // line up with the cable so it's a clean 50-50 rather than a rail check
+          if (Math.abs(lat) < 2.5 && dy < 2.5) { const h0 = r.heading; let dh = h0 - P.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); if (Math.abs(dh) < 1.2) P.heading += dh * Math.min(1, dt * 4); } } }
+    } catch (e) {}
+    return _st(dt);
+  }; }
+
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
   '#3b5bdb', '#2f9bd6', '#5fd3c6', '#2f7a5a', '#5d7a3e', '#a7c957', '#e9d758', '#c8a27a', '#8a5a3c', '#5b3a2e'];
@@ -11172,7 +11702,12 @@ function patternMaterial(src) {
       float pn(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
         return mix(mix(mix(ph(i),ph(i+vec3(1,0,0)),f.x),mix(ph(i+vec3(0,1,0)),ph(i+vec3(1,1,0)),f.x),f.y),
                    mix(mix(ph(i+vec3(0,0,1)),ph(i+vec3(1,0,1)),f.x),mix(ph(i+vec3(0,1,1)),ph(i+vec3(1,1,1)),f.x),f.y),f.z); }
-      float pf(vec3 p){ return pn(p)*.55 + pn(p*2.1)*.3 + pn(p*4.3)*.15; }`)
+      float pf(vec3 p){ return pn(p)*.55 + pn(p*2.1)*.3 + pn(p*4.3)*.15; }
+      float sdStar5(vec2 q, float r, float rf){ const vec2 k1 = vec2(0.809016994375, -0.587785252292); vec2 k2 = vec2(-k1.x, k1.y); q.x = abs(q.x);
+        q -= 2.0*max(dot(k1, q), 0.0)*k1; q -= 2.0*max(dot(k2, q), 0.0)*k2; q.x = abs(q.x); q.y -= r; vec2 ba = rf*vec2(-k1.y, k1.x) - vec2(0., 1.);
+        float h = clamp(dot(q, ba)/dot(ba, ba), 0.0, r); return length(q - ba*h)*sign(q.y*ba.x - q.x*ba.y); }
+      float mtnLogo(vec2 q, float s){ q /= s; float a = step(0., q.y)*step(abs(q.x + .35)*1.25 + q.y, .9); float b = step(0., q.y)*step(abs(q.x - .3)*1.35 + q.y, .65);
+        float cap = step(.55, q.y)*step(abs(q.x + .35)*1.25 + q.y, .9); return clamp(a + b, 0., 1.)*(1. - cap*.0); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       { vec3 p = vBind; vec3 c1 = diffuseColor.rgb; vec3 c = c1; patGlow = vec3(0.);
         if (uPat == 1) { vec3 q = p*3.2; q += vec3(pf(q+3.1), pf(q+7.7), pf(q+1.3))*1.6; float n = pf(q);
@@ -11279,6 +11814,47 @@ function patternMaterial(src) {
             c = mix(c, vec3(.97), smoothstep(.64, .66, n2)*(1.-smoothstep(.62, .64, n))); c = mix(c, vec3(.08), smoothstep(.71, .72, n3)); }
           else if (uPat == 42) { float n = pf(p*4.); float l = abs(fract(n*9.)-.5); float line = 1.-smoothstep(.04, .09, l);
             float pulse = exp(-pow((fract(n - uTime*.08) - .5)*14., 2.)); c = mix(c1, uC2*(.6 + pulse), line); patGlow = uC2*line*(.04 + pulse*.6); }
+          // ---- Dec 9 season pass ("Frostline"): clean streetwear designs. Bind space: jacket y .90 (hem) to 1.62 (collar), arms out along x past |x| .24, front is +z;
+          // pants y .04 to 1.03, legs centred on x = +-.114; beanie y 1.67 to 1.84; gaiter y 1.42 to 1.67 ----
+          else if (uPat >= 43 && uPat <= 52) { float sl = step(.245, abs(p.x)) * step(.5, 1. - uLegs); vec3 W = vec3(.93, .93, .9); vec3 base = c1;
+            float rib = uLegs > .5 ? 0. : max(step(p.y, .955)*(1. - sl), step(.6, abs(p.x))); float knit = .9 + .1*step(.5, fract(ang*140. + p.x*90.));
+            float logo = uLegs > .5 ? 0. : step(.04, p.z)*mtnLogo(vec2(p.x - .1, p.y - 1.4), .035);
+            if (uPat == 44) { float band = (1. - sl)*step(1.25, p.y)*step(p.y, 1.36) + sl*step(.3, abs(p.x))*step(abs(p.x), .4); float edge = (1. - sl)*(step(abs(p.y - 1.25), .006) + step(abs(p.y - 1.36), .006));
+              base = mix(c1, uC2, band); base = mix(base, c1*.55, edge); }
+            else if (uPat == 45) { float yoke = (1. - sl)*step(1.53, p.y); base = mix(c1, uC2, max(sl, yoke)); }
+            else if (uPat == 46) { float aa = ang*6.2832; float h = .2 + .1*abs(sin(aa*2.5)) + .06*abs(sin(aa*6.3 + 1.)) + (pf(p*9.) - .5)*.05; float drip = step(.85, ph(vec3(floor(ang*90.), 2., 3.)))*.06*ph(vec3(floor(ang*90.), 5., 1.));
+              float snow = (1. - sl)*step(p.y, .9 + h + drip) + sl*step(.5, abs(p.x))*step(abs(p.x) - .5, .2)*step(.5 + .05*sin(p.y*90.), abs(p.x)); base = mix(c1, uC2, snow); logo *= 1. - snow; }
+            else if (uPat == 47) { float k = p.y - 1.18 - p.x*1.1; float split = max((1. - sl)*step(0., k), sl*step(p.x, -.245)); base = mix(c1, uC2, split); base = mix(base, W, (1. - sl)*step(abs(k), .012)); }
+            else if (uPat == 48) { float st = sdStar5(vec2(p.x, p.y - 1.3), .11, .45); float star = step(.04, p.z)*(1. - smoothstep(-.004, .004, st)) + step(p.z, -.04)*(1. - smoothstep(-.004, .004, sdStar5(vec2(-p.x, p.y - 1.33), .13, .45)));
+              float stripe = sl*step(abs(p.z + .0), .03)*step(.24, abs(p.x)); base = mix(c1, uC2, clamp(star + stripe, 0., 1.)); logo = 0.; }
+            else if (uPat == 49) { vec2 uv = vec2(ang*(uLegs > .5 ? 6. : 12.), p.y*7.); vec2 gi = floor(uv), gf = fract(uv); float bd = 9., bid = 0.;
+              for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) { vec2 g = vec2(float(x), float(y)); vec2 o = vec2(ph(vec3(gi + g, 1.)), ph(vec3(gi + g, 7.))); vec2 dd = abs(g + o - gf);
+                float dist = max(dd.x*.9 + dd.y*.45, dd.y); if (dist < bd) { bd = dist; bid = ph(vec3(gi + g, 3.)); } }
+              base = bid < .4 ? c1 : (bid < .72 ? uC2 : (bid < .88 ? W : mix(c1, uC2, .5)*.82)); logo = 0.; }
+            else if (uPat == 50) { float k = p.y - 1.22 + p.x*.95 + (pf(p*14.) - .5)*.03; float slash = (1. - sl)*step(abs(k), .065) + sl*step(.42, -p.x)*step(-p.x, .56); base = mix(c1, uC2, slash); }
+            else if (uPat == 51) { float side = (1. - sl)*step(.165, abs(p.x)); float yoke = step(1.47, p.y)*(1. - sl) + sl*step(1.5, p.y); float pip = (1. - sl)*(step(abs(abs(p.x) - .165), .005)*step(p.y, 1.47) + step(abs(p.y - 1.47), .005));
+              base = mix(c1, uC2, max(side, yoke)); base = mix(base, W, pip); }
+            else if (uPat == 52) { float n = pf(p*vec3(2.2, 3.1, 2.2) + 4.); float n2 = pf(p*4.4 + 9.); float sw = smoothstep(.5, .54, n)*(1. - smoothstep(.62, .66, n)) + smoothstep(.6, .62, n2)*.6;
+              float zone = max(smoothstep(1.25, 1.05, p.y)*(1. - sl), sl*step(p.x, -.3)); vec3 ac = mix(uC2, vec3(.22, .55, 1.), smoothstep(.5, .66, n)); base = mix(c1, ac, clamp(sw, 0., 1.)*zone); patGlow = ac*clamp(sw, 0., 1.)*zone*.06; }
+            c = base*mix(1., knit*.85, rib); c = mix(c, uC2.r + uC2.g + uC2.b > 1.5 && (c1.r + c1.g + c1.b) > 1.8 ? vec3(.12) : (uPat == 45 || uPat == 49 || uPat == 51 ? W : uC2), logo); }
+          else if (uPat >= 53 && uPat <= 57) { // pants: cargo pockets, leg star, knee diamonds. Outer side of each leg is |x| > .2
+            float side = step(.19, abs(p.x)); vec2 lq = vec2(abs(p.x) - .114, p.y); float lz = p.z + .04; vec3 base = c1;
+            float pk = step(.21, abs(p.x))*step(.40, p.y)*step(p.y, .64)*step(abs(p.z + .03), .1); float pko = pk*(1. - step(.215, abs(p.x))*step(.41, p.y)*step(p.y, .63)*step(abs(p.z + .03), .09));
+            float flap = step(.21, abs(p.x))*step(.585, p.y)*step(p.y, .64)*step(abs(p.z + .03), .1); float seam = step(abs(p.y - .36), .004) + step(abs(p.z + .1), .003)*step(.2, abs(p.x));
+            if (uPat == 53) { base = mix(c1, c1*.9, pk); base = mix(base, uC2, clamp(pko + flap*.6 + seam*.7, 0., 1.)); }
+            else if (uPat == 54) { float st = sdStar5(vec2(p.x - .12, p.y - .62), .085, .45); float star = step(.0, p.z)*(1. - smoothstep(-.004, .004, st)); base = mix(c1, uC2, star); base = mix(base, c1*.75, seam*.6); }
+            else if (uPat == 55) { vec2 kq = vec2(abs(p.x) - .114, p.y - .44); float dm = abs(kq.x)*1.3 + abs(kq.y); float pan = step(dm, .15)*step(0., p.z + .02); float tri = step(.62, p.y)*step(p.y, .78)*step(.2, abs(p.x));
+              base = mix(c1, uC2, max(pan, tri*.0)); base = mix(base, c1*.7, step(abs(dm - .15), .006)*step(0., p.z + .02)); }
+            else if (uPat == 56) { float kp = step(abs(p.y - .42), .11)*step(0., p.z); base = mix(c1, uC2, kp); base = mix(base, vec3(.9), step(abs(abs(p.y - .42) - .11), .005)*step(0., p.z)); base = mix(base, c1*.8, seam*.5); }
+            else { base = mix(c1, uC2, step(abs(abs(p.x) - .23), .025)); }
+            c = base; }
+          else if (uPat >= 58 && uPat <= 61) { // knits: 58 striped beanie, 59 rib beanie with patch, 60 neck gaiter with logo, 61 star face mask
+            float rib = .86 + .14*smoothstep(.2, .5, abs(fract(atan(p.z, p.x)/6.2832*90.) - .5)*2.); vec3 base = c1;
+            if (uPat == 58) { float cuff = step(p.y, 1.735); float s1 = step(abs(p.y - 1.695), .009) + step(abs(p.y - 1.72), .005) + step(abs(p.y - 1.77), .012); base = mix(c1, uC2, clamp(s1, 0., 1.)); c = base*(cuff > .5 ? rib : .93 + .07*rib); }
+            else if (uPat == 59) { float cuff = step(p.y, 1.735); float ptc = step(.06, p.z)*step(abs(p.x), .028)*step(abs(p.y - 1.705), .016); float lg = step(.06, p.z)*mtnLogo(vec2(p.x, p.y - 1.695), .018);
+              c = c1*(cuff > .5 ? rib : .93 + .07*rib); c = mix(c, c1*.7, ptc); c = mix(c, uC2, lg); }
+            else if (uPat == 60) { float lg = step(.05, p.z)*mtnLogo(vec2(p.x, p.y - 1.5), .05); c = mix(c1*(.92 + .08*rib), uC2, lg); }
+            else { float st = sdStar5(vec2(p.x, p.y - 1.53), .065, .45); float star = step(.05, p.z)*(1. - smoothstep(-.003, .003, st)); c = mix(c1*(.94 + .06*rib), uC2, star); } }
         }
         if (uShift > 0.) { float ha = uTime*uShift + p.y*1.4; c = hrot(c, ha); patGlow = hrot(patGlow, ha); }
         if (uHasPrint == 1 && (uPAx < .5 ? p.z > uPZ : uPAx < 1.5 ? abs(p.x) > uPZ : p.z < -uPZ)) { vec2 pq = uPAx < .5 ? p.xy : uPAx < 1.5 ? vec2(p.z * sign(p.x), p.y) : vec2(-p.x, p.y); vec2 uv = (pq - uRect.xy) / (uRect.zw - uRect.xy);
@@ -12457,7 +13033,7 @@ function ingest(p){
   else if(Number.isInteger(pres.o) && pres.o>=0 && pres.o<OUTFITS.length && pres.o!==r.outfit){ r.outfit=pres.o; paintOutfit(r.mats,pres.o); { const o=OUTFITS[pres.o], c=new THREE.Color((c0=>0.2126*c0.r+0.7152*c0.g+0.0722*c0.b)(new THREE.Color(o.jacket))>0.12?o.jacket:o.accent); c.lerp(new THREE.Color(0xffffff),0.3); r.col=c.getHex(); } }
   { const b=pres.b===1; if(b!==r.board){ r.board=b; rideVis(r.g,b); } }
   if(typeof pres.adm==='string' && !r.admChecked){ r.admChecked=true; adminCheck('adm:'+p.peer,pres.adm).then(ok=>{ r.admin=ok; renderNetList(); }); }
-  r.lkA=validLook(pres.lk)?pres.lk:null; r.gA=Array.isArray(pres.g)?pres.g.slice(0,4):null; r.cs=Array.isArray(pres.cs)&&pres.cs.length>=2?pres.cs.slice(0,6).map(v=>v|0):null;
+  r.lkA=validLook(pres.lk)?pres.lk:null; r.gA=Array.isArray(pres.g)?pres.g.slice(0,4):null; r.cs=Array.isArray(pres.cs)&&pres.cs.length>=2?pres.cs.slice(0,11).map(v=>v|0):null;
   r.name=cleanName(pres.n); r.st=pres.st!==0;
   { const lv=LEVELS[pres.lv]?pres.lv:'back'; r.lv=lv; r.jt=+pres.jt||0; roomSync(); }
   r.score=Math.max(0,Math.min(1e9,Number(pres.s)||0));
