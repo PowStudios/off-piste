@@ -11708,6 +11708,146 @@ setTimeout(spCfg, 1200); setInterval(spCfg, 5 * 60 * 1000);
     return _st(dt);
   }; }
 
+// ===== Dec 10 (user): "just do set outfits and patterns can be whatever". Coat patterns only change the jacket, pants patterns only
+// the pants. Every matching combo (shop full sets, "jacket and pants" patterns, season pass pairs) plus some premade fits lives in
+// Locker > Outfits, and the Locker home shows a big Outfits banner so people actually find it ("make the outfits part noticeable").
+const OF = { list: null };
+const ofCol = (n) => { const c = SKIN_COLS.find((x) => x[0] === n); return c ? c[1] : 0x141518; };
+const ofLens = (n) => { const c = LENS_NAMED.find((x) => x[0] === n); return c ? c[1] : LOOK[4]; };
+// premade fits: [name, jacket, trim, pants, helmet, lens, gloves, jacket pattern, pants pattern, blurb]
+const OF_PREMADE = [
+  ['Stealth', 'Black', 'Graphite', 'Black', 'Black', 'Mirror black', 'Black', null, null, 'All black, mirror lens. Never wrong.'],
+  ['Whiteout', 'Snow', 'Black', 'Graphite', 'Snow', 'Gold', 'Black', null, null, 'White jacket, charcoal pants, gold lens.'],
+  ['Lift Op', 'Blaze', 'Black', 'Black', 'Black', 'Smoke', 'Black', null, null, 'Hi-vis orange over black, like the liftie.'],
+  ['Navy Day', 'Midnight', 'Snow', 'Sand', 'Midnight', 'Ice', 'Cocoa', null, null, 'Navy jacket, sand pants, brown gloves.'],
+  ['Moss', 'Olive', 'Cream', 'Cocoa', 'Olive', 'Amber', 'Black', null, null, 'Earth tones, warm lens.'],
+  ['Cotton Candy', 'Bubblegum', 'Snow', 'Lilac', 'Snow', 'Rose', 'Snow', null, null, 'Pink and lilac pastels.'],
+  ['Volt Rush', 'Black', 'Volt', 'Graphite', 'Volt', 'Cyan', 'Black', null, null, 'Black with volt yellow hits.'],
+  ['Retro', 'Teal', 'Coral', 'Royal', 'Snow', 'Lemon', 'Coral', null, null, 'Loud 90s colour blocking.'],
+  ['Lodge', 'Cream', 'Red', 'Cream', 'Red', 'Amber', 'Cocoa', 'Nordic Knit', null, 'Nordic Knit sweater with cream pants.'],
+  ['Night Map', 'Black', 'Cyan', 'Black', 'Black', 'Cyan', 'Black', 'Topo Glow', null, 'Topo Glow jacket over black.'],
+];
+const ofSt = (n) => (n ? STYLES.findIndex((s) => s.name === n) : 0);
+function ofWhere(s) { return s.pass ? 'Season pass' : s.cost ? 'Shop' : 'Locker'; }
+function ofBuild() {
+  const L = [];
+  // shop full sets: one item that dresses you head to toe
+  STYLES.forEach((s, i) => { if (!i || !s.set) return;
+    L.push({ id: 'set:' + s.name, grp: 'Shop sets', name: s.name, rar: s.rar || 'epic', d: s.d || 'Full set.', parts: [s], cost: s.cost,
+      apply: () => { GEAR.style = i; GEAR.pstyle = 0; }, sel: () => (GEAR.style | 0) === i }); });
+  // patterns sold as jacket and pants
+  STYLES.forEach((s, i) => { if (!i || s.set || !s.pants) return;
+    L.push({ id: 'pp:' + s.name, grp: 'Shop sets', name: s.name + ' Set', rar: s.shift ? 'legendary' : 'epic', d: s.name + ' jacket and pants together.', parts: [s], cost: s.cost,
+      apply: () => { GEAR.style = i; GEAR.pstyle = i; }, sel: () => (GEAR.style | 0) === i && (GEAR.pstyle | 0) === i }); });
+  // season pass: each top with its matching bottoms
+  STYLES.forEach((s, i) => { if (!i || !s.pass || s.only !== 'top' || !s.mate) return; const j = ofSt(s.mate); if (j <= 0) return;
+    L.push({ id: 'sp:' + s.name, grp: 'Season pass sets', name: s.name + ' + ' + s.mate, rar: s.rar || 'rare', d: s.name + ' jacket with ' + s.mate + ' pants.', parts: [s, STYLES[j]],
+      apply: () => { GEAR.style = i; GEAR.pstyle = j; }, sel: () => (GEAR.style | 0) === i && (GEAR.pstyle | 0) === j }); });
+  // premade fits from free colours (a couple use a pattern you have to own)
+  for (const [name, j, a, p, h, l, g, js, ps, d] of OF_PREMADE) {
+    const look = () => { const x = LOOK.slice(); x[0] = ofCol(j); x[1] = ofCol(a); x[2] = ofCol(p); x[3] = ofCol(h); x[4] = ofLens(l); x[5] = ofCol(g); return x; };
+    const si = ofSt(js), pi = ofSt(ps); if (si < 0 || pi < 0) continue;
+    L.push({ id: 'pm:' + name, grp: 'Premade fits', name, rar: si ? 'rare' : 'common', d, parts: [si && STYLES[si], pi && STYLES[pi]].filter(Boolean),
+      apply: () => { LOOK = look(); GEAR.style = si; GEAR.pstyle = pi; },
+      sel: () => { const x = look(); return (GEAR.style | 0) === si && (GEAR.pstyle | 0) === pi && [0, 1, 2, 3, 5].every((k) => LOOK[k] === x[k]); } });
+  }
+  for (const o of L) { const miss = o.parts.filter((s) => !gearOk(s)); o.ok = !miss.length; o.slot = 'Outfit';
+    if (!o.ok) o.lock = 'Needs ' + miss.map((s) => s.name + ' (' + ofWhere(s) + ')').join(' and '); else o.cost = 0; }
+  return L;
+}
+function ofList() { return ofBuild(); }
+function ofWear(o) {
+  if (!o.ok) return;
+  if (typeof santaWearing === 'function' && santaWearing()) GEAR.hat = 0;   // taking the Santa suit off
+  o.apply(); try { syncOutfit(); } catch (e) {} applyGear(); 
+}
+function ofArt(art, o) { lkPv(art, { kind: 'lkskin', name: 'of:' + o.id, pvApply: o.apply }, 'pvFull'); }
+function ofCss() {
+  if (document.getElementById('ofCss')) return; const st = document.createElement('style'); st.id = 'ofCss';
+  st.textContent =
+    '.lkCard .art.pvFull img{transform:scale(1.12);transform-origin:50% 48%}' +
+    '.ofBan{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px 14px;width:100%;margin:4px 0 14px;padding:12px 16px;border-radius:16px;cursor:pointer;text-align:left;color:#fff;' +
+    'border:1.5px solid #f2c14e;background:linear-gradient(110deg,rgba(242,193,78,.28),rgba(255,120,60,.12) 45%,rgba(30,34,46,.9));box-shadow:0 0 22px rgba(242,193,78,.25);font:inherit;position:relative;overflow:hidden}' +
+    '.ofBan::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.18) 45%,transparent 60%);transform:translateX(-100%);animation:ofSh 3.2s ease-in-out infinite}' +
+    '@keyframes ofSh{60%,100%{transform:translateX(100%)}}html.gfx-low .ofBan::after{animation:none}' +
+    '.ofBan .ofTx{grid-column:1;grid-row:1;min-width:0}.ofBan .ofGo{grid-column:2;grid-row:1}.ofBan .ofPics{grid-column:1/-1;grid-row:2}'+
+    '.ofBan .ofTx b{white-space:nowrap}'+
+    '.ofBan .ofTx small{display:block;font-size:11px;letter-spacing:.14em;color:#f2c14e;font-weight:800}' +
+    '.ofBan .ofTx b{display:block;font-size:22px;line-height:1.1;font-weight:900;letter-spacing:.02em}.ofBan .ofTx span{font-size:13px;color:#d9dde8}' +
+    '.ofBan .ofPics{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.ofBan .ofPics .art{height:96px;border-radius:10px;overflow:hidden;background:radial-gradient(circle at 50% 40%,#3a4150,#14161c);display:block}' +
+    '.ofBan .ofPics .art img{width:100%;height:100%;object-fit:cover;transform:scale(1.15);transform-origin:50% 45%}' +
+    '.ofBan .ofGo{font-size:26px;font-weight:900;color:#f2c14e}' +
+    '.sdTabs button.ofTab{color:#f2c14e;border-color:#f2c14e}.sdTabs button.ofTab[aria-selected="true"]{background:#f2c14e;color:#15171d}' +
+    '.sdTabs button .ofN{margin-left:6px;font-size:11px;padding:1px 6px;border-radius:99px;background:#f2c14e;color:#15171d;font-weight:800}' +
+    '.sdTabs button.ofTab[aria-selected="true"] .ofN{background:#15171d;color:#f2c14e}' +
+    '.lkCard.ofLocked .art img{filter:grayscale(.75) brightness(.55)}.lkCard.ofLocked .lab small{color:#f2c14e}' +
+    '.ofH{margin:18px 4px 8px;font-size:12px;letter-spacing:.14em;font-weight:800;color:#aab3c7;text-transform:uppercase}' +
+    '@media (max-width:640px){.ofBan .ofTx b{font-size:18px}.ofBan .ofPics .art{height:76px}}';
+  document.head.appendChild(st);
+}
+function ofCard(o, n, onHover) {
+  const c = document.createElement('button'); c.type = 'button'; c.className = 'lkCard r-' + o.rar + (o.ok ? '' : ' ofLocked'); c.style.setProperty('--i', n + 1); c.setAttribute('aria-pressed', String(!!o.sel()));
+  const art = document.createElement('span'); art.className = 'art'; ofArt(art, o);
+  const lab = document.createElement('span'); lab.className = 'lab'; const sm = document.createElement('small'); sm.textContent = o.sel() ? 'Wearing' : o.ok ? 'Outfit' : 'Locked'; lab.append(sm, document.createTextNode(o.name));
+  c.append(art, lab);
+  c.addEventListener('mouseenter', () => onHover(o));
+  c.addEventListener('click', () => { onHover(o);
+    if (!o.ok) { c.animate([{ translate: '0 0' }, { translate: '-6px 0' }, { translate: '5px 0' }, { translate: '-3px 0' }, { translate: '0 0' }], { duration: 320 }); return; }
+    ofWear(o); renderCoats(); });
+  return c;
+}
+// Outfits page: Your fit + Santa (santa.js) first, then the sets; Locker home: the banner
+{ const _st = santaTabs;
+  santaTabs = function (box) {
+    ofCss(); const r = _st.apply(this, arguments); const L = ofList(), have = L.filter((o) => o.ok);
+    const tabs = box.querySelector('.sdTabs');
+    if (tabs) { const b = [...tabs.querySelectorAll('button')].find((x) => /Outfits/.test(x.textContent)); if (b) { b.classList.add('ofTab'); const n = document.createElement('i'); n.className = 'ofN'; n.textContent = String(have.length + 1); b.appendChild(n); } }
+    if (!r) {   // Locker home: big banner right under the tabs
+      const ban = document.createElement('button'); ban.type = 'button'; ban.className = 'ofBan';
+      const tx = document.createElement('span'); tx.className = 'ofTx'; tx.innerHTML = '<small>NEW · OUTFITS</small><b>Full fits, one tap</b><span></span>';
+      tx.querySelector('span').textContent = have.length + ' ready to wear · ' + (L.length - have.length) + ' to unlock';
+      const pics = document.createElement('span'); pics.className = 'ofPics';
+      (have.length ? have : L).slice(0, 4).forEach((o) => { const a = document.createElement('span'); a.className = 'art'; ofArt(a, o); pics.appendChild(a); });
+      const go = document.createElement('span'); go.className = 'ofGo'; go.textContent = '›';
+      ban.append(tx, pics, go);
+      ban.addEventListener('click', () => { LKV.view = 'outfits'; renderCoats(); const sh = $('sheetFit'); if (sh) sh.scrollTop = 0; });
+      if (tabs && tabs.nextSibling) box.insertBefore(ban, tabs.nextSibling); else box.appendChild(ban);
+      return r;
+    }
+    // Outfits page: add the sets under Your fit / Santa
+    const note = box.querySelector('.sdNote'); const infOld = box.querySelector(':scope > .lkInfo');
+    let inf = infOld; const hover = (o) => { const ni = lkInfo(document.createElement('div'), o); if (inf) inf.replaceWith(ni); else box.appendChild(ni); inf = ni; };
+    const groups = ['Premade fits', 'Season pass sets', 'Shop sets'];
+    for (const gname of groups) { const items = L.filter((o) => o.grp === gname).sort((a, b) => (b.ok - a.ok)); if (!items.length) continue;
+      const h = document.createElement('div'); h.className = 'ofH'; h.textContent = gname + '  ·  ' + items.filter((o) => o.ok).length + '/' + items.length;
+      const g = document.createElement('div'); g.className = 'lkGrid big';
+      items.forEach((o, n) => g.appendChild(ofCard(o, n, hover)));
+      box.insertBefore(h, infOld || note || null); box.insertBefore(g, infOld || note || null); }
+    if (note) note.textContent = 'Outfits put a whole fit on in one tap. Change any piece after in the Locker. Coat patterns only change the jacket.';
+    const cur = L.find((o) => o.ok && o.sel()); if (cur) hover(cur);
+    return r;
+  }; }
+
+// coat patterns change the jacket only; full sets aren't in the coat/pants lists any more (they're Outfits)
+{ const _lc = lkColSkins; lkColSkins = function (key, styleKey) { const out = _lc.apply(this, arguments);
+    return out.filter((o) => !(o.it && o.it.set)).map((o) => {
+      if (styleKey === 'style' && o.it && o.it.kind === 'style') { const i = STYLES.indexOf(o.it);
+        o.pvApply = () => { GEAR.style = i; }; o.pick = () => { GEAR.style = i; applyGear(); }; }
+      return o; }); }; }
+// shop Wear / buy: a jacket pattern leaves your pants alone, a pants-only piece goes on the pants; full sets and "jacket and pants" patterns wear the whole set
+{ const _wi = wearItem; wearItem = function (it) { const s0 = GEAR.style | 0, p0 = GEAR.pstyle | 0; const r = _wi.apply(this, arguments);
+    try { if (it && it.kind === 'style' && !it.set && gearOk(it)) { const i = STYLES.indexOf(it);
+        if (it.only === 'bottom') { GEAR.style = s0; GEAR.pstyle = i; }
+        else if (it.pants && GEAR.style === i) GEAR.pstyle = i;
+        else GEAR.pstyle = p0;
+        applyGear(); } } catch (e) {}
+    return r; }; }
+// shop previews of a plain jacket pattern: the jacket over black pants (same rule as the pass)
+{ const _pv = pvShot; pvShot = function (it) {
+    if (it && it.kind === 'style' && !it.set && !it.pass && !it.pants && !it.only) { const i = STYLES.indexOf(it);
+      return _pv({ kind: 'lkskin', name: '·jk·' + it.name, pvApply() { GEAR.style = i; GEAR.pstyle = 0; LOOK = LOOK.slice(); LOOK[2] = 0x141518; } }); }
+    return _pv.apply(this, arguments); }; }
+
 
 const PALETTE = ['#f4f1ea', '#d9d6cf', '#9aa0a8', '#4a4f59', '#22252c', '#121317', '#c23a52', '#ff2e63', '#ff7aa8', '#7a3cff',
   '#3b5bdb', '#2f9bd6', '#5fd3c6', '#2f7a5a', '#5d7a3e', '#a7c957', '#e9d758', '#c8a27a', '#8a5a3c', '#5b3a2e'];
