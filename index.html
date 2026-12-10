@@ -10514,9 +10514,13 @@ function partyTry(raw) {
 // ===== Dec 9: rider levels. Every run gives XP (score, tricks, time riding, finishing). Level ups pay coins, and every
 // 5th level gives a free item from the shop ("Level road" in the Shop). Saved in op-daily-xp so it follows your account
 // (the accounts server already keeps every op-daily-* key).
-const LV = { key: 'op-daily-xp', max: 100, items: null };
-function lvXp() { let v = 0; try { v = parseInt(localStorage.getItem(LV.key) || '0', 10) || 0; } catch (e) {} return Math.max(0, v); }
-function lvNeed(L) { return 400 + 150 * (L - 1); }   // XP to go from level L to L+1
+const LV = { key: 'op-daily-xp2', old: 'op-daily-xp', max: 100, items: null };   // Dec 10 (user: levelling too fast): new key, slower curve
+function lvXp() { let v = 0; try { const n = localStorage.getItem(LV.key); if (n == null) { v = lvFromOld(); localStorage.setItem(LV.key, String(v)); } else v = parseInt(n, 10) || 0; } catch (e) {} return Math.max(0, v); }
+// first load on the new curve: keep the level (and how far into it) you had on the old curve, so nobody drops a level or gets a reward twice
+function lvFromOld() { let x = 0; try { x = parseInt(localStorage.getItem(LV.old) || '0', 10) || 0; } catch (e) {} if (x <= 0) return 0;
+  let L = 1; const oldNeed = (l) => 400 + 150 * (l - 1); while (L < LV.max && x >= oldNeed(L)) { x -= oldNeed(L); L++; }
+  let v = 0; for (let l = 1; l < L; l++) v += lvNeed(l); return v + Math.floor((L >= LV.max ? 0 : x / oldNeed(L)) * lvNeed(L)); }
+function lvNeed(L) { return 1500 + 400 * (L - 1); }   // XP to go from level L to L+1
 function lvOf(xp) { let L = 1; while (L < LV.max && xp >= lvNeed(L)) { xp -= lvNeed(L); L++; } return { L, into: xp, need: lvNeed(L), frac: L >= LV.max ? 1 : xp / lvNeed(L) }; }
 function lvCoins(L) { return 100 + L * 20; }
 // level-road items: the shop's coin items (not sets, not outfits), cheapest first, one every 5 levels
@@ -10533,10 +10537,10 @@ function lvGrant(L) {   // reward for reaching level L: coins, plus an item on e
   return { coins, item };
 }
 function lvRunXp(runMode) {
-  let x = Math.round(stats.score / 40) + (stats.count | 0) * 10 + Math.round(Math.min(elapsed, 600) * 2);
-  if (typeof FIN !== 'undefined' && FIN.done) x += 100;
+  let x = Math.round(stats.score / 200) + (stats.count | 0) * 4 + Math.round(Math.min(elapsed, 600));   // Dec 10: about a quarter of before
+  if (typeof FIN !== 'undefined' && FIN.done) x += 60;
   if (runMode === 'daily') x += 50;
-  return Math.max(0, Math.min(x, 20000));
+  return Math.max(0, Math.min(x, 3000));
 }
 function lvChip() {   // small level badge + XP bar next to your coins in the lobby
   const s = lvOf(lvXp());
@@ -11398,7 +11402,7 @@ function emoteSvg(name) {
 // ===== Dec 9: Season 1 "Frostline" battle pass. Laid out like Fortnite's (user's reference): tier box + stars, a free row and a gold pass row,
 // rider on a pedestal with a rarity box on the right. Free row = coins every few tiers. Pass row = the 50 cosmetics (matching jacket + trousers = one reward).
 // The pass costs 1,500 coins; every tier you've already reached unlocks the moment you buy it. Rewards drop in automatically, like Fortnite. Admins can switch it off.
-const SP = { key: 'op-daily-pass-s1', xp: 0, got: [], gotF: [], own: false, on: true, tierXp: 1000, cost: 1500, page: 0, sel: { k: 0, row: 'p' } };
+const SP = { key: 'op-daily-pass-s1', xp: 0, got: [], gotF: [], own: false, on: true, tierXp: 3000, cost: 1500, page: 0, sel: { k: 0, row: 'p' } };
 const SP_T = [   // pass row: [kind, name] or ['pair', top, bottom]
   ['hat', 'Beanie Black'], ['pair', 'Blackout', 'Midnight'], ['face', 'Neck Gaiter'], ['gog', 'Cobalt'], ['pair', 'Bone', 'Cream Puff'],
   ['emote', 'Victory'], ['style', 'Static'], ['skis', 'Ridge Skis'], ['hat', 'Beanie Stripe'], ['pair', 'Arctic Split', 'Blue Hour'],
@@ -11418,7 +11422,10 @@ function spCard(t) { if (t[0] === 'pair') { const a = spItem('style', t[1]); ret
 const spCoin = (n) => ({ kind: 'coins', n, name: fmt(n) + ' coins', rar: 'coin', d: 'Coins to spend in the shop.' });
 function passTierOf(it) { if (!it) return 0; for (let i = 0; i < SP_T.length; i++) if (spItems(SP_T[i]).includes(it)) return i + 1; return 0; }
 try { const d = JSON.parse(localStorage.getItem(SP.key) || 'null'); if (d) { SP.xp = Math.max(0, d.xp | 0); SP.got = Array.isArray(d.got) ? d.got.filter(Number.isInteger) : []; SP.gotF = Array.isArray(d.gotF) ? d.gotF.filter(Number.isInteger) : []; SP.own = !!d.own; } } catch (e) {}
-const spSave = () => { try { localStorage.setItem(SP.key, JSON.stringify({ xp: SP.xp, got: SP.got, gotF: SP.gotF, own: SP.own })); } catch (e) {} };
+// Dec 10 (user: tiers came too fast): tiers went 1000 -> 3000 XP; old saves scale their XP so you stay on the same tier
+try { const d = JSON.parse(localStorage.getItem(SP.key) || 'null'); if (d && d.v !== 3) { SP.xp = Math.round((d.xp | 0) * (d.v === 2 ? 1.5 : 3)); } } catch (e) {}
+const spSave = () => { try { localStorage.setItem(SP.key, JSON.stringify({ v: 3, xp: SP.xp, got: SP.got, gotF: SP.gotF, own: SP.own })); } catch (e) {} };
+spSave();
 const spUnlocked = () => Math.min(SP_T.length, 1 + Math.floor(SP.xp / SP.tierXp));
 const spDays = () => Math.max(0, Math.ceil((SEASON.end - Date.now()) / 86400000));
 const spLive = () => SP.on && Date.now() < SEASON.end;
