@@ -11770,7 +11770,7 @@ function ofBuild() {
     if (!o.ok) o.lock = 'Needs ' + miss.map((s) => s.name + ' (' + ofWhere(s) + ')').join(' and '); else o.cost = 0; }
   return L;
 }
-function ofList() { return ofBuild(); }
+function ofList() { return ofBuild().filter((o) => o.ok); }   // Dec 10 (user): only show fits you have unlocked
 function ofWear(o) {
   if (!o.ok) return;
   if (typeof santaWearing === 'function' && santaWearing()) GEAR.hat = 0;   // taking the Santa suit off
@@ -11820,9 +11820,9 @@ function ofCard(o, n, onHover) {
     if (!r) {   // Locker home: big banner right under the tabs
       const ban = document.createElement('button'); ban.type = 'button'; ban.className = 'ofBan';
       const tx = document.createElement('span'); tx.className = 'ofTx'; tx.innerHTML = '<small>NEW · OUTFITS</small><b>Full fits, one tap</b><span></span>';
-      tx.querySelector('span').textContent = have.length + ' ready to wear · ' + (L.length - have.length) + ' to unlock';
+      tx.querySelector('span').textContent = have.length + ' outfit' + (have.length === 1 ? '' : 's') + ' ready to wear';
       const pics = document.createElement('span'); pics.className = 'ofPics';
-      (have.length ? have : L).slice(0, 4).forEach((o) => { const a = document.createElement('span'); a.className = 'art'; ofArt(a, o); pics.appendChild(a); });
+      have.slice(0, 4).forEach((o) => { const a = document.createElement('span'); a.className = 'art'; ofArt(a, o); pics.appendChild(a); });
       const go = document.createElement('span'); go.className = 'ofGo'; go.textContent = '›';
       ban.append(tx, pics, go);
       ban.addEventListener('click', () => { LKV.view = 'outfits'; renderCoats(); const sh = $('sheetFit'); if (sh) sh.scrollTop = 0; });
@@ -11834,10 +11834,11 @@ function ofCard(o, n, onHover) {
     let inf = infOld; const hover = (o) => { const ni = lkInfo(document.createElement('div'), o); if (inf) inf.replaceWith(ni); else box.appendChild(ni); inf = ni; };
     const groups = ['Premade fits', 'Season pass sets', 'Shop sets'];
     for (const gname of groups) { const items = L.filter((o) => o.grp === gname).sort((a, b) => (b.ok - a.ok)); if (!items.length) continue;
-      const h = document.createElement('div'); h.className = 'ofH'; h.textContent = gname + '  ·  ' + items.filter((o) => o.ok).length + '/' + items.length;
+      const h = document.createElement('div'); h.className = 'ofH'; h.textContent = gname + '  ·  ' + items.length;
       const g = document.createElement('div'); g.className = 'lkGrid big';
       items.forEach((o, n) => g.appendChild(ofCard(o, n, hover)));
       box.insertBefore(h, infOld || note || null); box.insertBefore(g, infOld || note || null); }
+    if (typeof santaGot === 'function' && !santaGot()) box.querySelectorAll('.lkCard.sdLocked').forEach((c) => c.remove());   // the ??? Santa teaser too
     if (note) note.textContent = 'Outfits put a whole fit on in one tap. Change any piece after in the Locker. Coat patterns only change the jacket.';
     const cur = L.find((o) => o.ok && o.sel()); if (cur) hover(cur);
     return r;
@@ -12679,7 +12680,7 @@ const MOTIF_AT = {
 };
 function hkSet(fit, S) {
   fit.top = 'puffer'; fit.pants = 'wide'; fit.head = 'helmet'; fit.hood = 'down'; fit.gaiter = 'up';
-  fit.col = { ...fit.col, Puffer: S.j, PufferTrim: S.t, Shell: S.j, Hoodie: S.j, Pants: S.pa, Helmet: S.h, Beanie: S.h, Gaiter: S.j, Glove: S.g || '#17181b', Frame: S.t, Strap: S.t, Lens: S.l || fit.col.Lens, SkiTop: S.sk || S.pa };
+  fit.col = { ...fit.col, Puffer: S.j, PufferTrim: S.t, Shell: S.j, Hoodie: S.j, Pants: S.pa, Helmet: S.h, Beanie: S.h, Gaiter: S.j, Glove: S.g || fit.col.Glove || '#17181b',   /* Dec 10 (user): your glove pick stays with a set on */ Frame: S.t, Strap: S.t, Lens: S.l || fit.col.Lens, SkiTop: S.sk || S.pa };
   fit.pat = { Boot: [8, S.j] }; fit.shift = {}; fit.motif = S.m; fit.ink = S.ink; fit.ski = 'm:' + S.m; fit.skiC2 = S.ink; fit.print = 'None';
   return fit;
 }
