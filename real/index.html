@@ -11090,9 +11090,11 @@ const SEASON_HATS = [
   { name: 'Beanie Stripe', pass: 1, rar: 'rare', fitOv: knit('#a3a8ae', 58, '#f4f4f2'), d: 'Grey knit with white cuff stripes.' },
   { name: 'Beanie Ride', pass: 1, rar: 'rare', fitOv: knit('#28463a', 59, '#e9e4d6'), d: 'Forest green rib beanie, cream logo.' },
   { name: 'Balaclava', pass: 1, rar: 'epic', fitOv: (fit) => { knit('#111214', 59, '#111214')(fit); fit.col.Gaiter = '#111214'; fit.pat.Gaiter = [0, '#111214']; }, d: 'All black knit, head to chin. Goggles on top.' },
-  { name: 'Trapper Hat', pass: 1, rar: 'legendary', fitOv: (fit) => { fit.head = 'beanie'; }, d: 'Forest green quilted trapper, sherpa ear flaps and a fur front. Backcountry royalty.' },
+  { name: 'Bucket Hat', pass: 1, rar: 'legendary', fitOv: (fit) => { fit.head = 'beanie'; }, d: 'Forest green quilted bucket hat, cream lining, stitched brim.' },
 ];
 SEASON_HATS.forEach((h) => { h.kind = 'hat'; if (!HATS.some((x) => x.name === h.name)) HATS.push(h); });
+// Dec 10 (user): the Trapper Hat is replaced by the Bucket Hat; anyone who had it gets the bucket hat
+try { if (STORE.owned.has('hat:Trapper Hat')) { STORE.owned.delete('hat:Trapper Hat'); STORE.owned.add('hat:Bucket Hat'); coinSave(); } } catch (e) {}
 
 // ---------- new slots: goggle skins, face, gear, emotes ----------
 const GOGS = [{ name: 'Default' },
@@ -11214,22 +11216,21 @@ function sxChecker() { if (ACC.mats.chkT) return ACC.mats.chkT; const cv = docum
 function sxGear(g, name, D) {
   const add = (geo, m, x, y, z, rx, ry, rz) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); o.castShadow = true; g.add(o); return o; };
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  if (name === 'Trapper Hat') { const H = D.head, top = H.max.y - 0.012, cx = (H.min.x + H.max.x) / 2, cz = (H.min.z + H.max.z) / 2 + 0.01, R = 0.132;   // head box includes lid + goggles, so size to the skull. front is -z
-    const qm = ACC.mats.trapQ || (ACC.mats.trapQ = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x2a3826).convertSRGBToLinear(), roughness: 0.88, map: sxQuilt(), side: THREE.DoubleSide }));
-    const fur = ACC.mats.trapF2 || (ACC.mats.trapF2 = new THREE.MeshStandardMaterial({ color: new THREE.Color(0xe9dfc8).convertSRGBToLinear(), roughness: 1, side: THREE.DoubleSide }));
-    const blk = accMat('trapK', 0x0b0c0e, { roughness: 0.7 }), yb = top - 0.1;
-    const crown = add(new THREE.SphereGeometry(1, 40, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), qm, cx, yb, cz); crown.scale.set(R * 1.04, 0.108, R * 1.1);   // low quilted dome, not a helmet
-    const band = add(new THREE.CylinderGeometry(1, 1, 0.03, 40, 1, true), qm, cx, yb - 0.012, cz); band.scale.set(R * 1.05, 1, R * 1.11);
-    const fr = add(sxFluff(new THREE.CylinderGeometry(1.12, 1.03, 0.07, 48, 4, true, Math.PI - 0.95, 1.9), 0.005), fur, cx, yb + 0.02, cz); fr.scale.set(R * 1.05, 1, R * 1.11);   // fur front turned up
-    for (const sx of [-1, 1]) { const mid = sx > 0 ? Math.PI / 2 : Math.PI * 1.5, len = 1.25;   // ear flaps: quilted outside, sherpa inside, fur roll on the hem, tie cord
-      const fl = add(new THREE.CylinderGeometry(1, 1, 0.15, 16, 1, true, mid - len / 2, len), qm, cx, yb - 0.085, cz + 0.005); fl.scale.set(R * 1.1, 1, R * 1.14);
-      const ln = add(sxFluff(new THREE.CylinderGeometry(1, 1, 0.155, 24, 3, true, mid - len / 2 - 0.04, len + 0.08), 0.004), fur, cx, yb - 0.087, cz + 0.005); ln.scale.set(R * 1.05, 1, R * 1.09);
-      const pts = []; for (let k = 0; k <= 12; k++) { const a = mid - len / 2 + len * k / 12; pts.push(V(cx + Math.sin(a) * R * 1.1, yb - 0.162 - Math.sin(k / 12 * Math.PI) * 0.012, cz + 0.005 + Math.cos(a) * R * 1.14)); }
-      g.add(sxTube(pts, 0.016, fur));
-      g.add(sxTube([V(cx + sx * R * 1.1, yb - 0.17, cz + 0.005), V(cx + sx * R * 1.0, yb - 0.23, cz - 0.02), V(cx + sx * R * 0.8, yb - 0.27, cz - 0.03)], 0.004, blk)); }
-    const bk = add(new THREE.CylinderGeometry(1, 1, 0.07, 16, 1, true, -0.8, 1.6), qm, cx, yb - 0.045, cz); bk.scale.set(R * 1.08, 1, R * 1.13);
-    const bkr = []; for (let k = 0; k <= 10; k++) { const a = -0.8 + 1.6 * k / 10; bkr.push(V(cx + Math.sin(a) * R * 1.08, yb - 0.08, cz + Math.cos(a) * R * 1.13)); } g.add(sxTube(bkr, 0.014, fur));
-    add(new THREE.PlaneGeometry(0.04, 0.022), new THREE.MeshStandardMaterial({ map: sxLogoTex('#e9e4d6', '#33432f'), roughness: 0.7 }), cx, yb + 0.018, cz - R * 1.11 * 1.13 - 0.004, 0, Math.PI, 0);
+  if (name === 'Bucket Hat') { const H = D.head, top = H.max.y - 0.012, cx = (H.min.x + H.max.x) / 2, cz = (H.min.z + H.max.z) / 2 + 0.01, R = 0.132;   // sized to the skull, front is -z
+    const qm = ACC.mats.bucQ || (ACC.mats.bucQ = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x2c3a28).convertSRGBToLinear(), roughness: 0.86, map: sxQuilt(), side: THREE.DoubleSide }));
+    const lin = ACC.mats.bucL || (ACC.mats.bucL = new THREE.MeshStandardMaterial({ color: new THREE.Color(0xe6dcc6).convertSRGBToLinear(), roughness: 0.95, side: THREE.BackSide }));
+    const st = accMat('bucS', 0x18201a, { roughness: 0.8 });
+    const sx = R * 1.06, sz = R * 1.12, yb = top - 0.105, ch = 0.088;   // yb: where the crown meets the brim
+    const crown = add(new THREE.CylinderGeometry(0.86, 1, ch, 48, 1, true), qm, cx, yb + ch / 2, cz); crown.scale.set(sx, 1, sz);
+    const cap = add(new THREE.SphereGeometry(1, 48, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), qm, cx, yb + ch, cz); cap.scale.set(sx * 0.86, 0.028, sz * 0.86);
+    const bh = 0.048, brim = add(new THREE.CylinderGeometry(1, 1.5, bh, 64, 2, true), qm, cx, yb - bh / 2, cz); brim.scale.set(sx, 1, sz);   // brim angles down all round
+    const bl = add(new THREE.CylinderGeometry(1, 1.5, bh, 64, 1, true), lin, cx, yb - bh / 2 - 0.002, cz); bl.scale.set(sx * 0.995, 1, sz * 0.995);   // cream underside
+    const ring = (f, y, r) => { const pts = []; for (let k = 0; k <= 64; k++) { const a = k / 64 * Math.PI * 2; pts.push(V(cx + Math.sin(a) * sx * f, y, cz + Math.cos(a) * sz * f)); } g.add(sxTube(pts, r, st)); };
+    ring(1.5, yb - bh, 0.0045);                       // bound edge
+    for (const t of [0.35, 0.65]) ring(1 + 0.5 * t, yb - bh * t, 0.0016);   // brim stitch lines
+    ring(1.0, yb + 0.002, 0.003);                     // seam where crown meets brim
+    ring(0.86, yb + ch, 0.0022);                      // top seam
+    add(new THREE.PlaneGeometry(0.042, 0.022), new THREE.MeshStandardMaterial({ map: sxLogoTex('#e9e4d6', '#2c3a28'), roughness: 0.7 }), cx, yb + ch * 0.45, cz - sz * 0.93 - 0.003, 0, Math.PI, 0);
     return true; }
   if (!D.torso) return false;
   const T = D.torso, bz = T.max.z, fz = T.min.z, mz = (bz + fz) / 2, top = T.max.y, h = T.max.y - T.min.y, yc = T.min.y + h * 0.55, hw = (T.max.x - T.min.x) / 2;
@@ -11394,7 +11395,7 @@ const SP_T = [   // pass row: [kind, name] or ['pair', top, bottom]
   ['face', 'Star Mask'], ['emote', 'Flair'], ['pair', 'Tundra', 'Army Surplus'], ['skis', 'Peak Board'], ['gear', 'Backpack'],
   ['style', 'Redline'], ['gog', 'Onyx'], ['pair', 'Snow Camo', 'Frost Camo'], ['hat', 'Balaclava'], ['skis', 'Camo Skis'],
   ['style', 'Summit'], ['face', 'Checker Scarf'], ['pair', 'Frost', 'Snowbound'], ['emote', 'Sit'], ['style', 'Night Aurora'],
-  ['gear', 'Chest Rig'], ['gog', 'Violet Mirror'], ['skis', 'Star Board'], ['hat', 'Trapper Hat'], ['pair', 'Purple Haze', 'Violet'],
+  ['gear', 'Chest Rig'], ['gog', 'Violet Mirror'], ['skis', 'Star Board'], ['hat', 'Bucket Hat'], ['pair', 'Purple Haze', 'Violet'],
 ];
 const SP_F = { 2: 50, 4: 100, 7: 50, 10: 250, 13: 50, 16: 100, 20: 250, 23: 50, 26: 100, 30: 250, 33: 50, 36: 100, 40: 250 };   // free row coins, by tier (1,650 total)
 const SP_X = { 5: 150, 15: 150, 25: 150, 35: 150 };   // extra coins stacked on pass tiers, so the pass pays a bit back
