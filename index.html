@@ -1079,13 +1079,6 @@ button:active:not(:disabled){scale:.95;transition-duration:.06s}
 .uiBump{animation:uiBump .45s cubic-bezier(.2,.9,.3,1.3)}
 }
 </style>
-<style>
-.nettag[class*="tg-"]{font-weight:850;letter-spacing:.025em;border-radius:9px!important;border:1px solid #ffffff64;padding:4px 10px}
-.nettag.tg-chrome{background:linear-gradient(169deg,#fafbff 8%,#a3b1c6 45%,#cad6e7 47%,#fff 74%,#aab5c9)!important;box-shadow:0 2px 5px #06112850,inset 0 1px #fff!important}
-.nettag.tg-gold{background:linear-gradient(164deg,#fff2b8,#edb945 43%,#f9d674 44%,#ffe39a 62%,#d99421)!important;box-shadow:0 2px 6px #37200955,inset 0 1px #fff3bd!important}
-.nettag.tg-ice{background:linear-gradient(120deg,#10253af5,#145979ea)!important;color:#edfdff!important;box-shadow:0 0 7px #58d4ff75,inset 0 -2px #78daff!important}
-.nettag.tg-neon{background:linear-gradient(110deg,#270e35,#100e22)!important;color:#fff0fb!important;box-shadow:0 0 8px #fe3597a8,inset 0 -2px #ff45b5!important}
-</style>
 </head>
 <body>
 <div id="opLoad" aria-live="polite" role="status">
@@ -3577,7 +3570,6 @@ function updateRider(dt,now){
     { const sk=(!P.air && !P.grind && P.crash<=0 && !P.lift) ? powSink() : 0; P.skD=(P.skD||0)+(sk-(P.skD||0))*Math.min(1,dt*(sk>(P.skD||0)?6:12)); if(P.grind||(sk===0&&kickerH(P.x,P.z)>0.01)) P.skD=0; }
     R.rider.position.y=P.y+lift+P.skiFix-P.skD+(P.gOy||0); }
   hkUpdate();
-  if (HK.ready && HK.root.visible) ricoShow(HK.rider, HKP, RICO.selected && !BOARD && !(YS.lv >= 2 && P.crash > 0));
 }
 // first person hides your own helmet, jacket and sleeves (gloves, poles, legs and skis stay in view)
 let fpList=null;
@@ -4018,7 +4010,7 @@ function netExtra(){ const o={g:[GEAR.ski,GEAR.sticker,okCol(GEAR.skiC)?GEAR.ski
   if(RACE.host && (RACE.pending||RACE.on) && Date.now()<RACE.at+2000) o.rc={id:RACE.id,at:RACE.at};
   if(RACE.id && RACE.myT!=null) o.rr={id:RACE.id,t:Math.round(RACE.myT*100)/100};
   if(RACE.id && RUNMODE==='race' && state==='play') o.rp={id:RACE.id,z:Math.round(P.z)};
-  o.rm=state==='title'?MODE:RUNMODE; o.cs=hkLo(); o.h=hkPack(); if (RICO.selected && RICO.mesh && !BOARD && !(YS.lv >= 2 && P.crash > 0)) o.ric07=1;
+  o.rm=state==='title'?MODE:RUNMODE; o.cs=hkLo(); o.h=hkPack();
   if(RUNMODE==='avalanche' && AV.on && state!=='title') o.av=[Math.round(AV.z*10)/10,Math.round(AV.v*10)/10,AV.swallowed?1:0,Math.round(AV.t*10)/10];
   return o; }
 function modeIngest(r,pres){
@@ -4739,7 +4731,7 @@ function accDims(){
     for(const c of node.children){ if(!c.isMesh||!c.geometry||skip(c)) continue; if(!c.geometry.boundingBox) c.geometry.computeBoundingBox(); c.updateMatrix(); t.copy(c.geometry.boundingBox).applyMatrix4(c.matrix); b.union(t); }
     if(b.isEmpty()) b.set(new THREE.Vector3(-0.15,-0.2,-0.1),new THREE.Vector3(0.15,0.3,0.1)); return b; };
   return {torso:meas(R.torsoF,c=>c===STK.mesh||c.userData.fpHide), head:meas(R.head,()=>false)}; }
-function accMat(k,c,o){ const M=ACC.mats; return M[k]||(M[k]=new THREE.MeshStandardMaterial(Object.assign({color:L(c),roughness:0.47,metalness:0.08,envMapIntensity:0.64},o||{}))); }
+function accMat(k,c,o){ const M=ACC.mats; return M[k]||(M[k]=new THREE.MeshStandardMaterial(Object.assign({color:L(c),roughness:0.62,metalness:0},o||{}))); }
 function accFill(g,kind,name,D){
   const add=(geo,m,x,y,z,rx,ry,rz,sx,sy,sz)=>{ const o=new THREE.Mesh(geo,m); o.position.set(x,y,z); o.rotation.set(rx||0,ry||0,rz||0); if(sx) o.scale.set(sx,sy,sz); o.castShadow=true; g.add(o); return o; };
   const box=(w,h,d,m,x,y,z,rx,ry,rz)=>add(new THREE.BoxGeometry(w,h,d),m,x,y,z,rx,ry,rz);
@@ -4773,23 +4765,21 @@ function accFill(g,kind,name,D){
       add(new THREE.OctahedronGeometry(0.045,0),m,0,yc+0.08,bz+0.06); } }
   else if(kind==='hat'){ const H=D.head, top=H.max.y, cx=(H.min.x+H.max.x)/2, cz=(H.min.z+H.max.z)/2, rx=(H.max.x-H.min.x)/2, rz=(H.max.z-H.min.z)/2, ry=Math.min(rx,rz), yc=top-ry;
     if(name==='Pom Topper'){ const w=accMat('pomw',0xf1f1f1,{roughness:1}), r=accMat('pomr',0xb8232a,{roughness:1});
-      add(new THREE.CylinderGeometry(0.035,0.045,0.035,14),r,cx,top+0.004,cz); add(new THREE.SphereGeometry(0.068,24,18),w,cx,top+0.07,cz,0,0,0,1,0.92,1);
+      add(new THREE.CylinderGeometry(0.035,0.045,0.035,14),r,cx,top+0.004,cz); add(new THREE.SphereGeometry(0.068,16,12),w,cx,top+0.07,cz,0,0,0,1,0.92,1);
       add(new THREE.SphereGeometry(0.03,10,8),r,cx+0.04,top+0.1,cz-0.02); }
     else if(name==='Helmet Cam'){ const k=accMat('cam',0x141518,{roughness:0.4}), gl=accMat('lens',0x6fa8ff,{metalness:0.6,roughness:0.1}), gy=accMat('camg',0x444a52);
       const zf=cz-rz*0.5, y=yc+ry*0.88; box(0.06,0.014,0.06,gy,cx,y-0.004,zf+0.02,0.5); box(0.068,0.062,0.095,k,cx,y+0.036,zf);
-      add(new THREE.TorusGeometry(.025,.003,6,24),gy,cx,y+.036,zf-.063);
-      box(.045,.032,.004,accMat('cameraGlass',0x365473,{roughness:.18}),cx,y+.036,zf+.048);
-      add(new THREE.CylinderGeometry(0.024,0.024,0.018,24),gl,cx,y+0.036,zf-0.055,Math.PI/2); box(0.02,0.006,0.012,accMat('rec',0xff3030,{emissive:new THREE.Color(0xff2020),emissiveIntensity:1}),cx+0.016,y+0.07,zf+0.02); }
+      add(new THREE.CylinderGeometry(0.024,0.024,0.018,16),gl,cx,y+0.036,zf-0.055,Math.PI/2); box(0.02,0.006,0.012,accMat('rec',0xff3030,{emissive:new THREE.Color(0xff2020),emissiveIntensity:1}),cx+0.016,y+0.07,zf+0.02); }
     else if(name==='Mohawk'){ const m=accMat('mohawk',0xff3fa4,{roughness:0.8});
       for(let i=0;i<8;i++){ const t=i/7, a=-1.15+2.3*t, hgt=0.07+0.06*Math.sin(Math.PI*t);
-        const o=add(new THREE.ConeGeometry(0.035,hgt,10),i%3===0?accMat("mohawkHighlight",0xff91c9):m,cx,yc+Math.cos(a)*(ry+hgt*0.38),cz+Math.sin(a)*(rz*0.98+hgt*0.38),a,0,0); o.scale.set(0.45,1,1.1); } }
-    else if(name==='Antlers'){ const m=accMat('antler',0x855335,{roughness:0.8}), tip=accMat('antlert',0xe9e0cf,{roughness:0.7});
+        const o=add(new THREE.ConeGeometry(0.035,hgt,4),m,cx,yc+Math.cos(a)*(ry+hgt*0.38),cz+Math.sin(a)*(rz*0.98+hgt*0.38),a,0,0); o.scale.set(0.45,1,1.1); } }
+    else if(name==='Antlers'){ const m=accMat('antler',0x6b4a2e,{roughness:0.85}), tip=accMat('antlert',0xe9e0cf,{roughness:0.7});
       for(const s2 of [-1,1]){ const p0=V(cx+s2*rx*0.5,yc+ry*0.78,cz+0.01), p1=V(p0.x+s2*0.09,p0.y+0.14,p0.z+0.02), p2=V(p1.x+s2*0.09,p1.y+0.09,p1.z+0.05);
         stick(p0,p1,0.018,0.014,m); stick(p1,p2,0.014,0.008,m);
         const q=p0.clone().lerp(p1,0.55); const t1=V(q.x+s2*0.01,q.y+0.09,q.z-0.06); stick(q,t1,0.011,0.006,m);
         const t2=V(p1.x+s2*0.005,p1.y+0.1,p1.z-0.05); stick(p1,t2,0.011,0.006,m);
-        for(const e of [p2,t1,t2]) add(new THREE.SphereGeometry(0.009,12,8),tip,e.x,e.y,e.z); } }
-    else if(name==='Santa Hat'){ const red=accMat('santar2',0xc6102c,{roughness:0.92,side:THREE.DoubleSide}), fur=accMat('santaw2',0xfbf8f2,{roughness:1});
+        for(const e of [p2,t1,t2]) add(new THREE.SphereGeometry(0.008,8,6),tip,e.x,e.y,e.z); } }
+    else if(name==='Santa Hat'){ const red=accMat('santar2',0xb3141c,{roughness:0.92,side:THREE.DoubleSide}), fur=accMat('santaw2',0xfbf8f2,{roughness:1});
       // Dec 8b (user: the first one looked bad): a soft velvet hat that hugs the helmet, rises, then folds over backwards to a hanging tip,
       // built as a tapered tube along a curved spine with fabric folds; a fluffy fur band and a fluffy pom. No beard.
       const sub=new THREE.Group(); g.add(sub); const ez=rz/Math.max(rx,0.01), rr=Math.max(0.07,rx*0.93); sub.position.set(cx,top-0.07,cz+0.006);
@@ -4808,10 +4798,9 @@ function accFill(g,kind,name,D){
       const band=new THREE.Mesh(fluff(new THREE.TorusGeometry(rr+0.006,0.03,14,56),0.012),fur); band.rotation.x=Math.PI/2; band.scale.set(1,ez,1); band.position.y=0.004; sub.add(band);
       const tip=spine.getPointAt(1); const pom=new THREE.Mesh(fluff(new THREE.SphereGeometry(0.044,22,16),0.006),fur); pom.position.set(tip.x,tip.y-0.03,tip.z*ez+0.006); sub.add(pom);
       sub.traverse(o=>{ if(o.isMesh) o.castShadow=true; }); }
-    else if(name==='Crown'){ const gd=accMat('gold',0xf7bd45,{metalness:0.62,roughness:0.29,side:THREE.DoubleSide}), gem=accMat('gem',0xd0142a,{metalness:0.2,roughness:0.15,emissive:new THREE.Color(0x400008)});
+    else if(name==='Crown'){ const gd=accMat('gold',0xe6b947,{metalness:0.95,roughness:0.25,side:THREE.DoubleSide}), gem=accMat('gem',0xd0142a,{metalness:0.2,roughness:0.15,emissive:new THREE.Color(0x400008)});
       const sub=new THREE.Group(); g.add(sub); sub.position.set(cx,top-0.025,cz); sub.rotation.z=0.14; const rr=Math.max(0.055,rx*0.62);
-      sub.add(new THREE.Mesh(new THREE.CylinderGeometry(rr*1.04,rr,0.055,32,1,true),gd));
-      for (const y of [-.02,.022]) { const rim=new THREE.Mesh(new THREE.TorusGeometry(rr*(y>0?1.04:1),.004,6,32),gd); rim.rotation.x=Math.PI/2; rim.position.y=y; sub.add(rim); }
+      sub.add(new THREE.Mesh(new THREE.CylinderGeometry(rr*1.04,rr,0.055,24,1,true),gd));
       for(let i=0;i<8;i++){ const a=i/8*Math.PI*2; const c=new THREE.Mesh(new THREE.ConeGeometry(0.018,0.06,4),gd); c.position.set(Math.cos(a)*rr*1.03,0.055,Math.sin(a)*rr*1.03); sub.add(c);
         const b=new THREE.Mesh(new THREE.SphereGeometry(0.009,8,6),i%2?gd:gem); b.position.set(Math.cos(a)*rr*1.03,0.09,Math.sin(a)*rr*1.03); sub.add(b);
         if(i%2===0){ const j=new THREE.Mesh(new THREE.SphereGeometry(0.011,8,6),gem); j.position.set(Math.cos(a)*rr*1.06,0.0,Math.sin(a)*rr*1.06); sub.add(j); } }
@@ -5575,8 +5564,6 @@ function trTint() {
   if (it.name === 'Rainbow') { const k = new THREE.Color().setHSL((TRT.d * 0.03) % 1, 1, 0.55); c = [k.r, k.g, k.b]; }
   else if (it.pal) { const n = it.pal.length, u = TRT.d / 3.5, i = Math.floor(u) % n, f = u - Math.floor(u), a = it.pal[i], b = it.pal[(i + 1) % n]; c = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; }
   else c = (it.c || [1, 1, 1]).slice();
-  const shimmer = .5 + .5 * Math.cos(TRT.d * 1.48);
-  for (let i=0;i<3;i++) c[i] = c[i] * (.88 + .12*shimmer) + .13*shimmer*shimmer*(1-c[i]);
   return (TRT.c = c);
 }
 // ===== Locker (our own take on a game locker): slot cards -> pick a slot -> Skins / Style grid, rarity cards, info panel =====
@@ -5634,7 +5621,6 @@ function renderCoats() { const box = $('lk'); if (!box) return;
   const tags = (a, b2) => { const t = document.createElement('div'); t.className = 'lkTags'; const x = document.createElement('b'); x.textContent = a; const y = document.createElement('span'); y.textContent = b2; t.append(x, y); box.appendChild(t); };
   if (!LKV.slot) {   // ---- home: every slot as a card
     if (typeof santaTabs === 'function') { if (santaTabs(box)) return; } else tags('Locker', 'Your fit');
-    ricoLocker(box);
     const mk = (cls, list) => { const g = document.createElement('div'); g.className = 'lkGrid ' + cls; list.forEach((sl, n) => { const cur = lkCur(sl), c = document.createElement('button'); c.type = 'button'; c.className = 'lkCard r-' + (cur ? cur.rar : 'common'); c.style.setProperty('--i', n + 1);
       const art = document.createElement('span'); art.className = 'art'; if (sl.pv) lkPv(art, { kind: 'lkcur', name: sl.id }, sl.pv); else if (cur && cur.art) cur.art(art);
       const lab = document.createElement('span'); lab.className = 'lab'; const sm = document.createElement('small'); sm.textContent = sl.name; lab.append(sm, document.createTextNode(cur ? cur.name : 'Custom'));
@@ -11992,16 +11978,6 @@ function drawSki(kind, c1, c2) {
   if (kind === 'Fade') { const gr = g.createLinearGradient(0, 0, 0, 1024); gr.addColorStop(0, c1); gr.addColorStop(1, c2); g.fillStyle = gr; g.fillRect(0, 0, 128, 1024); g.fillStyle = c1; }
   if (kind.startsWith('m:')) { const mc = drawMotif(kind.slice(2), c2); for (const [y, r] of [[120, 0], [560, 1]]) { g.save(); g.translate(64, y + 170); if (r) g.rotate(Math.PI); g.drawImage(mc, -60, -170, 120, 340); g.restore(); } }
   if (kind === 'Peaks') { g.beginPath(); g.moveTo(0, 1024); for (let y = 1024; y > 560; y -= 60) { g.lineTo(128, y - 30); g.lineTo(0, y - 60); } g.lineTo(0, 1024); g.fill(); }
-  // Matched tip and tail graphics leave the central print clear.
-  for (const tail of [false,true]) {
-    g.save(); if (tail) { g.translate(128,1024); g.rotate(Math.PI); }
-    g.fillStyle = tail && kind === 'Fade' ? c1 : c2;
-    g.beginPath(); g.moveTo(0,0); g.lineTo(128,0); g.lineTo(128,46); g.lineTo(0,98); g.fill();
-    g.transform(1,-.4,0,1,0,112);
-    g.fillRect(0,0,128,6); g.fillRect(0,14,128,2);
-    for (let j=0;j<3;j++) g.fillRect(15+j*14,32,8,32);
-    g.restore();
-  }
   // wordmark on every ski
   g.save(); g.translate(64, 512); g.rotate(-Math.PI / 2);
   g.font = '900 italic 58px "Archivo Black", Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -12015,16 +11991,13 @@ function drawSki(kind, c1, c2) {
 function patternMaterial(src) {
   const m = new THREE.MeshStandardMaterial({ color: src.color, roughness: src.roughness, metalness: src.metalness, skinning: true });
   m.name = src.name;
-  m.userData.u = { uPiece: { value: ({Puffer:1, Shell:2, Hoodie:3, Pants:4, Helmet:5, Beanie:6, Gaiter:7, Boot:8})[src.name.split('.')[0]] || 0 },
-    uTrim: { value: new THREE.Color() }, uPat: { value: 0 }, uC2: { value: new THREE.Color() }, uPrint: { value: null }, uHasPrint: { value: 0 }, uRect: { value: new THREE.Vector4(-0.12, 1.12, 0.12, 1.36) }, uSplit: { value: (SPLIT[src.name.replace(/\.\d+$/, '')] !== undefined ? SPLIT[src.name.replace(/\.\d+$/, '')] : 1.2) }, uLegs: { value: src.name.startsWith('Pants') ? 1 : 0 }, uTime: PAT_T, uShift: { value: 0 }, uPAx: { value: 0 }, uPZ: { value: 0.05 } };
+  m.userData.u = { uPat: { value: 0 }, uC2: { value: new THREE.Color() }, uPrint: { value: null }, uHasPrint: { value: 0 }, uRect: { value: new THREE.Vector4(-0.12, 1.12, 0.12, 1.36) }, uSplit: { value: (SPLIT[src.name.replace(/\.\d+$/, '')] !== undefined ? SPLIT[src.name.replace(/\.\d+$/, '')] : 1.2) }, uLegs: { value: src.name.startsWith('Pants') ? 1 : 0 }, uTime: PAT_T, uShift: { value: 0 }, uPAx: { value: 0 }, uPZ: { value: 0.05 } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, m.userData.u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vBind; uniform int uPiece; uniform vec3 uTrim;
-      float kitBand(float x, float w){ return 1. - smoothstep(w, w + .003, abs(x)); }
-      uniform int uPat; uniform vec3 uC2; uniform sampler2D uPrint; uniform int uHasPrint; uniform vec4 uRect; uniform float uSplit; uniform float uLegs; uniform float uTime; uniform float uShift; uniform float uPAx; uniform float uPZ; vec3 patGlow;
+      varying vec3 vBind; uniform int uPat; uniform vec3 uC2; uniform sampler2D uPrint; uniform int uHasPrint; uniform vec4 uRect; uniform float uSplit; uniform float uLegs; uniform float uTime; uniform float uShift; uniform float uPAx; uniform float uPZ; vec3 patGlow;
       vec3 hueC(float h){ return clamp(abs(mod(h*6.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.); }
       vec3 hrot(vec3 c, float a){ const mat3 T = mat3(.299,.596,.211, .587,-.274,-.523, .114,-.322,.312); const mat3 Ti = mat3(1.,1.,1., .956,-.272,-1.106, .621,-.647,1.703);
         vec3 y = T*c; float ca = cos(a), sa = sin(a); y.yz = vec2(y.y*ca - y.z*sa, y.y*sa + y.z*ca); return clamp(Ti*y, 0., 1.); }
@@ -12187,65 +12160,6 @@ function patternMaterial(src) {
             else { float st = sdStar5(vec2(p.x, p.y - 1.53), .065, .45); float star = step(.05, p.z)*(1. - smoothstep(-.003, .003, st)); c = mix(c1*(.94 + .06*rib), uC2, star); } }
         }
         if (uShift > 0.) { float ha = uTime*uShift + p.y*1.4; c = hrot(c, ha); patGlow = hrot(patGlow, ha); }
-        // Tailored panels in rest coordinates follow the skin without extra meshes.
-        {
-          float x = abs(p.x), y = p.y;
-          float weight = uPat == 0 ? .92 : .54;
-          vec3 tape = uTrim;
-          if (length(tape - c1) < .105) tape = mix(c1, vec3(.65,.7,.76), .22);
-          vec3 darkPanel = c1 * .37 + vec3(.006,.008,.014);
-          float edge = 0., panel = 0.;
-          if (uPiece >= 1 && uPiece <= 3) {
-            float sleeve = smoothstep(.245,.28,x);
-            float arc = x - .392 + (y - 1.446)*.54 + abs(p.z+.04)*.31;
-            float yoke = y - (1.411 + .073*smoothstep(.04,.27,x));
-            float welt = y - 1.014 - .77*(x-.076);
-            float pocket = kitBand(welt,.005)*smoothstep(.06,.085,x)*(1.-smoothstep(.17,.19,x))*step(.09,p.z);
-            if (uPiece == 1) {
-              panel = max((1.-sleeve)*smoothstep(.0,.009,yoke), sleeve*smoothstep(.56,.57,x));
-              edge = mix(kitBand(yoke,.003), max(kitBand(arc,.024),kitBand(arc-.05,.004)),sleeve);
-            } else if (uPiece == 2) {
-              float sweep = y - 1.16 - .23*smoothstep(.03,.33,x) - .15*sleeve;
-              panel = 1.-smoothstep(-.01,.0,sweep);
-              edge = max(kitBand(sweep,.014),kitBand(sweep+.038,.003));
-            } else {
-              panel = max(1.-smoothstep(.96,.97,y),sleeve*smoothstep(.58,.59,x));
-              edge = sleeve*max(kitBand(arc,.012),kitBand(arc-.042,.012));
-            }
-            panel = max(panel,pocket * (uPiece == 1 ? 0. : 1.));
-            if (uPiece == 1) edge *= mix(sleeve, 1., smoothstep(.08,.145,abs(p.z)) * step(p.z,0.));
-            float crest = step(.08,p.z)*mtnLogo(vec2(p.x-.105,y-1.313),.037);
-            if (uHasPrint == 0) edge = max(edge,crest);
-            if (uHasPrint == 0 && p.z < -.08 && uPat == 0) {
-              vec2 q = vec2(-p.x,y-1.225);
-              float slant = q.x - q.y*.39;
-              float bars = max(kitBand(slant+.06,.018),max(kitBand(slant,.018),kitBand(slant-.06,.018)));
-              edge = max(edge,bars*kitBand(q.y-.23*q.x,.061));
-            }
-          } else if (uPiece == 4) {
-            float seam = abs(p.z+.048) - .017 - .035*smoothstep(.25,.69,y);
-            float outLeg = smoothstep(.145,.195,x);
-            panel = max(outLeg*(1.-smoothstep(.0,.012,seam)),1.-smoothstep(.14,.155,y-.22*x));
-            edge = outLeg*kitBand(seam,.003)*smoothstep(.24,.33,y);
-            float tab = step(.17,p.x)*kitBand(y-.606,.008)*kitBand(p.z-.017,.03);
-            edge = max(edge,tab);
-          } else if (uPiece == 5) {
-            float brow = y-1.724+.18*p.z;
-            edge = step(p.z,-.035)*max(kitBand(brow,.0025),kitBand(brow-.014,.001));
-            panel = 1.-smoothstep(-.03,-.023,brow);
-          } else if (uPiece == 6 || uPiece == 7) {
-            c *= .955+.045*smoothstep(-.4,.4,cos(p.x*720.+p.z*325.));
-            panel = uPiece == 6 ? 1.-smoothstep(1.732,1.737,y) : smoothstep(1.59,1.64,y);
-            edge = step(.063,p.z)*mtnLogo(vec2(p.x,y-(uPiece==6?1.696:1.554)),.02);
-          } else if (uPiece == 8) {
-            edge = kitBand(y-.117,.004);
-            panel = 1.-smoothstep(.058,.065,y);
-          }
-          c = mix(c,darkPanel,panel*weight*.74);
-          float printGuard = uHasPrint == 1 && uPiece <= 3 ? mix(.14,1.,smoothstep(.20,.28,x)) : 1.;
-          c = mix(c,tape,edge*weight*printGuard);
-          patGlow *= 1.-edge*.84;
-        }
         if (uHasPrint == 1 && (uPAx < .5 ? p.z > uPZ : uPAx < 1.5 ? abs(p.x) > uPZ : p.z < -uPZ)) { vec2 pq = uPAx < .5 ? p.xy : uPAx < 1.5 ? vec2(p.z * sign(p.x), p.y) : vec2(-p.x, p.y); vec2 uv = (pq - uRect.xy) / (uRect.zw - uRect.xy);
           if (uv.x > 0. && uv.x < 1. && uv.y > 0. && uv.y < 1.) { vec4 t = texture2D(uPrint, vec2(uv.x, uv.y)); c = mix(c, t.rgb, t.a); } }
         diffuseColor.rgb = c; }`)
@@ -12266,131 +12180,6 @@ const SPLIT = { Boot: 0.165, Puffer: 1.22, Shell: 1.24, Hoodie: 1.24, Pants: 0.4
    head, hands, skis, poles) and feed it to Pow's IK poser, then hide the old rider's meshes.
    N = next fit, B = swap back to the old rider. */
 const HK = { on: true, ready: false, fit: 0, root: null };
-// Ricochet 07 uses the same contact targets and network poses as the locker rider.
-const RICO = { selected:false, loading:false, mesh:null, clips:{}, failed:false };
-try { RICO.selected = localStorage.getItem('op-rider07') === '1'; } catch (_) {}
-function ricoLoad() {
-  if (RICO.loading || RICO.mesh || RICO.failed) return;
-  RICO.loading = true;
-  const failed = err => { RICO.failed = true; RICO.loading = false; console.warn('Using locker rider',err); ricoLabels(); };
-  new THREE.GLTFLoader().load('ricochet.glb?v=07a', asset => {
-    try {
-      let src;
-      asset.scene.traverse(o => { if (o.isSkinnedMesh) src = o; });
-      if (!src || src.skeleton.bones.length !== 13) throw Error('Invalid Ricochet rig');
-      for (const clip of asset.animations) {
-        const track = clip.tracks.find(t => t.name === 'Spine.quaternion');
-        if (track) RICO.clips[clip.name] = { sample:track.createInterpolant(), duration:clip.duration };
-      }
-      src.material.roughness = .86;
-      RICO.mesh = src; RICO.loading = false; ricoLabels();
-    } catch(err) { failed(err); }
-  }, undefined, failed);
-}
-function ricoLabels() {
-  const btn = document.getElementById('ricoChoose');
-  if (!btn) return;
-  btn.textContent = RICO.selected ? (RICO.failed ? 'Retry download' : RICO.loading ? 'Loading Ricochet...' : 'Switch to my fit') : 'Equip Ricochet';
-  btn.setAttribute('aria-pressed',String(RICO.selected && !!RICO.mesh));
-  document.getElementById('ricoStatus').textContent = RICO.failed && RICO.selected ? 'Download failed. Your fit is active.' :
-    RICO.selected ? 'Fixed ski outfit. Your saved fit stays available for boarding.' : 'Free ski character with a fixed outfit and 14 moves.';
-}
-function ricoLocker(box) {
-  const row = document.createElement('div');
-  row.style.cssText = 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 13px;padding:12px 14px;border-radius:13px;background:linear-gradient(120deg,#14244a,#2549a4);color:white;text-align:left';
-  row.innerHTML = '<div style="flex:1 1 170px"><b style="font:italic 900 17px Arial">RICOCHET <span style="color:#ffcf34">07</span></b><div style="font:12px/1.4 Arial;margin-top:4px" id="ricoStatus"></div></div><a href="ricochet.html" target="_blank" rel="noopener" style="color:white;font:bold 13px Arial;text-decoration:underline">Preview moves</a><button type="button" id="ricoChoose" style="background:#ffce31;color:#112344;font:bold 13px Arial;border:none;padding:10px 12px;border-radius:8px;cursor:pointer"></button>';
-  box.appendChild(row); ricoLabels();
-  row.querySelector('button').onclick = () => {
-    if (!RICO.failed) RICO.selected = !RICO.selected;
-    else { RICO.selected = true; RICO.failed = false; }
-    try { localStorage.setItem('op-rider07',RICO.selected?'1':'0'); } catch (_) {}
-    if (RICO.selected) ricoLoad();
-    ricoLabels();
-  };
-}
-const ricoQ = new THREE.Quaternion(), ricoEuler = new THREE.Euler();
-function ricoMotion(dt, speed, landed) {
-  if (!RICO.selected || !RICO.mesh || BOARD) return;
-  const t = performance.now()*.001;
-  if (landed) RICO.land = t;
-  const move = P.crash>0 ? 'Crash' : P.lift ? 'Lift' : P.grind ? 'Rail' :
-    P.air ? (P.grab>.1?'Mute':Math.abs(P.flipRate)>.8?'Backflip':Math.abs(P.spinRate)>1?'360':'Ollie') :
-    t-RICO.land < .62 ? 'Land' : P.pressT>0 ? 'Butter' : P.tuck>.45 ? 'Tuck' :
-    Math.cos(P.stance)<0 ? 'Switch' : speed<.8 ? 'Idle' : Math.abs(P.turn)>.13 ? 'Carve' : 'Glide';
-  if (move !== RICO.move) { RICO.move=move; RICO.start=t; }
-  const clip=RICO.clips[move]; if (!clip) return;
-  const elapsed=t-RICO.start;
-  const phase=P.air && !P.lift && !(P.crash>0) ? .2+.56*Math.min(1,(P.airT||0)/Math.max(.1,(P.airT||0)+(P.tLand||0))) :
-    move==='Land'?elapsed/.62:move==='Crash'?Math.min(.85,elapsed/clip.duration):move==='Rail'||move==='Butter'?Math.min(.5,elapsed*1.8):elapsed/clip.duration%1;
-  ricoEuler.setFromQuaternion(ricoQ.fromArray(clip.sample.evaluate(phase*clip.duration)),'YXZ');
-  const w=1-Math.exp(-dt*12);
-  RICO.bend=(RICO.bend||0)+w*(Math.max(-.12,Math.min(.17,(ricoEuler.x-.18)*.24))-(RICO.bend||0));
-  RICO.yaw=(RICO.yaw||0)+w*(Math.max(-.12,Math.min(.12,ricoEuler.y*.25))-(RICO.yaw||0));
-  HKP.spine+=RICO.bend; HKP.twist+=RICO.yaw;
-}
-function ricoAttach(rd) {
-  const src=RICO.mesh, transforms={}, bones=src.skeleton.bones.map(b=>{
-    const target=new THREE.Bone(); transforms[b.name.replace('.','')]=target.matrixWorld; return target;
-  });
-  const mesh=new THREE.SkinnedMesh(src.geometry,src.material);
-  mesh.bind(new THREE.Skeleton(bones,bones.map(()=>new THREE.Matrix4())),new THREE.Matrix4());
-  mesh.frustumCulled=false; mesh.castShadow=true; mesh.receiveShadow=true; rd.root.add(mesh);
-  const inv=new THREE.Matrix4(), q=new THREE.Quaternion(), e=new THREE.Euler();
-  const tmp=new THREE.Matrix4(), start=hv(), end=hv(), dir=hv(), local=hv(), scale=hv(1,1,1);
-  const relative={};
-  for (const name of Object.keys(transforms)) relative[name]=new THREE.Matrix4();
-  const point=(key,v)=>v.setFromMatrixPosition(rd.bones[key].matrixWorld).applyMatrix4(inv);
-  function bind(name,x,y,z,target,rotation) {
-    const m=relative[name].makeRotationFromQuaternion(rotation);
-    local.set(x,y,z).applyMatrix4(m).negate().add(target); m.setPosition(local);
-    transforms[name].multiplyMatrices(rd.root.matrixWorld,m);
-  }
-  function link(name,x,y,z,dx,dy,dz,a,b) {
-    local.set(dx,dy,dz);dir.subVectors(b,a);
-    const length=local.length(), ratio=Math.max(.75,Math.min(1.32,dir.length()/length));
-    q.setFromUnitVectors(local.normalize(),dir.normalize());
-    const m=relative[name].makeRotationFromQuaternion(q);
-    // Scale only along the limb so baggy sleeves and pants keep their width.
-    const u=local.x,v=local.y,w=local.z,k=ratio-1;
-    tmp.set(1+k*u*u,k*u*v,k*u*w,0,k*u*v,1+k*v*v,k*v*w,0,k*u*w,k*v*w,1+k*w*w,0,0,0,0,1);
-    m.multiply(tmp);local.set(x,y,z).applyMatrix4(m).negate().add(a);m.setPosition(local);
-    transforms[name].multiplyMatrices(rd.root.matrixWorld,m);
-  }
-  rd.rico={mesh,update(p){
-    rd.root.updateMatrixWorld(true); inv.copy(rd.root.matrixWorld).invert();
-    point('hips',start);
-    q.setFromEuler(e.set(p.hipPitch,p.hipYaw,p.hipRoll,'YZX'));
-    bind('Hips',0,.89,-.04,start,q);
-    q.multiply(ricoQ.setFromEuler(e.set(p.spine,p.twist,p.lean,'YXZ')));
-    bind('Spine',0,.89,-.04,start,q);
-    start.set(0,1.49,.06).applyMatrix4(relative.Spine);
-    q.multiply(ricoQ.setFromEuler(e.set(-.85*p.spine+p.look.y,p.look.x,0,'YXZ')));
-    bind('Head',0,1.49,.06,start,q);
-    for(const s of ['L','R']){
-      const d=s==='L'?1:-1;
-      start.set(.12*d,.91,-.04).applyMatrix4(relative.Hips);
-      point('shin'+s,end);
-      link('Thigh'+s,.12*d,.91,-.04,.02*d,-.4,.12,start,end);
-      start.copy(end);point('foot'+s,end);
-      link('Shin'+s,.14*d,.51,.08,.01*d,-.39,-.09,start,end);
-      bind('Boot'+s,.15*d,.12,-.01,end,p.feet[s].q);
-      start.set(.21*d,1.4,.03).applyMatrix4(relative.Spine);point('forearm'+s,end);
-      link('Arm'+s,.21*d,1.4,.03,.12*d,-.28,-.03,start,end);
-      start.copy(end);point('hand'+s,end);
-      link('Forearm'+s,.33*d,1.12,0,.01*d,-.24,.12,start,end);
-    }
-  }};
-}
-function ricoShow(rd,p,on){
-  if(on && !RICO.mesh) ricoLoad();
-  if(on && RICO.mesh && !rd.rico) ricoAttach(rd);
-  if(!rd.rico) return;
-  rd.rico.mesh.visible=!!on;
-  rd.model.visible=!on;
-  if(on) rd.rico.update(p);
-}
-
-
 const SRGB = (c) => new THREE.Color(c).convertSRGBToLinear();
 const BONE_ALIAS = { hips: 'pelvis', spine0: 'spine_01', spine: 'spine_02', chest: 'spine_03', neck: 'neck_01', head: 'Head',
   thighL: 'thigh_l', shinL: 'calf_l', footL: 'foot_l', thighR: 'thigh_r', shinR: 'calf_r', footR: 'foot_r',
@@ -12416,22 +12205,7 @@ function HKRider(gltf) {
           const base = m.name.replace(/\.\d+$/, '');
           this.mats[m.name] = PATTERNED.has(base) ? patternMaterial(m) : m;
           this.mats[m.name].skinning = !!o.isSkinnedMesh || this.mats[m.name].skinning;
-          if (base === 'Lens') {
-            m.metalness = .48; m.roughness = .17;
-            m.onBeforeCompile = sh => {
-              sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-                vec3 rayKit = reflect(-normalize(vViewPosition),normal);
-                float skyline = smoothstep(-.21,.09,rayKit.y + .08*rayKit.x);
-                float glintKit = 1.-smoothstep(.0,.055,abs(rayKit.y-.29+.24*rayKit.x));
-                totalEmissiveRadiance += diffuseColor.rgb*(.16+.41*skyline)
-                  + vec3(.17,.23,.31)*glintKit + vec3(.10,.13,.19)*pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);
-              `);
-            };
-          }
-          if (/^(Helmet|Buckle|Binding|BindingDark|Frame)$/.test(base)) {
-            m.roughness = base === 'Helmet' ? .48 : .34;
-            m.metalness = base === 'Buckle' ? .54 : .16;
-          }
+          if (base === 'Lens') { m.metalness = 0.9; m.roughness = 0.05; }
           // coat reads like the hood: soft matte fabric, no shiny highlight
           if (/^(Puffer|PufferCollar|PufferTrim|PufferZip|Shell|ShellLining|Hoodie|HoodUp|HoodDown|HoodLining|Rib|Pants|Gaiter|Gloves?|GloveCuffs?|Beanie|Strap\w*|Boots?)$/.test(base)) { const mm = this.mats[m.name]; mm.roughness = 1; mm.metalness = 0; mm.envMapIntensity = 0.12; if ('sheen' in mm) mm.sheen = 0; if ('clearcoat' in mm) mm.clearcoat = 0; }   // Dec 7: fits looked shiny, every fabric fully matte
         }
@@ -12467,14 +12241,6 @@ HKRider.prototype.makePole = function () {
   const g = new THREE.Group();
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.007, 1.18, 8), new THREE.MeshStandardMaterial({ color: SRGB('#b8bec9'), metalness: 0.8, roughness: 0.3 }));
   shaft.position.y = -0.56; g.add(shaft);
-  shaft.material.metalness = .48;
-  shaft.material.onBeforeCompile = sh => {
-    sh.vertexShader = 'varying float vPoleY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPoleY = position.y;');
-    sh.fragmentShader = 'varying float vPoleY;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      float wrapKit = step(.30,vPoleY) + step(vPoleY,-.36);
-      float lineKit = step(.76,fract(vPoleY*33.))*step(.20,vPoleY)*step(vPoleY,.30);
-      diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.013,.016,.022),max(wrapKit,lineKit)*.84);`);
-  };
   const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.016, 0.15, 10), new THREE.MeshStandardMaterial({ color: SRGB('#15161a'), roughness: 0.6 }));
   grip.position.y = 0.02; g.add(grip);
   const basket = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.008, 6, 14), new THREE.MeshStandardMaterial({ color: SRGB('#ff2e63'), roughness: 0.5 }));
@@ -12524,9 +12290,7 @@ HKRider.prototype.setOutfit = function (fit) {
     const c = fit.col[base]; if (c && base !== 'Skin') m.color.copy(SRGB(c));
     if (base === 'Rib' || base === 'HoodLining') m.color.copy(SRGB(fit.col.Hoodie)).multiplyScalar(0.86);
     if (base === 'PufferTrim' && fit.col.PufferTrim) m.color.copy(SRGB(fit.col.PufferTrim));
-    if (base === 'GloveCuff') m.color.copy(SRGB(fit.col.Glove)).lerp(SRGB(fit.col.PufferTrim || fit.col.Glove),.16).multiplyScalar(.78);
-    if (base === 'BindingDark') m.color.copy(SRGB(fit.skiC2 || '#232836')).multiplyScalar(.47);
-    if (base === 'Buckle') m.color.copy(SRGB(fit.col.PufferTrim || '#bcc2cc')).lerp(SRGB('#cad0d7'),.36);
+    if (base === 'GloveCuff') m.color.copy(SRGB(fit.col.Glove)).multiplyScalar(1.3);
     // hood up: the gaiter takes the hood's colour and pattern, so the hood wraps right up to the goggles
     if (base === 'Gaiter' && hoodUp) { m.color.copy(SRGB(fit.col.Hoodie)).multiplyScalar(0.92); if (m.userData.u) { const hp2 = (fit.pat || {}).Hoodie; if (hp2) { fit.pat = { ...fit.pat, Gaiter: hp2 }; } } }
     if (base === 'HelmetTrim') m.color.copy(SRGB(fit.col.Helmet)).multiplyScalar(0.18);
@@ -12534,7 +12298,6 @@ HKRider.prototype.setOutfit = function (fit) {
     if (hoodUp && (base === 'Helmet' || base === 'HelmetTrim' || base === 'Frame' || base === 'Foam')) m.color.copy(SRGB(fit.col.Hoodie)).multiplyScalar(base === 'Helmet' ? 0.8 : base === 'Frame' ? 0.72 : 0.62);
     if (m.userData.u) {
       const p = (fit.pat || {})[base] || [0, '#000000'];
-      m.userData.u.uTrim.value.copy(SRGB(fit.col.PufferTrim || fit.col.Frame || '#f4e9ce'));
       m.userData.u.uPat.value = p[0]; m.userData.u.uC2.value.copy(SRGB(p[1]));
       if (m.userData.u.uShift) m.userData.u.uShift.value = (fit.shift || {})[base] || 0;
       const hp = base === 'Hoodie' && fit.print && fit.print !== 'None';
@@ -12734,17 +12497,7 @@ function hkUpdate() {
     HKP.spine -= ar * 1.15; HKP.hipPitch -= ar * 0.4; HKP.look.y -= ar * 0.75; }
   // ======================= detail layer: every small thing moves =======================
   const now = performance.now() * 0.001, dt = Math.min(0.05, Math.max(0.001, now - (HK.t || now))); HK.t = now;
-  // Substep the rider springs so a slow frame cannot fling a wrist or the head.
-  const spr = (k, target, w, damping) => {
-    let x = HK[k] || 0, v = HK[k + 'V'] || 0;
-    const steps = Math.ceil(dt * 120), h = dt / steps;
-    for (let i = 0; i < steps; i++) {
-      v += ((target - x) * w * w - 2 * damping * w * v) * h;
-      x += v * h;
-    }
-    HK[k + 'V'] = v;
-    return HK[k] = x;
-  };
+  const spr = (k, tgt, w, z) => { HK[k + 'V'] = (HK[k + 'V'] || 0) + ((tgt - (HK[k] || 0)) * w * w - 2 * z * w * (HK[k + 'V'] || 0)) * dt; HK[k] = (HK[k] || 0) + HK[k + 'V'] * dt; return HK[k]; };
   const air = P.air && !(P.crash > 0), sp = Math.hypot(P.vx, P.vz), sq = Math.max(0, P.squash || 0);
   const landed = HK.wasAir && !P.air && !(P.crash > 0); HK.wasAir = P.air;
   const vn = Math.max(0, P.lastVn || 0);
@@ -12759,7 +12512,7 @@ function hkUpdate() {
   // hips sway with the landing settle, weight drops onto the downhill/outside ski
   HKP.hipRoll += spr('hr', -(P.visYaw || 0) * 0.18, 7, 0.7);
   // spotting the landing: eyes drop to the snow in the last half second
-  HKP.look.y += spr('rideSpot', air ? .27 * Math.max(0, Math.min(1, 1 - P.tLand / .6)) * (1 - P.grab) : 0, 16, .95);
+  if (air && P.tLand < 0.6) HKP.look.y += 0.3 * (1 - P.tLand / 0.6) * (1 - P.grab);
   // ride: skis chatter a touch at speed, hips ride it out
   const chat = !P.air ? Math.min(1, sp / 28) : 0;
   HKP.hip.y += chat * 0.003 * Math.sin(now * 29.3) * Math.sin(now * 7.1);
@@ -12767,24 +12520,6 @@ function hkUpdate() {
   const gd = air && P.grab > 0.02 ? (GRABDEF[P.grabName] || GRABDEF.Mute) : null;
   const sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
   const ge = gd ? sm(P.grab * 1.1) : 0;
-  // Shift pressure before the shoulders follow. Leave the contact and grab IK in control.
-  const freeRide = !P.lift && !(P.crash > 0) && !BOARD;
-  const onEdge = freeRide && !air && !P.grind;
-  const pressure = spr('ridePressure', onEdge ? Math.min(1, sp / 14) * Math.tanh(RS.side * 2.3) : 0, 13, .93);
-  const shoulder = spr('rideShoulder', pressure, 9, .92);
-  const brace = spr('rideBrace', freeRide ? Math.min(1, sq) : 0, 19, .82);
-  const balance = spr('rideRail', freeRide && P.grind ? 1 : 0, 16, .94);
-  const float = spr('rideFloat', air && freeRide ? sm((P.tLand || 0) / .42) : 0, 13, .95);
-  const relax = spr('rideRelax', onEdge ? 1 - sm(sp / 4) : 0, 7, 1);
-  const flow = freeRide ? 1 - ge : 0;
-  const shift = relax * Math.sin(HK.br * .71);
-  HKP.hip.y -= flow * (.035 * pressure * pressure + .026 * brace + .018 * balance);
-  HKP.hipRoll += flow * (.042 * pressure + .014 * shift);
-  HKP.twist += flow * (.095 * shoulder + .022 * shift);
-  HKP.lean += flow * (.075 * shoulder - .025 * shift);
-  HKP.look.x -= flow * (.125 * pressure + .06 * shift);
-  HKP.spine += flow * (.085 * brace + .037 * float);
-  if (P.lift) HKP.look.x += .12 * Math.sin(HK.br * .48);
   HK.fo = HK.fo || { L: hv(), R: hv() }; HK.gt = HK.gt || { L: null, R: null };
   const grabSki = { L: null, R: null };
   if (gd) for (const s of ['L', 'R']) if (gd.hand === 'B' || gd.hand === s) grabSki[s] = gd.hand === 'B' ? s : gd.ski;
@@ -12836,10 +12571,6 @@ function hkUpdate() {
     // (Dec 8: arm pose for spins lives in armAir, park2.js; the old rig already turns the hand targets with the chest)
     // hands drop with the impact and float a little in the air
     h.y -= spr('hd' + s, sq * 0.05, 9, 0.85);
-    const handSign = s === 'L' ? 1 : -1;
-    h.y += flow * (handSign * (.064 * shoulder + .014 * shift) + .032 * float - .048 * brace);
-    h.x += flow * handSign * (.072 * balance + .025 * float);
-    h.z += flow * (.048 * brace + handSign * .045 * pressure);
     if (air) h.y += Math.sin(now * 1.9 + i * 2.1) * 0.012 * (1 - ge);
     pTgt.set(-pD[i].x, pD[i].y, -pD[i].z);
     const sk = grabSki[s];
@@ -12898,7 +12629,6 @@ function hkUpdate() {
   // fingers: grabbing hand clamps the ski, a thrown-out free arm opens up, otherwise a relaxed pole grip
   HK.gr = HK.gr || { L: 1, R: 1 };
   for (const s of ['L', 'R']) { const tg = BOARD && !grabSki[s] ? 0.3 : gd && gd.free && !grabSki[s] ? 0.25 : 1; HK.gr[s] += (tg - HK.gr[s]) * Math.min(1, dt * 8); }
-  ricoMotion(dt, sp, landed);
   HK.rider.grip = HK.gr;
   HKP.noGrip = { L: !!HK.gt.L || BOARD || HK.gr.L < 0.6, R: !!HK.gt.R || BOARD || HK.gr.R < 0.6 };
   HK.rider.pose(HKP);
@@ -13000,7 +12730,7 @@ function hkInit(g) {
   const l = HK.rider.len;
   HK.S = (l.thigh + l.shin + 0.115) / (0.45 + 0.43 + 0.24);
   HK.ready = true; HK.wasOn = null; window.__opReady = 1;
-  HK.fit = -1; hkSyncLook(); hkTag(); if (RICO.selected) ricoLoad();
+  HK.fit = -1; hkSyncLook(); hkTag();
   try { hkAccInit(); } catch (e) { console.warn('[rider] cosmetics init failed', e); }
   // shop / locker previews drawn before the rider loaded used the old rig: redraw them
   setTimeout(() => { try { pvReset(); const sh = document.getElementById('shop'); if (sh && !sh.hidden) renderShop(); renderCoats(); } catch (e) {} }, 0);
@@ -13127,14 +12857,7 @@ function lobbyPose(b, u, carve) {
     if (gr > 0 && s === b.hand) { const F = p.feet[b.foot]; _lv.set(F.x + (b.foot === s ? sg * 0.09 : 0), F.y + 0.07, F.z + 0.12); h.lerp(_lv, gr); }
     p.poleDir[s].set(sg * 0.2, -0.5, -0.85).normalize();
   }
-  p.spine = .25 + .3 * tuck + .6 * gr; p.lean = 0;
-  p.look.x = 0;
-  if (u > 0 && u < 1) {
-    const settle = sm(.78, .9, u) * (1 - sm(.9, 1, u));
-    p.spine += .12 * settle;
-    p.hip.y -= .054 * settle;
-    p.look.x = (b.hand === 'L' ? 1 : -1) * .19 * gr;
-  }
+  p.spine = 0.25 + 0.3 * tuck + 0.6 * gr; p.lean = 0;
   if (carve != null) { p.hip.y -= 0.1; p.hip.z += 0.05; p.spine = 0.42; p.lean = carve; p.look.x = -carve * 0.3; for (const s of ['L', 'R']) p.hands[s].z += 0.12; }
   r.grip = 1; r.pose(p);
 }
@@ -13449,10 +13172,9 @@ function hkRemote(r, A, B, f) {
   for (const s of ['L', 'R']) { p.poleDir[s].set(L(o), L(o + 1), L(o + 2)).normalize(); o += 3; }
   rd.grip = { L: L(o), R: L(o + 1) };
   R0.updateMatrixWorld(true); rd.pose(p);
-  ricoShow(rd,p,!!A.ric07 && !r.board);
   const pr = rd.parts; if (pr.SkiL) pr.SkiL.visible = !r.board; if (pr.SkiR) pr.SkiR.visible = !r.board; for (const q of rd.poles) q.visible = !r.board;
 }
-function hkRemoteDrop(r) { if (r && r.hk) { if (r.hk.rd.rico) r.hk.rd.rico.mesh.skeleton.dispose(); scene.remove(r.hk.rd.root); r.hk = null; } }
+function hkRemoteDrop(r) { if (r && r.hk) { scene.remove(r.hk.rd.root); r.hk = null; } }
 // first person used to switch the old rider's jacket bits back on every frame (after we hid them), leaving a pale lump on your back
 setFPVis = function (fp) { for (const o of fpParts()) o.visible = !fp && !(o.userData && o.userData.hkHid); };
 
@@ -13635,7 +13357,7 @@ function ingest(p){
     const last=r.buf[r.buf.length-1];
     if(last && Math.hypot(pres.k[0]-last.k[0],pres.k[1]-last.k[1],pres.k[2]-last.k[2])>8){ r.buf.length=0; r.sp=null; } // respawn: snap, don't slide
     if(last && t<=last.t) return;   // out of order: older than what we already have
-    r.buf.push({t,k:pres.k,v,h:hkPackOk(pres.h)?pres.h:null,ric07:pres.ric07===1}); if(r.buf.length>30) r.buf.shift(); r.seen=now;
+    r.buf.push({t,k:pres.k,v,h:hkPackOk(pres.h)?pres.h:null}); if(r.buf.length>30) r.buf.shift(); r.seen=now;
   }
 }
 const qa=new THREE.Quaternion(), qb=new THREE.Quaternion(), tagV=new THREE.Vector3();
